@@ -255,6 +255,30 @@ export function countInclusiveDays(start: string, end: string): number {
   return Math.round((e - s) / 86400000) + 1;
 }
 
+/**
+ * Hitung jumlah hari kerja aktif (Senin - Jumat) antara dua tanggal YYYY-MM-DD.
+ * Hari libur akhir pekan (Sabtu & Minggu) otomatis dikecualikan.
+ */
+export function countWorkingDays(start: string, end: string): number {
+  if (!start || !end) return 1;
+  const [sy, sm, sd] = start.split('-').map((n) => parseInt(n, 10));
+  const [ey, em, ed] = end.split('-').map((n) => parseInt(n, 10));
+  if (!sy || !sm || !sd || !ey || !em || !ed) return 1;
+  const curr = new Date(Date.UTC(sy, sm - 1, sd));
+  const endD = new Date(Date.UTC(ey, em - 1, ed));
+  if (endD < curr) return 1;
+  let workDays = 0;
+  while (curr <= endD) {
+    const day = curr.getUTCDay();
+    // 0 = Sunday, 6 = Saturday
+    if (day !== 0 && day !== 6) {
+      workDays++;
+    }
+    curr.setUTCDate(curr.getUTCDate() + 1);
+  }
+  return Math.max(1, workDays);
+}
+
 export function shiftDate(date: string, deltaDays: number): string {
   const [y, m, d] = date.split('-').map((n) => parseInt(n, 10));
   const t = new Date(Date.UTC(y, m - 1, d + deltaDays));
@@ -348,7 +372,13 @@ export function getDailyStatus(params: {
   const record = findRecordForDate(records, user, date);
   const leave = getApprovedLeaveForDate(leaves, user, date);
 
-  // 1. OFF (Sakit / Cuti-Izin) selalu menang, record presensi (jika ada) hanya jadi arsip.
+  // 0. Hari libur akhir pekan (Sabtu & Minggu) tanpa presensi fisik tetap berstatus LIBUR
+  // (Pengajuan cuti/izin/sakit hanya berlaku dan dihitung pada hari kerja aktif)
+  if (isWeekendDate(date) && (!record || !record.clockInTime)) {
+    return build('HOLIDAY', { record, leave });
+  }
+
+  // 1. OFF (Sakit / Cuti-Izin) selalu menang di hari kerja, record presensi (jika ada) hanya jadi arsip.
   if (leave && isOffCategory(leave.category)) {
     return build(leave.category === 'SICK' ? 'SICK' : 'LEAVE', { leave, record });
   }

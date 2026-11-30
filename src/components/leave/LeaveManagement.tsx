@@ -39,6 +39,7 @@ import { uploadHybridFile } from '../../lib/file-uploader.ts';
 import { ModernConfirmDialog } from '../common/ModernConfirmDialog.tsx';
 import { SimpleProfileModal, SimpleProfileData } from '../common/SimpleProfileModal.tsx';
 import { openAttachmentDirectly } from '../../lib/open-media.ts';
+import { countWorkingDays } from '../../lib/attendance-status.ts';
 
 interface LeaveManagementProps {
   currentUser: User;
@@ -169,11 +170,7 @@ export function LeaveManagement({
   };
 
   const calculateDays = (start: string, end: string) => {
-    const s = new Date(start);
-    const e = new Date(end);
-    const diffTime = e.getTime() - s.getTime();
-    if (diffTime < 0) return 1;
-    return Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+    return countWorkingDays(start, end);
   };
 
   const totalDays = calculateDays(startDate, endDate);

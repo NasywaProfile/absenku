@@ -34,7 +34,7 @@ import { uploadHybridFile } from '../../lib/file-uploader.ts';
 import { ModernConfirmDialog } from '../common/ModernConfirmDialog.tsx';
 import { SimpleProfileModal, SimpleProfileData } from '../common/SimpleProfileModal.tsx';
 import { openAttachmentDirectly } from '../../lib/open-media.ts';
-import { findConflictingLeave, LEAVE_CATEGORY_LABEL } from '../../lib/attendance-status.ts';
+import { findConflictingLeave, LEAVE_CATEGORY_LABEL, countWorkingDays } from '../../lib/attendance-status.ts';
 
 interface MyLeaveRequestsProps {
   currentUser: User;
@@ -132,11 +132,7 @@ export function MyLeaveRequests({
   };
 
   const calculateDays = (start: string, end: string) => {
-    const s = new Date(start);
-    const e = new Date(end);
-    const diffTime = e.getTime() - s.getTime();
-    if (diffTime < 0) return 1;
-    return Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+    return countWorkingDays(start, end);
   };
 
   const totalDays = calculateDays(startDate, endDate);
@@ -1004,7 +1000,7 @@ export function MyLeaveRequests({
                 </div>
 
                 <div className="p-3 bg-blue-50/70 rounded-xl border border-blue-200/80 text-xs text-[#1E3A8A] font-medium">
-                  Total durasi pengajuan: <strong className="text-[#172554] font-bold">{totalDays} Hari Kalender</strong>
+                  Total durasi pengajuan: <strong className="text-[#172554] font-bold">{totalDays} Hari Kerja</strong>
                 </div>
 
                 {liveConflict && (

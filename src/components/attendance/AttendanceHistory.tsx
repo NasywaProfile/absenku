@@ -526,6 +526,7 @@ export function AttendanceHistory({
 
   // Helper untuk membuka pop-up semua orang yang cuti / sakit / izin pada tanggal tersebut
   const handleOpenCutiMembersModal = (row: MatrixRow) => {
+    if (row.isHoliday) return;
     const list: TeamMemberItem[] = [];
     const addedNames = new Set<string>();
 
@@ -578,42 +579,48 @@ export function AttendanceHistory({
       }
     });
 
-    // 2. Ambil dari leaves yang disetujui untuk tanggal ini (khusus Cuti / Sakit / Izin)
-    (leaves || [])
-      .filter((l) => {
-        const u = users.find((usr) => usr.id === l.userId || safeLower(usr.name) === safeLower(l.userName));
-        return (
-          l.status === 'APPROVED' &&
-          l.category !== 'WFH' &&
-          l.category !== 'BUSINESS_TRIP' &&
-          row.rawDate >= l.startDate &&
-          row.rawDate <= l.endDate &&
-          u?.role !== 'SUPER_ADMIN'
-        );
-      })
-      .forEach((l) => {
-        if (!addedNames.has(l.userName)) {
-          const userObj = users.find((u) => u.id === l.userId || safeLower(u.name) === safeLower(l.userName));
-          const isSick = l.category === 'SICK';
-          const attachmentName = l.attachmentName;
-          const attachmentData = l.attachmentData;
-          const attachmentType = l.attachmentType;
+    // 2. Ambil dari leaves yang disetujui untuk tanggal ini (khusus Cuti / Sakit / Izin pada hari kerja aktif)
+    const [ry, rm, rd] = row.rawDate.split('-').map(Number);
+    const rowDay = new Date(ry, rm - 1, rd).getDay();
+    const isRowWeekend = rowDay === 0 || rowDay === 6;
 
-          list.push({
-            id: l.userId || userObj?.id,
-            name: l.userName,
-            avatar: l.userAvatar || userObj?.avatar,
-            department: l.department || userObj?.department || 'Divisi Operasional',
-            role: userObj?.role || 'Karyawan',
-            statusBadge: isSick ? 'Sakit' : 'Cuti / Izin',
-            statusColor: isSick ? 'rose' : 'amber',
-            attachmentName,
-            attachmentData,
-            attachmentType,
-          });
-          addedNames.add(l.userName);
-        }
-      });
+    if (!isRowWeekend) {
+      (leaves || [])
+        .filter((l) => {
+          const u = users.find((usr) => usr.id === l.userId || safeLower(usr.name) === safeLower(l.userName));
+          return (
+            l.status === 'APPROVED' &&
+            l.category !== 'WFH' &&
+            l.category !== 'BUSINESS_TRIP' &&
+            row.rawDate >= l.startDate &&
+            row.rawDate <= l.endDate &&
+            u?.role !== 'SUPER_ADMIN'
+          );
+        })
+        .forEach((l) => {
+          if (!addedNames.has(l.userName)) {
+            const userObj = users.find((u) => u.id === l.userId || safeLower(u.name) === safeLower(l.userName));
+            const isSick = l.category === 'SICK';
+            const attachmentName = l.attachmentName;
+            const attachmentData = l.attachmentData;
+            const attachmentType = l.attachmentType;
+
+            list.push({
+              id: l.userId || userObj?.id,
+              name: l.userName,
+              avatar: l.userAvatar || userObj?.avatar,
+              department: l.department || userObj?.department || 'Divisi Operasional',
+              role: userObj?.role || 'Karyawan',
+              statusBadge: isSick ? 'Sakit' : 'Cuti / Izin',
+              statusColor: isSick ? 'rose' : 'amber',
+              attachmentName,
+              attachmentData,
+              attachmentType,
+            });
+            addedNames.add(l.userName);
+          }
+        });
+    }
 
     // 3. Dari cutiAvatars jika belum masuk
     row.cutiAvatars.forEach((cav) => {
@@ -756,7 +763,9 @@ export function AttendanceHistory({
           const m = String(curr.getMonth() + 1).padStart(2, '0');
           const d = String(curr.getDate()).padStart(2, '0');
           const dateStr = `${y}-${m}-${d}`;
-          if (dateStr <= todayDateStr) {
+          const day = curr.getDay();
+          // Akhir pekan (Sabtu & Minggu) adalah hari libur, tidak dimasukkan ke baris matriks dari perizinan
+          if (dateStr <= todayDateStr && day !== 0 && day !== 6) {
             dateSet.add(dateStr);
           }
           curr.setDate(curr.getDate() + 1);
@@ -829,8 +838,8 @@ export function AttendanceHistory({
           lateWfhMap[emp] = ds.lateMinutes;
         }
 
-        // Kumpulkan avatar hanya jika karyawan berstatus OFF (Sakit / Cuti / Izin)
-        if (ds.isOff) {
+        // Kumpulkan avatar hanya jika karyawan berstatus OFF (Sakit / Cuti / Izin) dan bukan hari libur akhir pekan
+        if (ds.isOff && !isWeekend) {
           const cav = employeeAvatarMap[emp] || matchedUser?.avatar;
           if (cav && !cutiAvatars.includes(cav)) {
             cutiAvatars.push(cav);

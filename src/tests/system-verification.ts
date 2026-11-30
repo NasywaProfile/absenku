@@ -39,6 +39,7 @@ import {
   dateRangesOverlap,
   findConflictingLeave,
   countInclusiveDays,
+  countWorkingDays,
   shiftDate,
 } from '../lib/attendance-status.ts';
 import { AppStorage, isEmployeeSubmittedLeave } from '../lib/storage.ts';
@@ -303,6 +304,66 @@ const noConflictOtherUser = findConflictingLeave(
   testDate
 );
 assert(noConflictOtherUser === undefined, 'Tidak bentrok dengan user yang berbeda');
+
+// 3.9. Perhitungan Hari Kerja & Pengecualian Akhir Pekan
+const friToMonDays = countWorkingDays('2026-11-20', '2026-11-23'); // Jumat s/d Senin
+assert(friToMonDays === 2, `Jumat s/d Senin dihitung 2 hari kerja (terhitung: ${friToMonDays})`);
+
+const monToFriDays = countWorkingDays('2026-11-16', '2026-11-20'); // Senin s/d Jumat
+assert(monToFriDays === 5, `Senin s/d Jumat dihitung 5 hari kerja (terhitung: ${monToFriDays})`);
+
+// 3.10. Status Presensi Cuti Rentang Jumat-Senin di Akhir Pekan (Sabtu-Minggu tetap Libur)
+const friToMonLeave: LeaveRequest = {
+  id: 'leave-fri-mon',
+  userId: testUser.id,
+  userName: testUser.name,
+  userAvatar: '',
+  department: 'Teknologi Informasi',
+  employmentType: 'INTERN',
+  category: 'LEAVE',
+  reason: 'Izin urusan keluarga Jumat - Senin',
+  startDate: '2026-11-20', // Jumat
+  endDate: '2026-11-23',   // Senin
+  totalDays: 2,
+  status: 'APPROVED',
+  appliedAt: '2026-11-15',
+};
+
+const stFri = getDailyStatus({
+  user: testUser,
+  date: '2026-11-20', // Jumat
+  records: [],
+  leaves: [friToMonLeave],
+  today: '2026-11-24',
+});
+assert(stFri.key === 'LEAVE', 'Hari Jumat masuk status LEAVE');
+
+const stSat = getDailyStatus({
+  user: testUser,
+  date: '2026-11-21', // Sabtu (Weekend)
+  records: [],
+  leaves: [friToMonLeave],
+  today: '2026-11-24',
+});
+assert(stSat.key === 'HOLIDAY', 'Hari Sabtu dalam rentang izin tetap berstatus HOLIDAY (Libur)');
+
+const stSun = getDailyStatus({
+  user: testUser,
+  date: '2026-11-22', // Minggu (Weekend)
+  records: [],
+  leaves: [friToMonLeave],
+  today: '2026-11-24',
+});
+assert(stSun.key === 'HOLIDAY', 'Hari Minggu dalam rentang izin tetap berstatus HOLIDAY (Libur)');
+
+const stMon = getDailyStatus({
+  user: testUser,
+  date: '2026-11-23', // Senin
+  records: [],
+  leaves: [friToMonLeave],
+  today: '2026-11-24',
+});
+assert(stMon.key === 'LEAVE', 'Hari Senin masuk status LEAVE');
 
 // -----------------------------------------------------------------------------
 // SUITE 4: PENYIMPANAN DATA & SIKLUS HIDUP PENGGUNA (STORAGE.TS)
