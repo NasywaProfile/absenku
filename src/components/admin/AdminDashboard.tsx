@@ -436,6 +436,37 @@ export function AdminDashboard({
     selectedDateApprovedLeave && isOffCategory(selectedDateApprovedLeave.category)
   );
 
+  const isSelectedToday = selectedDate === todayStr;
+  const selectedRecord = useMemo(() => {
+    const found = adminAttendance.find((a) => a.date === selectedDate);
+    if (isSelectedToday) {
+      return todayRecord || found || null;
+    }
+    return found || null;
+  }, [adminAttendance, selectedDate, isSelectedToday, todayRecord]);
+
+  const isApprovedWfhSelectedDate = useMemo(() => {
+    return leaves.some(
+      (l) =>
+        (l.userId === currentUser.id || l.userName?.toLowerCase() === currentUser.name.toLowerCase()) &&
+        l.status === 'APPROVED' &&
+        (l.category === 'WFH' || (l as any).type === 'WFH') &&
+        selectedDate >= l.startDate &&
+        selectedDate <= l.endDate
+    );
+  }, [currentUser, selectedDate, leaves]);
+
+  const isApprovedBusinessTripSelectedDate = useMemo(() => {
+    return leaves.some(
+      (l) =>
+        (l.userId === currentUser.id || l.userName?.toLowerCase() === currentUser.name.toLowerCase()) &&
+        l.status === 'APPROVED' &&
+        (l.category === 'BUSINESS_TRIP' || (l as any).type === 'BUSINESS_TRIP' || (l as any).category === 'DINAS' || (l as any).type === 'DINAS') &&
+        selectedDate >= l.startDate &&
+        selectedDate <= l.endDate
+    );
+  }, [currentUser, selectedDate, leaves]);
+
   const handleCopyWA = async (record: AttendanceRecord) => {
     const userObj = users.find((u) => u.id === record.userId) || currentUser;
     const taskLog = AppStorage.getTodayDailyTask(record.userId);
@@ -827,12 +858,16 @@ export function AdminDashboard({
               </div>
             )}
 
-            {/* Button Absen Masuk: Khusus Admin Operasional / Karyawan (Super Admin tidak perlu presensi masuk) */}
+            {/* Button Absen Masuk: Khusus Admin Operasional / Karyawan (Super Admin tidak perlu presensi masuk), sesuai tanggal terpilih */}
             {!isSuperAdmin && (
               <div className="pt-3">
-                {isOffToday ? (
+                {isOffSelectedDate ? (
                   <Tooltip
-                    content={`Anda berstatus OFF (${todayApprovedLeave?.category === 'SICK' ? 'Sakit' : 'Cuti / Izin'}) hari ini — Bebas Presensi`}
+                    content={
+                      isSelectedToday
+                        ? `Anda berstatus OFF (${selectedDateApprovedLeave?.category === 'SICK' ? 'Sakit' : 'Cuti / Izin'}) hari ini — Bebas Presensi`
+                        : `Status pada ${formatIndonesianDate(selectedDate)} adalah OFF (${selectedDateApprovedLeave?.category === 'SICK' ? 'Sakit' : 'Cuti / Izin'}) — Bebas Presensi`
+                    }
                     position="top"
                     className="w-full"
                   >
@@ -841,31 +876,31 @@ export function AdminDashboard({
                       disabled
                       className="w-full py-3 px-4 bg-slate-100 border border-slate-200 text-slate-400 text-xs font-bold rounded-2xl shadow-2xs flex items-center justify-center gap-2 cursor-not-allowed select-none opacity-80"
                     >
-                      {todayApprovedLeave?.category === 'SICK' ? (
+                      {selectedDateApprovedLeave?.category === 'SICK' ? (
                         <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
                       ) : (
                         <CalendarDays className="w-4 h-4 text-sky-500 shrink-0" />
                       )}
                       <span>
-                        {todayApprovedLeave?.category === 'SICK'
+                        {selectedDateApprovedLeave?.category === 'SICK'
                           ? 'Izin Sakit Disetujui • Bebas Absen'
                           : 'Izin / Cuti Disetujui • Bebas Absen'}
                       </span>
                     </button>
                   </Tooltip>
-                ) : todayRecord?.clockInTime ? (
+                ) : selectedRecord?.clockInTime ? (
                   (() => {
-                    const isWfh = isApprovedWfhToday || todayRecord.workMode === 'WFH' || todayRecord.clockInLocationStatus === 'WFH_APPROVED';
-                    const isDinas = isApprovedBusinessTripToday || todayRecord.workMode === 'DINAS' || todayRecord.clockInLocationStatus === 'DINAS_APPROVED';
+                    const isWfh = isApprovedWfhSelectedDate || selectedRecord.workMode === 'WFH' || selectedRecord.clockInLocationStatus === 'WFH_APPROVED';
+                    const isDinas = isApprovedBusinessTripSelectedDate || selectedRecord.workMode === 'DINAS' || selectedRecord.clockInLocationStatus === 'DINAS_APPROVED';
 
                     const punctuality = calculateClockInPunctuality(
-                      todayRecord.clockInTime,
+                      selectedRecord.clockInTime,
                       officeConfig?.workStartHour || '08:00',
                       officeConfig?.gracePeriodMinutes || 0
                     );
-                    const isLate = todayRecord.clockInStatus === 'LATE' || punctuality.status === 'LATE' || (todayRecord.clockInLateMinutes !== undefined && todayRecord.clockInLateMinutes > 0);
-                    const lateMin = (todayRecord.clockInLateMinutes !== undefined && todayRecord.clockInLateMinutes > 0)
-                      ? todayRecord.clockInLateMinutes
+                    const isLate = selectedRecord.clockInStatus === 'LATE' || punctuality.status === 'LATE' || (selectedRecord.clockInLateMinutes !== undefined && selectedRecord.clockInLateMinutes > 0);
+                    const lateMin = (selectedRecord.clockInLateMinutes !== undefined && selectedRecord.clockInLateMinutes > 0)
+                      ? selectedRecord.clockInLateMinutes
                       : punctuality.lateMinutes;
 
                     let formattedLate = `${lateMin}m`;
@@ -875,7 +910,7 @@ export function AdminDashboard({
                       formattedLate = mins > 0 ? `${hours}j ${mins}m` : `${hours}j`;
                     }
 
-                    const rawTime = (todayRecord.clockInTime || '').replace(/\s*WIB/i, '').trim();
+                    const rawTime = (selectedRecord.clockInTime || '').replace(/\s*WIB/i, '').trim();
                     const timeParts = rawTime.split(':');
                     const timeShort = timeParts.length >= 2 ? `${timeParts[0]}:${timeParts[1]}` : rawTime;
 
@@ -883,8 +918,8 @@ export function AdminDashboard({
                       ? 'Rumah / WFH'
                       : isDinas
                       ? 'Dinas Luar'
-                      : todayRecord.clockInLocationStatus === 'OUT_OF_RANGE'
-                      ? `Di Luar Kantor (${todayRecord.clockInDistanceMeter ? `${Math.round(todayRecord.clockInDistanceMeter)}m` : 'Luar Radius'})`
+                      : selectedRecord.clockInLocationStatus === 'OUT_OF_RANGE'
+                      ? `Di Luar Kantor (${selectedRecord.clockInDistanceMeter ? `${Math.round(selectedRecord.clockInDistanceMeter)}m` : 'Luar Radius'})`
                       : 'Di Kantor';
 
                     let badgeIcon = <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />;
@@ -944,10 +979,19 @@ export function AdminDashboard({
                             </div>
                           </div>
                         </div>
+
+                        {selectedRecord.notes && (
+                          <div className="mt-2.5 pt-2 border-t border-slate-200/60 text-[11px] text-slate-600 flex items-start gap-1.5 text-left">
+                            <span className="font-semibold text-slate-700 shrink-0">
+                              {isLate ? 'Alasan Terlambat:' : 'Catatan Presensi:'}
+                            </span>
+                            <span className="text-slate-800 break-words font-medium">{selectedRecord.notes}</span>
+                          </div>
+                        )}
                       </div>
                     );
                   })()
-                ) : (
+                ) : isSelectedToday ? (
                   <Tooltip content="Buka modal presensi untuk presensi masuk kantor hari ini dengan verifikasi GPS & Peta" position="top" className="w-full">
                     <button
                       type="button"
@@ -964,6 +1008,24 @@ export function AdminDashboard({
                       <span>Presensi Masuk Sekarang</span>
                     </button>
                   </Tooltip>
+                ) : (
+                  (() => {
+                    const selDayOfWeek = new Date(`${selectedDate}T00:00:00`).getDay();
+                    const isSelWeekend = selDayOfWeek === 0 || selDayOfWeek === 6;
+                    const isFuture = selectedDate > todayStr;
+                    const emptyLabel = isFuture
+                      ? `Belum Memasuki Tanggal (${formatIndonesianDate(selectedDate)})`
+                      : isSelWeekend
+                      ? `Hari Libur / Akhir Pekan (${formatIndonesianDate(selectedDate)})`
+                      : `Tidak Ada Data Presensi (${formatIndonesianDate(selectedDate)})`;
+
+                    return (
+                      <div className="w-full py-3 px-4 bg-slate-50 border border-slate-200 text-slate-500 text-xs font-semibold rounded-2xl flex items-center justify-center gap-2 select-none">
+                        <CalendarDays className="w-4 h-4 text-slate-400 shrink-0" />
+                        <span>{emptyLabel}</span>
+                      </div>
+                    );
+                  })()
                 )}
               </div>
             )}

@@ -170,6 +170,15 @@ export function AttendanceClockTab({
     return AppStorage.getAttendanceRecords().filter((r) => r.userId === currentUser.id);
   }, [currentUser.id, dataVersion, todayRecord]);
 
+  const isSelectedToday = selectedDate === todayDateStr;
+  const selectedRecord = useMemo(() => {
+    const found = allAttendance.find((a) => a.date === selectedDate);
+    if (isSelectedToday) {
+      return todayRecord || found || null;
+    }
+    return found || null;
+  }, [allAttendance, selectedDate, isSelectedToday, todayRecord]);
+
   const allDailyTasks = useMemo(() => {
     return AppStorage.getDailyTasks().filter((t) => t.userId === currentUser.id);
   }, [currentUser.id, dataVersion]);
@@ -178,6 +187,9 @@ export function AttendanceClockTab({
 
   // When selectedDate changes, load existing logbook into the single text box
   useEffect(() => {
+    setIsEditingLateReason(false);
+    setEditReasonText('');
+
     if (loadedDateRef.current === selectedDate) {
       return;
     }
@@ -225,6 +237,21 @@ export function AttendanceClockTab({
   const isBusinessTripApproved = todayApprovedLeave?.category === 'BUSINESS_TRIP';
   // Cuti/Izin & Sakit = OFF & bebas presensi. WFH & Dinas Luar tetap wajib presensi.
   const isOffToday = Boolean(todayApprovedLeave && isOffCategory(todayApprovedLeave.category));
+
+  const selectedDateApprovedLeave = useMemo(
+    () =>
+      getApprovedLeaveForDate(
+        userLeaves,
+        { id: currentUser.id, name: currentUser.name },
+        selectedDate
+      ),
+    [userLeaves, currentUser, selectedDate]
+  );
+  const isWfhSelectedDate = selectedDateApprovedLeave?.category === 'WFH';
+  const isBusinessTripSelectedDate = selectedDateApprovedLeave?.category === 'BUSINESS_TRIP';
+  const isOffSelectedDate = Boolean(
+    selectedDateApprovedLeave && isOffCategory(selectedDateApprovedLeave.category)
+  );
   const hasRemoteApproval = isWfhApproved || isBusinessTripApproved;
   const isFreelance = currentUser.employmentType === 'FREELANCE';
   const effectiveWorkMode = isBusinessTripApproved
@@ -652,11 +679,15 @@ export function AttendanceClockTab({
               </span>
             </div>
 
-            {/* Button Absen Masuk di Bawah Kalender Presensi (Navy Blue #1E3A8A) */}
+            {/* Button Absen Masuk di Bawah Kalender Presensi (Sesuai Tanggal Terpilih) */}
             <div className="pt-3">
-              {isOffToday ? (
+              {isOffSelectedDate ? (
                 <Tooltip
-                  content={`Anda berstatus OFF (${todayApprovedLeave?.category === 'SICK' ? 'Sakit' : 'Cuti / Izin'}) hari ini — Bebas Presensi`}
+                  content={
+                    isSelectedToday
+                      ? `Anda berstatus OFF (${selectedDateApprovedLeave?.category === 'SICK' ? 'Sakit' : 'Cuti / Izin'}) hari ini — Bebas Presensi`
+                      : `Status pada ${formatIndonesianDate(selectedDate)} adalah OFF (${selectedDateApprovedLeave?.category === 'SICK' ? 'Sakit' : 'Cuti / Izin'}) — Bebas Presensi`
+                  }
                   position="top"
                   className="w-full"
                 >
@@ -665,31 +696,31 @@ export function AttendanceClockTab({
                     disabled
                     className="w-full py-3 px-4 bg-slate-100 border border-slate-200 text-slate-400 text-xs font-bold rounded-2xl shadow-2xs flex items-center justify-center gap-2 cursor-not-allowed select-none opacity-80"
                   >
-                    {todayApprovedLeave?.category === 'SICK' ? (
+                    {selectedDateApprovedLeave?.category === 'SICK' ? (
                       <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
                     ) : (
                       <CalendarDays className="w-4 h-4 text-sky-500 shrink-0" />
                     )}
                     <span>
-                      {todayApprovedLeave?.category === 'SICK'
+                      {selectedDateApprovedLeave?.category === 'SICK'
                         ? 'Izin Sakit Disetujui • Bebas Absen'
                         : 'Izin / Cuti Disetujui • Bebas Absen'}
                     </span>
                   </button>
                 </Tooltip>
-              ) : isClockedIn && todayRecord ? (
+              ) : selectedRecord?.clockInTime ? (
                 (() => {
-                  const isWfh = isWfhApproved || todayRecord.workMode === 'WFH' || todayRecord.clockInLocationStatus === 'WFH_APPROVED';
-                  const isDinas = isBusinessTripApproved || todayRecord.workMode === 'DINAS' || todayRecord.clockInLocationStatus === 'DINAS_APPROVED';
+                  const isWfh = isWfhSelectedDate || selectedRecord.workMode === 'WFH' || selectedRecord.clockInLocationStatus === 'WFH_APPROVED';
+                  const isDinas = isBusinessTripSelectedDate || selectedRecord.workMode === 'DINAS' || selectedRecord.clockInLocationStatus === 'DINAS_APPROVED';
 
                   const punctuality = calculateClockInPunctuality(
-                    todayRecord.clockInTime,
+                    selectedRecord.clockInTime,
                     officeConfig?.workStartHour || '08:00',
                     officeConfig?.gracePeriodMinutes || 0
                   );
-                  const isLate = todayRecord.clockInStatus === 'LATE' || punctuality.status === 'LATE' || (todayRecord.clockInLateMinutes !== undefined && todayRecord.clockInLateMinutes > 0);
-                  const lateMin = (todayRecord.clockInLateMinutes !== undefined && todayRecord.clockInLateMinutes > 0)
-                    ? todayRecord.clockInLateMinutes
+                  const isLate = selectedRecord.clockInStatus === 'LATE' || punctuality.status === 'LATE' || (selectedRecord.clockInLateMinutes !== undefined && selectedRecord.clockInLateMinutes > 0);
+                  const lateMin = (selectedRecord.clockInLateMinutes !== undefined && selectedRecord.clockInLateMinutes > 0)
+                    ? selectedRecord.clockInLateMinutes
                     : punctuality.lateMinutes;
 
                   let formattedLate = `${lateMin}m`;
@@ -699,7 +730,7 @@ export function AttendanceClockTab({
                     formattedLate = mins > 0 ? `${hours}j ${mins}m` : `${hours}j`;
                   }
 
-                  const rawTime = (todayRecord.clockInTime || '').replace(/\s*WIB/i, '').trim();
+                  const rawTime = (selectedRecord.clockInTime || '').replace(/\s*WIB/i, '').trim();
                   const timeParts = rawTime.split(':');
                   const timeShort = timeParts.length >= 2 ? `${timeParts[0]}:${timeParts[1]}` : rawTime;
 
@@ -707,7 +738,7 @@ export function AttendanceClockTab({
                     ? 'Dari Rumah'
                     : isDinas
                     ? 'Dinas Luar'
-                    : todayRecord.clockInLocationStatus === 'OUT_OF_RANGE'
+                    : selectedRecord.clockInLocationStatus === 'OUT_OF_RANGE'
                     ? 'Di Luar Kantor'
                     : 'Area Kantor';
 
@@ -719,11 +750,11 @@ export function AttendanceClockTab({
                     badgeIcon = <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />;
                     badgeBg = 'bg-amber-100/90 text-amber-800 border-amber-300';
                     if (isWfh) {
-                      badgeText = lateMin > 0 ? `WFH • Terlambat (${lateMin}m)` : 'WFH • Terlambat';
+                      badgeText = lateMin > 0 ? `WFH • Terlambat (${formattedLate})` : 'WFH • Terlambat';
                     } else if (isDinas) {
-                      badgeText = lateMin > 0 ? `Dinas Luar • Terlambat (${lateMin}m)` : 'Dinas Luar • Terlambat';
+                      badgeText = lateMin > 0 ? `Dinas Luar • Terlambat (${formattedLate})` : 'Dinas Luar • Terlambat';
                     } else {
-                      badgeText = lateMin > 0 ? `Terlambat (${lateMin}m)` : 'Terlambat';
+                      badgeText = lateMin > 0 ? `Terlambat (${formattedLate})` : 'Terlambat';
                     }
                   } else if (isWfh) {
                     badgeIcon = <CheckCircle2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />;
@@ -804,7 +835,7 @@ export function AttendanceClockTab({
                                 setIsSavingLateReason(true);
                                 const trimmed = editReasonText.trim();
                                 const updated: AttendanceRecord = {
-                                  ...todayRecord,
+                                  ...selectedRecord,
                                   notes: trimmed || undefined,
                                 };
                                 AppStorage.saveAttendanceRecord(updated);
@@ -839,19 +870,19 @@ export function AttendanceClockTab({
                             </button>
                           </div>
                         </div>
-                      ) : todayRecord.notes ? (
+                      ) : selectedRecord.notes ? (
                         <div className="mt-2.5 pt-2 border-t border-slate-200/60 text-[11px] text-slate-600 flex items-start justify-between gap-2 text-left">
                           <div className="flex items-start gap-1.5 flex-1 min-w-0">
                             <span className="font-semibold text-slate-700 shrink-0">
-                              {todayRecord.clockInStatus === 'LATE' ? 'Alasan Terlambat:' : 'Catatan Presensi:'}
+                              {isLate ? 'Alasan Terlambat:' : 'Catatan Presensi:'}
                             </span>
-                            <span className="text-slate-800 break-words font-medium">{todayRecord.notes}</span>
+                            <span className="text-slate-800 break-words font-medium">{selectedRecord.notes}</span>
                           </div>
-                          {todayRecord.clockInStatus === 'LATE' && (
+                          {isLate && (
                             <button
                               type="button"
                               onClick={() => {
-                                setEditReasonText(todayRecord.notes || '');
+                                setEditReasonText(selectedRecord.notes || '');
                                 setIsEditingLateReason(true);
                               }}
                               className="text-[#1E3A8A] hover:text-[#172554] shrink-0 text-[10px] font-bold hover:underline inline-flex items-center gap-0.5 cursor-pointer ml-1"
@@ -862,7 +893,7 @@ export function AttendanceClockTab({
                             </button>
                           )}
                         </div>
-                      ) : todayRecord.clockInStatus === 'LATE' ? (
+                      ) : isLate ? (
                         <div className="mt-2.5 pt-2 border-t border-amber-200/60 flex items-center justify-between text-[11px] text-left">
                           <span className="text-amber-800/90 italic text-[11px]">Belum ada alasan keterlambatan</span>
                           <button
@@ -882,7 +913,7 @@ export function AttendanceClockTab({
                     </div>
                   );
                 })()
-              ) : (
+              ) : isSelectedToday ? (
                 <div className="w-full space-y-2.5">
                   {/* Input Alasan Keterlambatan (Opsional saat terdeteksi terlambat) */}
                   {isCurrentlyLate && (
@@ -928,6 +959,24 @@ export function AttendanceClockTab({
                     </button>
                   </Tooltip>
                 </div>
+              ) : (
+                (() => {
+                  const selDayOfWeek = new Date(`${selectedDate}T00:00:00`).getDay();
+                  const isSelWeekend = selDayOfWeek === 0 || selDayOfWeek === 6;
+                  const isFuture = selectedDate > todayDateStr;
+                  const emptyLabel = isFuture
+                    ? `Belum Memasuki Tanggal (${formatIndonesianDate(selectedDate)})`
+                    : isSelWeekend
+                    ? `Hari Libur / Akhir Pekan (${formatIndonesianDate(selectedDate)})`
+                    : `Tidak Ada Data Presensi (${formatIndonesianDate(selectedDate)})`;
+
+                  return (
+                    <div className="w-full py-3 px-4 bg-slate-50 border border-slate-200 text-slate-500 text-xs font-semibold rounded-2xl flex items-center justify-center gap-2 select-none">
+                      <CalendarDays className="w-4 h-4 text-slate-400 shrink-0" />
+                      <span>{emptyLabel}</span>
+                    </div>
+                  );
+                })()
               )}
             </div>
           </div>

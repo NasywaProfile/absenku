@@ -144,6 +144,9 @@ export function NeoBrutalistDashboard({
     selectedDateApprovedLeave && isOffCategory(selectedDateApprovedLeave.category)
   );
 
+  const isApprovedWfhSelectedDate =
+    selectedDateApprovedLeave?.category === 'WFH' || (selectedDateApprovedLeave as any)?.type === 'WFH';
+
   const isApprovedBusinessTripToday = useMemo(() => {
     const leavesList = propLeaves || AppStorage.getLeaves();
     return leavesList.some(
@@ -155,6 +158,18 @@ export function NeoBrutalistDashboard({
         todayDateStr <= l.endDate
     );
   }, [currentUser, todayDateStr, dataVersion, propLeaves]);
+
+  const isApprovedBusinessTripSelectedDate = useMemo(() => {
+    const leavesList = propLeaves || AppStorage.getLeaves();
+    return leavesList.some(
+      (l) =>
+        (l.userId === currentUser.id || l.userName?.toLowerCase() === currentUser.name.toLowerCase()) &&
+        l.status === 'APPROVED' &&
+        (l.category === 'BUSINESS_TRIP' || (l as any).type === 'BUSINESS_TRIP' || (l as any).category === 'DINAS' || (l as any).type === 'DINAS') &&
+        selectedDate >= l.startDate &&
+        selectedDate <= l.endDate
+    );
+  }, [currentUser, selectedDate, dataVersion, propLeaves]);
 
   const allLeaves = useMemo(() => propLeaves || AppStorage.getLeaves(), [dataVersion, propLeaves]);
 
@@ -195,6 +210,15 @@ export function NeoBrutalistDashboard({
     return list.filter((r) => r.userId === currentUser.id);
   }, [currentUser.id, dataVersion, todayRecord, propRecords]);
 
+  const isSelectedToday = selectedDate === todayDateStr;
+  const selectedRecord = useMemo(() => {
+    const found = allAttendance.find((a) => a.date === selectedDate);
+    if (isSelectedToday) {
+      return todayRecord || found || null;
+    }
+    return found || null;
+  }, [allAttendance, selectedDate, isSelectedToday, todayRecord]);
+
   const allDailyTasks = useMemo(() => {
     return AppStorage.getDailyTasks().filter((t) => t.userId === currentUser.id);
   }, [currentUser.id, dataVersion]);
@@ -203,6 +227,9 @@ export function NeoBrutalistDashboard({
 
   // Load existing logbook on selectedDate change
   useEffect(() => {
+    setIsEditingLateReason(false);
+    setEditReasonText('');
+
     if (loadedDateRef.current === selectedDate) {
       return;
     }
@@ -534,11 +561,15 @@ export function NeoBrutalistDashboard({
               </span>
             </div>
 
-            {/* Indicator / Status Bawah Presensi */}
+            {/* Indicator / Status Bawah Presensi (Sesuai Tanggal Terpilih) */}
             <div className="pt-3">
-              {isOffToday ? (
+              {isOffSelectedDate ? (
                 <Tooltip
-                  content={`Anda berstatus OFF (${todayApprovedLeave?.category === 'SICK' ? 'Sakit' : 'Cuti / Izin'}) hari ini — Bebas Presensi`}
+                  content={
+                    isSelectedToday
+                      ? `Anda berstatus OFF (${selectedDateApprovedLeave?.category === 'SICK' ? 'Sakit' : 'Cuti / Izin'}) hari ini — Bebas Presensi`
+                      : `Status pada ${formatIndonesianDate(selectedDate)} adalah OFF (${selectedDateApprovedLeave?.category === 'SICK' ? 'Sakit' : 'Cuti / Izin'}) — Bebas Presensi`
+                  }
                   position="top"
                   className="w-full"
                 >
@@ -547,27 +578,27 @@ export function NeoBrutalistDashboard({
                     disabled
                     className="w-full py-3 px-4 bg-slate-100 border border-slate-200 text-slate-400 text-xs font-bold rounded-2xl shadow-2xs flex items-center justify-center gap-2 cursor-not-allowed select-none opacity-80"
                   >
-                    {todayApprovedLeave?.category === 'SICK' ? (
+                    {selectedDateApprovedLeave?.category === 'SICK' ? (
                       <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
                     ) : (
                       <CalendarDays className="w-4 h-4 text-sky-500 shrink-0" />
                     )}
-                    <span>Presensi Masuk Tidak Aktif (OFF: {todayApprovedLeave?.category === 'SICK' ? 'Sakit' : 'Cuti / Izin'})</span>
+                    <span>Presensi Masuk Tidak Aktif (OFF: {selectedDateApprovedLeave?.category === 'SICK' ? 'Sakit' : 'Cuti / Izin'})</span>
                   </button>
                 </Tooltip>
-              ) : todayRecord?.clockInTime ? (
+              ) : selectedRecord?.clockInTime ? (
                 (() => {
-                  const isWfh = isApprovedWfhToday || todayRecord.workMode === 'WFH' || todayRecord.clockInLocationStatus === 'WFH_APPROVED';
-                  const isDinas = isApprovedBusinessTripToday || todayRecord.workMode === 'DINAS' || todayRecord.clockInLocationStatus === 'DINAS_APPROVED';
+                  const isWfh = isApprovedWfhSelectedDate || selectedRecord.workMode === 'WFH' || selectedRecord.clockInLocationStatus === 'WFH_APPROVED';
+                  const isDinas = isApprovedBusinessTripSelectedDate || selectedRecord.workMode === 'DINAS' || selectedRecord.clockInLocationStatus === 'DINAS_APPROVED';
 
                   const punctuality = calculateClockInPunctuality(
-                    todayRecord.clockInTime,
+                    selectedRecord.clockInTime,
                     officeConfig?.workStartHour || '08:00',
                     officeConfig?.gracePeriodMinutes || 0
                   );
-                  const isLate = todayRecord.clockInStatus === 'LATE' || punctuality.status === 'LATE' || (todayRecord.clockInLateMinutes !== undefined && todayRecord.clockInLateMinutes > 0);
-                  const lateMin = (todayRecord.clockInLateMinutes !== undefined && todayRecord.clockInLateMinutes > 0)
-                    ? todayRecord.clockInLateMinutes
+                  const isLate = selectedRecord.clockInStatus === 'LATE' || punctuality.status === 'LATE' || (selectedRecord.clockInLateMinutes !== undefined && selectedRecord.clockInLateMinutes > 0);
+                  const lateMin = (selectedRecord.clockInLateMinutes !== undefined && selectedRecord.clockInLateMinutes > 0)
+                    ? selectedRecord.clockInLateMinutes
                     : punctuality.lateMinutes;
 
                   let formattedLate = `${lateMin}m`;
@@ -577,7 +608,7 @@ export function NeoBrutalistDashboard({
                     formattedLate = mins > 0 ? `${hours}j ${mins}m` : `${hours}j`;
                   }
 
-                  const rawTime = (todayRecord.clockInTime || '').replace(/\s*WIB/i, '').trim();
+                  const rawTime = (selectedRecord.clockInTime || '').replace(/\s*WIB/i, '').trim();
                   const timeParts = rawTime.split(':');
                   const timeShort = timeParts.length >= 2 ? `${timeParts[0]}:${timeParts[1]}` : rawTime;
 
@@ -585,8 +616,8 @@ export function NeoBrutalistDashboard({
                     ? 'Rumah / WFH'
                     : isDinas
                     ? 'Dinas Luar'
-                    : todayRecord.clockInLocationStatus === 'OUT_OF_RANGE'
-                    ? `Di Luar Kantor (${todayRecord.clockInDistanceMeter ? `${Math.round(todayRecord.clockInDistanceMeter)}m` : 'Luar Radius'})`
+                    : selectedRecord.clockInLocationStatus === 'OUT_OF_RANGE'
+                    ? `Di Luar Kantor (${selectedRecord.clockInDistanceMeter ? `${Math.round(selectedRecord.clockInDistanceMeter)}m` : 'Luar Radius'})`
                     : 'Di Kantor';
 
                   let badgeIcon = <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />;
@@ -682,7 +713,7 @@ export function NeoBrutalistDashboard({
                                 setIsSavingLateReason(true);
                                 const trimmed = editReasonText.trim();
                                 const updated: AttendanceRecord = {
-                                  ...todayRecord,
+                                  ...selectedRecord,
                                   notes: trimmed || undefined,
                                 };
                                 AppStorage.saveAttendanceRecord(updated);
@@ -707,6 +738,7 @@ export function NeoBrutalistDashboard({
                                 } finally {
                                   setIsSavingLateReason(false);
                                   setIsEditingLateReason(false);
+                                  setDataVersion((v) => v + 1);
                                   if (onRefreshData) onRefreshData();
                                 }
                               }}
@@ -716,19 +748,19 @@ export function NeoBrutalistDashboard({
                             </button>
                           </div>
                         </div>
-                      ) : todayRecord.notes ? (
+                      ) : selectedRecord.notes ? (
                         <div className="mt-2.5 pt-2 border-t border-slate-200/60 text-[11px] text-slate-600 flex items-start justify-between gap-2 text-left">
                           <div className="flex items-start gap-1.5 flex-1 min-w-0">
                             <span className="font-semibold text-slate-700 shrink-0">
                               {isLate ? 'Alasan Terlambat:' : 'Catatan Presensi:'}
                             </span>
-                            <span className="text-slate-800 break-words font-medium">{todayRecord.notes}</span>
+                            <span className="text-slate-800 break-words font-medium">{selectedRecord.notes}</span>
                           </div>
                           {isLate && (
                             <button
                               type="button"
                               onClick={() => {
-                                setEditReasonText(todayRecord.notes || '');
+                                setEditReasonText(selectedRecord.notes || '');
                                 setIsEditingLateReason(true);
                               }}
                               className="text-[#1E3A8A] hover:text-[#172554] shrink-0 text-[10px] font-bold hover:underline inline-flex items-center gap-0.5 cursor-pointer ml-1"
@@ -759,7 +791,7 @@ export function NeoBrutalistDashboard({
                     </div>
                   );
                 })()
-              ) : (
+              ) : isSelectedToday ? (
                 <Tooltip content="Buka modal presensi untuk presensi masuk kantor hari ini" position="top" className="w-full">
                   <button
                     type="button"
@@ -770,6 +802,24 @@ export function NeoBrutalistDashboard({
                     <span>Presensi Masuk Sekarang</span>
                   </button>
                 </Tooltip>
+              ) : (
+                (() => {
+                  const selDayOfWeek = new Date(`${selectedDate}T00:00:00`).getDay();
+                  const isSelWeekend = selDayOfWeek === 0 || selDayOfWeek === 6;
+                  const isFuture = selectedDate > todayDateStr;
+                  const emptyLabel = isFuture
+                    ? `Belum Memasuki Tanggal (${formatIndonesianDate(selectedDate)})`
+                    : isSelWeekend
+                    ? `Hari Libur / Akhir Pekan (${formatIndonesianDate(selectedDate)})`
+                    : `Tidak Ada Data Presensi (${formatIndonesianDate(selectedDate)})`;
+
+                  return (
+                    <div className="w-full py-3 px-4 bg-slate-50 border border-slate-200 text-slate-500 text-xs font-semibold rounded-2xl flex items-center justify-center gap-2 select-none">
+                      <CalendarDays className="w-4 h-4 text-slate-400 shrink-0" />
+                      <span>{emptyLabel}</span>
+                    </div>
+                  );
+                })()
               )}
             </div>
           </div>
