@@ -2502,8 +2502,9 @@ export const AppStorage = {
     let changed = false;
 
     const next = records.map((r) => {
-      const isTarget =
-        r.userId === user.id || r.userName?.toLowerCase() === user.name?.toLowerCase();
+      const isTarget = r.userId && user.id
+        ? r.userId === user.id
+        : r.userName?.toLowerCase() === user.name?.toLowerCase();
       if (!isTarget) return r;
 
       const leave = getApprovedLeaveForDate(leaves, user, r.date);

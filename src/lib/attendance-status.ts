@@ -167,7 +167,9 @@ function sameUser(
   item: { userId?: string; userName?: string },
   user: UserRef
 ): boolean {
-  if (item.userId && user.id && String(item.userId).trim() === String(user.id).trim()) return true;
+  if (item.userId && user.id) {
+    return String(item.userId).trim() === String(user.id).trim();
+  }
   const itemTrim = (item.userName || '').trim().toLowerCase();
   const userTrim = (user.name || '').trim().toLowerCase();
   if (itemTrim && userTrim && itemTrim === userTrim) return true;

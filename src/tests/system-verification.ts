@@ -365,6 +365,42 @@ const stMon = getDailyStatus({
 });
 assert(stMon.key === 'LEAVE', 'Hari Senin masuk status LEAVE');
 
+// 3.11. Isolasi ID Pengguna (Nama Sama Tidak Boleh Saling Terhubung/Tertukar)
+const empSameName = { id: 'usr_emp_indiekraf', name: 'Indiekraf' };
+const superSameName = { id: 'usr_super_admin', name: 'Indiekraf' };
+const empSickSameName: LeaveRequest = {
+  id: 'leave-same-name-1',
+  userId: empSameName.id,
+  userName: empSameName.name,
+  userAvatar: '',
+  department: 'Teknologi Informasi',
+  employmentType: 'PERMANENT',
+  category: 'SICK',
+  reason: 'Sakit demam',
+  startDate: '2026-11-25',
+  endDate: '2026-11-25',
+  totalDays: 1,
+  status: 'APPROVED',
+  appliedAt: '2026-11-25',
+};
+const stEmpSameName = getDailyStatus({
+  user: empSameName,
+  date: '2026-11-25',
+  records: [],
+  leaves: [empSickSameName],
+  today: '2026-11-26',
+});
+assert(stEmpSameName.key === 'SICK', 'Karyawan bernama Indiekraf tetap berstatus SICK');
+
+const stSuperSameName = getDailyStatus({
+  user: superSameName,
+  date: '2026-11-25',
+  records: [],
+  leaves: [empSickSameName],
+  today: '2026-11-26',
+});
+assert(stSuperSameName.key !== 'SICK', 'Super Admin bernama sama (Indiekraf) TIDAK ikut terhubung menjadi SICK');
+
 // -----------------------------------------------------------------------------
 // SUITE 4: PENYIMPANAN DATA & SIKLUS HIDUP PENGGUNA (STORAGE.TS)
 // -----------------------------------------------------------------------------

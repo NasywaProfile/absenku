@@ -176,6 +176,20 @@ export function AttendanceHistory({
   const currentUser = propCurrentUser || AppStorage.getCurrentUser() || ({} as User);
   const users = propUsers || AppStorage.getUsers() || [];
 
+  const findUserByIdOrName = (userId?: string, userName?: string, excludeSuperAdmin = false) => {
+    const pool = excludeSuperAdmin
+      ? users.filter((usr) => usr.role !== 'SUPER_ADMIN' && usr.id !== 'usr_super_admin')
+      : users;
+    if (userId) {
+      const byId = pool.find((usr) => usr.id === userId);
+      if (byId) return byId;
+    }
+    if (userName) {
+      return pool.find((usr) => safeLower(usr.name) === safeLower(userName));
+    }
+    return undefined;
+  };
+
   const attendanceRecords = useMemo(() => {
     const storageRecs = AppStorage.getAttendanceRecords();
     const propRecs = propAttendanceRecords || propRecords || [];
@@ -197,9 +211,11 @@ export function AttendanceHistory({
     }
     const combined = Array.from(map.values());
     const source = combined.length > 0 ? combined : storageRecs.length > 0 ? storageRecs : propRecs;
-    return source.filter(
-      (r) => r.userId !== 'usr_super_admin' && safeLower(r.userName) !== 'super admin'
-    );
+    return source.filter((r) => {
+      if (r.userId === 'usr_super_admin' || safeLower(r.userName) === 'super admin') return false;
+      const u = r.userId ? users.find((usr) => usr.id === r.userId) : undefined;
+      return u?.role !== 'SUPER_ADMIN';
+    });
   }, [propAttendanceRecords, propRecords, dataVersion]);
 
   const leaves = useMemo(() => {
@@ -219,9 +235,11 @@ export function AttendanceHistory({
     }
     const combined = Array.from(map.values());
     const source = combined.length > 0 ? combined : storageLeaves.length > 0 ? storageLeaves : propLeavesList;
-    return source.filter(
-      (l) => l.userId !== 'usr_super_admin' && safeLower(l.userName) !== 'super admin'
-    );
+    return source.filter((l) => {
+      if (l.userId === 'usr_super_admin' || safeLower(l.userName) === 'super admin') return false;
+      const u = l.userId ? users.find((usr) => usr.id === l.userId) : undefined;
+      return u?.role !== 'SUPER_ADMIN';
+    });
   }, [propLeaves, dataVersion]);
 
   const dailyTasks = useMemo(() => {
@@ -745,14 +763,14 @@ export function AttendanceHistory({
 
     // Riwayat presensi hanya mencakup tanggal hari ini ke belakang (<= todayDateStr)
     (attendanceRecords || []).forEach((r) => {
-      const u = users.find((usr) => usr.id === r.userId || safeLower(usr.name) === safeLower(r.userName));
+      const u = findUserByIdOrName(r.userId, r.userName);
       if (r.date && r.date <= todayDateStr && u?.role !== 'SUPER_ADMIN') {
         dateSet.add(r.date);
       }
     });
 
     (leaves || []).forEach((l) => {
-      const u = users.find((usr) => usr.id === l.userId || safeLower(usr.name) === safeLower(l.userName));
+      const u = findUserByIdOrName(l.userId, l.userName);
       if (l.status === 'APPROVED' && l.startDate && l.endDate && u?.role !== 'SUPER_ADMIN') {
         const [sy, sm, sd] = l.startDate.split('-').map(Number);
         const [ey, em, ed] = l.endDate.split('-').map(Number);
@@ -788,7 +806,7 @@ export function AttendanceHistory({
       const isWeekend = (dayOfWeek === 0 || dayOfWeek === 6) && rawDate !== todayDateStr;
 
       const dayRecords = (attendanceRecords || []).filter((r) => {
-        const u = users.find((usr) => usr.id === r.userId || safeLower(usr.name).trim() === safeLower(r.userName).trim());
+        const u = findUserByIdOrName(r.userId, r.userName);
         return r.date === rawDate && u?.role !== 'SUPER_ADMIN';
       });
 
@@ -800,14 +818,16 @@ export function AttendanceHistory({
       employeeColumns.forEach((emp) => {
         const matchedUser = users.find(
           (u) =>
-            safeLower(u.name).trim() === safeLower(emp).trim() ||
-            safeLower(u.name).trim().includes(safeLower(emp).trim())
+            u.role !== 'SUPER_ADMIN' &&
+            u.id !== 'usr_super_admin' &&
+            (safeLower(u.name).trim() === safeLower(emp).trim() ||
+              safeLower(u.name).trim().includes(safeLower(emp).trim()))
         );
 
-        const empRec = dayRecords.find(
-          (r) =>
-            (matchedUser?.id && r.userId === matchedUser.id) ||
-            safeLower(r.userName).trim() === safeLower(emp).trim()
+        const empRec = dayRecords.find((r) =>
+          matchedUser?.id && r.userId
+            ? r.userId === matchedUser.id
+            : (matchedUser?.id && r.userId === matchedUser.id) || safeLower(r.userName).trim() === safeLower(emp).trim()
         );
         if (empRec?.notes && empRec.notes.trim()) {
           lateNotesMap[emp] = empRec.notes.trim();
@@ -1092,10 +1112,14 @@ export function AttendanceHistory({
     const todayDateStr = getCurrentDateString();
     return baseMatrixRows.map((row) => {
       const myRecord = attendanceRecords.find(
-        (r) => (r.userId === currentUser.id || safeLower(r.userName) === safeLower(currentUser.name)) && r.date === row.rawDate
+        (r) =>
+          (r.userId && currentUser.id ? r.userId === currentUser.id : safeLower(r.userName) === safeLower(currentUser.name)) &&
+          r.date === row.rawDate
       );
       const myTaskLog = dailyTasks?.find(
-        (t) => (t.userId === currentUser.id || safeLower(t.userName) === safeLower(currentUser.name)) && t.date === row.rawDate
+        (t) =>
+          (t.userId && currentUser.id ? t.userId === currentUser.id : safeLower(t.userName) === safeLower(currentUser.name)) &&
+          t.date === row.rawDate
       );
 
       const ds = getDailyStatus({
