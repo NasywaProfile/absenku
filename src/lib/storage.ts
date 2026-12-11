@@ -2408,12 +2408,21 @@ export const AppStorage = {
       });
     };
     resolveAndSendLeave()
-      .then(() => {
+      .then((res: any) => {
         this.clearLeavePendingSync(newLeave.id);
+        const srvLeave = res?.leave;
+        if (srvLeave && srvLeave.id && srvLeave.id !== newLeave.id) {
+          const currentLeaves = this.getLeaves().map((l) =>
+            String(l.id) === String(newLeave.id)
+              ? { ...l, id: String(srvLeave.id), totalDays: srvLeave.jumlah_hari ?? srvLeave.total_days ?? l.totalDays }
+              : l
+          );
+          this.saveLeaves(currentLeaves, true);
+        }
       })
       .catch((err: any) => {
         const status = Number(err?.status || 0);
-        if (status >= 400) {
+        if (status >= 400 && status < 500) {
           this.clearLeavePendingSync(newLeave.id);
           const remaining = this.getLeaves().filter((l) => String(l.id) !== String(newLeave.id));
           this.saveLeaves(remaining);
@@ -2554,7 +2563,20 @@ export const AppStorage = {
 
     if (approvedLeave) {
       this.reconcileRemoteRecords({ id: approvedLeave.userId, name: approvedLeave.userName });
-      ApiClient.approveLeave(leaveId).catch(() => {});
+      this.markLeavePendingSync(leaveId);
+      ApiClient.approveLeave(leaveId)
+        .then(() => {
+          this.clearLeavePendingSync(leaveId);
+        })
+        .catch((err: any) => {
+          this.clearLeavePendingSync(leaveId);
+          if (err?.status >= 400) {
+            dispatchSafeWindowEvent('absenku:leave_sync_error', {
+              leaveId,
+              message: err?.message || 'Gagal menyetujui pengajuan izin di server.',
+            });
+          }
+        });
 
       // Kirim email notifikasi persetujuan ke email karyawan pemohon izin
       const targetUser = this.getUsers().find((u) => u.id === approvedLeave?.userId);
@@ -2601,7 +2623,20 @@ export const AppStorage = {
 
     if (rejectedLeave) {
       this.reconcileRemoteRecords({ id: rejectedLeave.userId, name: rejectedLeave.userName });
-      ApiClient.rejectLeave(leaveId, reason).catch(() => {});
+      this.markLeavePendingSync(leaveId);
+      ApiClient.rejectLeave(leaveId, reason)
+        .then(() => {
+          this.clearLeavePendingSync(leaveId);
+        })
+        .catch((err: any) => {
+          this.clearLeavePendingSync(leaveId);
+          if (err?.status >= 400) {
+            dispatchSafeWindowEvent('absenku:leave_sync_error', {
+              leaveId,
+              message: err?.message || 'Gagal menolak pengajuan izin di server.',
+            });
+          }
+        });
 
       // Kirim email notifikasi penolakan ke email karyawan pemohon izin
       const targetUser = this.getUsers().find((u) => u.id === rejectedLeave?.userId);

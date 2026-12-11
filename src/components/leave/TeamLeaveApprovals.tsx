@@ -173,10 +173,11 @@ export function TeamLeaveApprovals({
   const filteredLeaves = useMemo(() => {
     return leaves.filter((l) => {
       // Filter search
+      const q = searchTerm.toLowerCase();
       const matchesSearch =
-        l.userName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (l.department && l.department.toLowerCase().includes(searchTerm.toLowerCase())) ||
-        l.reason.toLowerCase().includes(searchTerm.toLowerCase());
+        (l.userName || '').toLowerCase().includes(q) ||
+        (l.department && l.department.toLowerCase().includes(q)) ||
+        (l.reason || '').toLowerCase().includes(q);
       if (!matchesSearch) return false;
 
       // Filter Kategori

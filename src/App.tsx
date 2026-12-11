@@ -280,6 +280,58 @@ export default function App() {
         setLeaves(mergedLeaves);
       }
 
+      // Auto-Sync: Unggah otomatis pengajuan izin lokal yang masih pending sync / belum masuk ke server
+      const authForLeaves = AppStorage.getSessionUser() || AppStorage.getCurrentUser();
+      if (authForLeaves && Array.isArray(serverLeaves)) {
+        const pendingLeaveIds = new Set(AppStorage.getPendingLeaveSyncIds().map(String));
+        const localLeavesNow = AppStorage.getLeaveRequests();
+        const unpushedLeaves = localLeavesNow.filter((l) => {
+          if (!l || !l.id || !isEmployeeSubmittedLeave(l)) return false;
+          const isMine =
+            l.userId === authForLeaves.id ||
+            (authForLeaves.name && l.userName && l.userName.trim().toLowerCase() === authForLeaves.name.trim().toLowerCase());
+          if (!isMine) return false;
+          const existsOnServer = serverLeaves.some(
+            (sl: any) =>
+              String(sl.id) === String(l.id) ||
+              ((sl.user_id === l.userId || sl.pengguna_id === l.userId) &&
+                (sl.start_date === l.startDate || sl.tanggal_mulai === l.startDate) &&
+                (sl.category === l.category || sl.kategori_izin === l.category))
+          );
+          return !existsOnServer && (pendingLeaveIds.has(String(l.id)) || l.status === 'PENDING');
+        });
+
+        for (const ul of unpushedLeaves) {
+          try {
+            const res: any = await ApiClient.createLeave({
+              id: ul.id,
+              category: ul.category,
+              start_date: ul.startDate,
+              end_date: ul.endDate,
+              total_days: ul.totalDays,
+              reason: ul.reason,
+              attachment_name: ul.attachmentName,
+              attachment_data: ul.attachmentData && !ul.attachmentData.startsWith('idb:') ? ul.attachmentData : undefined,
+              attachment_type: ul.attachmentType,
+            });
+            AppStorage.clearLeavePendingSync(ul.id);
+            const srvLeave = res?.leave;
+            if (srvLeave && srvLeave.id && String(srvLeave.id) !== String(ul.id)) {
+              const updatedList = AppStorage.getLeaveRequests().map((item) =>
+                String(item.id) === String(ul.id) ? { ...item, id: String(srvLeave.id) } : item
+              );
+              AppStorage.saveLeaves(updatedList, true);
+              setLeaves(updatedList);
+            }
+          } catch (syncLeaveErr: any) {
+            const st = Number(syncLeaveErr?.status || 0);
+            if (st >= 400 && st < 500) {
+              AppStorage.clearLeavePendingSync(ul.id);
+            }
+          }
+        }
+      }
+
       // 3. Ambil data presensi dari server
       const serverAttRaw = await ApiClient.getAttendance().catch(() => null);
       const serverAttList = Array.isArray(serverAttRaw)
