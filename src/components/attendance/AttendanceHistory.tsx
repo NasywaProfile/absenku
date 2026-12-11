@@ -684,11 +684,24 @@ export function AttendanceHistory({
         }
       });
 
+    const superAdminNames = new Set(
+      users
+        .filter((u) => u.role === 'SUPER_ADMIN' || u.id === 'usr_super_admin')
+        .map((u) => safeLower(u.name))
+        .filter(Boolean)
+    );
+
     // 2. Karyawan yang tercatat dalam riwayat presensi (agar tidak pernah hilang dari matriks, kecuali SUPER_ADMIN)
     (attendanceRecords || []).forEach((r) => {
-      const name = (r.userName || '').trim();
       const u = findUserByIdOrName(r.userId, r.userName);
-      if (name && safeLower(name) !== 'super admin' && u?.role !== 'SUPER_ADMIN' && !seen.has(safeLower(name))) {
+      if (u?.role === 'SUPER_ADMIN' || u?.id === 'usr_super_admin') return;
+      const name = ((u?.name || r.userName) || '').trim();
+      if (
+        name &&
+        safeLower(name) !== 'super admin' &&
+        !superAdminNames.has(safeLower(name)) &&
+        !seen.has(safeLower(name))
+      ) {
         seen.add(safeLower(name));
         list.push(name);
       }
@@ -696,9 +709,15 @@ export function AttendanceHistory({
 
     // 3. Karyawan yang memiliki pengajuan cuti/izin (kecuali SUPER_ADMIN)
     (leaves || []).forEach((l) => {
-      const name = (l.userName || '').trim();
       const u = findUserByIdOrName(l.userId, l.userName);
-      if (name && safeLower(name) !== 'super admin' && u?.role !== 'SUPER_ADMIN' && !seen.has(safeLower(name))) {
+      if (u?.role === 'SUPER_ADMIN' || u?.id === 'usr_super_admin') return;
+      const name = ((u?.name || l.userName) || '').trim();
+      if (
+        name &&
+        safeLower(name) !== 'super admin' &&
+        !superAdminNames.has(safeLower(name)) &&
+        !seen.has(safeLower(name))
+      ) {
         seen.add(safeLower(name));
         list.push(name);
       }
