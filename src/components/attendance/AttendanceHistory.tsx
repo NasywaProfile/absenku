@@ -213,10 +213,10 @@ export function AttendanceHistory({
     const source = combined.length > 0 ? combined : storageRecs.length > 0 ? storageRecs : propRecs;
     return source.filter((r) => {
       if (r.userId === 'usr_super_admin' || safeLower(r.userName) === 'super admin') return false;
-      const u = r.userId ? users.find((usr) => usr.id === r.userId) : undefined;
+      const u = findUserByIdOrName(r.userId, r.userName);
       return u?.role !== 'SUPER_ADMIN';
     });
-  }, [propAttendanceRecords, propRecords, dataVersion]);
+  }, [propAttendanceRecords, propRecords, users, dataVersion]);
 
   const leaves = useMemo(() => {
     const storageLeaves = AppStorage.getLeaveRequests();
@@ -237,10 +237,10 @@ export function AttendanceHistory({
     const source = combined.length > 0 ? combined : storageLeaves.length > 0 ? storageLeaves : propLeavesList;
     return source.filter((l) => {
       if (l.userId === 'usr_super_admin' || safeLower(l.userName) === 'super admin') return false;
-      const u = l.userId ? users.find((usr) => usr.id === l.userId) : undefined;
+      const u = findUserByIdOrName(l.userId, l.userName);
       return u?.role !== 'SUPER_ADMIN';
     });
-  }, [propLeaves, dataVersion]);
+  }, [propLeaves, users, dataVersion]);
 
   const dailyTasks = useMemo(() => {
     const storageTasks = AppStorage.getDailyTasks();
@@ -684,19 +684,21 @@ export function AttendanceHistory({
         }
       });
 
-    // 2. Karyawan yang tercatat dalam riwayat presensi (agar tidak pernah hilang dari matriks)
+    // 2. Karyawan yang tercatat dalam riwayat presensi (agar tidak pernah hilang dari matriks, kecuali SUPER_ADMIN)
     (attendanceRecords || []).forEach((r) => {
       const name = (r.userName || '').trim();
-      if (name && safeLower(name) !== 'super admin' && !seen.has(safeLower(name))) {
+      const u = findUserByIdOrName(r.userId, r.userName);
+      if (name && safeLower(name) !== 'super admin' && u?.role !== 'SUPER_ADMIN' && !seen.has(safeLower(name))) {
         seen.add(safeLower(name));
         list.push(name);
       }
     });
 
-    // 3. Karyawan yang memiliki pengajuan cuti/izin
+    // 3. Karyawan yang memiliki pengajuan cuti/izin (kecuali SUPER_ADMIN)
     (leaves || []).forEach((l) => {
       const name = (l.userName || '').trim();
-      if (name && safeLower(name) !== 'super admin' && !seen.has(safeLower(name))) {
+      const u = findUserByIdOrName(l.userId, l.userName);
+      if (name && safeLower(name) !== 'super admin' && u?.role !== 'SUPER_ADMIN' && !seen.has(safeLower(name))) {
         seen.add(safeLower(name));
         list.push(name);
       }
