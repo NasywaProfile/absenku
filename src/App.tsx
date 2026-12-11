@@ -145,10 +145,11 @@ export default function App() {
             return u.id === su.id || (u.email && su.email && u.email.toLowerCase() === su.email.toLowerCase());
           });
           const existingLocal = idx >= 0 ? mergedUsers[idx] : null;
+          const rawRole = su.role || su.peran || (existingLocal ? existingLocal.role : 'EMPLOYEE');
           const mappedRole =
             su.id === 'usr_super_admin'
               ? 'SUPER_ADMIN'
-              : ((su.role || su.peran || (existingLocal ? existingLocal.role : 'EMPLOYEE')) as UserRole);
+              : (String(rawRole).trim().toUpperCase() as UserRole);
           const mappedStatus =
             su.id === 'usr_super_admin'
               ? 'ACTIVE'
