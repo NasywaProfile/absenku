@@ -33,7 +33,8 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
 
   // Forgot password form state
   const [forgotEmail, setForgotEmail] = useState('');
-  const [forgotFullName, setForgotFullName] = useState('');
+  const [forgotCode, setForgotCode] = useState('');
+  const [isForgotCodeSent, setIsForgotCodeSent] = useState(false);
   const [forgotNewPassword, setForgotNewPassword] = useState('');
   const [forgotConfirmPassword, setForgotConfirmPassword] = useState('');
   const [showForgotNewPassword, setShowForgotNewPassword] = useState(false);
@@ -318,12 +319,39 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
     setSuccessMsg(null);
 
     const email = forgotEmail.trim();
-    const fullName = forgotFullName.trim();
+    const code = forgotCode.trim();
     const newPassword = forgotNewPassword;
     const confirmPassword = forgotConfirmPassword;
 
-    if (!email || !fullName || !newPassword || !confirmPassword) {
-      setErrorMsg('Harap lengkapi seluruh kolom formulir.');
+    if (!email) {
+      setErrorMsg('Harap masukkan email terdaftar.');
+      return;
+    }
+
+    // Langkah 1: minta kode verifikasi dikirim ke email terdaftar
+    if (!isForgotCodeSent) {
+      setIsLoading(true);
+      try {
+        const res = await ApiClient.requestPasswordResetCode(email);
+        setIsForgotCodeSent(true);
+        setSuccessMsg(res?.message || 'Jika email terdaftar, kode verifikasi telah dikirim ke email Anda.');
+      } catch (apiErr: any) {
+        if (apiErr?.status === 429) {
+          setErrorMsg('Terlalu banyak permintaan kode. Harap tunggu sekitar 1 menit sebelum mencoba kembali.');
+        } else if (apiErr?.isNetworkError || apiErr?.status === 0) {
+          setErrorMsg('Gagal terhubung ke server. Reset kata sandi memerlukan koneksi internet.');
+        } else {
+          setErrorMsg(apiErr?.data?.message || apiErr?.message || 'Gagal mengirim kode verifikasi.');
+        }
+      } finally {
+        setIsLoading(false);
+      }
+      return;
+    }
+
+    // Langkah 2: verifikasi kode + simpan kata sandi baru
+    if (!/^\d{6}$/.test(code) || !newPassword || !confirmPassword) {
+      setErrorMsg('Harap isi kode verifikasi 6 digit dan kata sandi baru.');
       return;
     }
 
@@ -342,53 +370,30 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
       // 1. Eksekusi reset kata sandi langsung ke backend API & database MySQL VPS
       await ApiClient.forgotPassword({
         email,
-        name: fullName,
+        code,
         password: newPassword,
       });
 
-      // 2. Jika sukses di server database, sinkronkan juga ke AppStorage lokal
-      AppStorage.resetPasswordSelfService(email, fullName, newPassword);
+      // Jika sukses di server database, sinkronkan juga ke AppStorage lokal
+      AppStorage.resetPasswordSelfService(email, undefined, newPassword);
 
-      // 3. Reset form, isi email di form login, dan beralih ke login
+      // Reset form, isi email di form login, dan beralih ke login
       setForgotEmail('');
-      setForgotFullName('');
+      setForgotCode('');
+      setIsForgotCodeSent(false);
       setForgotNewPassword('');
       setForgotConfirmPassword('');
       setLoginIdentifier(email);
       setLoginPassword('');
-      setSuccessMsg('Kata sandi berhasil diperbarui di server database! Silakan masuk menggunakan kata sandi baru Anda.');
+      setSuccessMsg('Kata sandi berhasil diperbarui! Silakan masuk menggunakan kata sandi baru Anda.');
       setAuthMode('LOGIN');
     } catch (apiErr: any) {
       if (apiErr?.isNetworkError || apiErr?.status === 0) {
-        // Fallback hanya jika jaringan benar-benar offline tanpa respon server
-        const localCheck = AppStorage.resetPasswordSelfService(email, fullName, newPassword);
-        if (localCheck.success) {
-          setForgotEmail('');
-          setForgotFullName('');
-          setForgotNewPassword('');
-          setForgotConfirmPassword('');
-          setLoginIdentifier(email);
-          setLoginPassword('');
-          setSuccessMsg('Mode offline: Kata sandi berhasil diperbarui secara lokal! Silakan masuk.');
-          setAuthMode('LOGIN');
-          return;
-        } else {
-          setErrorMsg(localCheck.message || 'Email atau nama lengkap tidak cocok.');
-          return;
-        }
-      }
-
-      // Tangani rate limit (HTTP 429 Too Many Attempts)
-      if (apiErr?.status === 429) {
-        setErrorMsg('Terlalu banyak permintaan reset kata sandi dalam 1 menit terakhir. Harap tunggu sekitar 1 menit sebelum mencoba kembali.');
-        return;
-      }
-
-      // Tampilkan error asli server (404, 422, atau route belum di pull)
-      if (apiErr?.message?.toLowerCase().includes('could not be found') || (apiErr?.status === 404 && !apiErr?.message?.includes('tidak cocok') && !apiErr?.data?.message?.includes('tidak cocok'))) {
-        setErrorMsg('Rute /api/forgot-password belum aktif di server VPS. Harap jalankan "git pull" & "php artisan route:clear" pada backend VPS.');
+        setErrorMsg('Gagal terhubung ke server. Reset kata sandi memerlukan koneksi internet.');
+      } else if (apiErr?.status === 429) {
+        setErrorMsg('Terlalu banyak percobaan. Harap tunggu sekitar 1 menit sebelum mencoba kembali.');
       } else {
-        setErrorMsg(apiErr?.data?.message || apiErr?.message || 'Email atau nama lengkap tidak cocok dengan data akun terdaftar.');
+        setErrorMsg(apiErr?.data?.message || apiErr?.message || 'Kode verifikasi tidak valid atau sudah kedaluwarsa.');
       }
     } finally {
       setIsLoading(false);
@@ -629,7 +634,7 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
               </form>
             )}
 
-            {/* 3. FORM LUPA PASSWORD (MANDIRI DENGAN VERIFIKASI EMAIL & NAMA PANJANG) */}
+            {/* 3. FORM LUPA PASSWORD (MANDIRI DENGAN KODE VERIFIKASI EMAIL) */}
             {authMode === 'FORGOT_PASSWORD' && (
               <form onSubmit={handleForgotPasswordSubmit} className="space-y-3.5 sm:space-y-4">
                 {/* Email Terdaftar */}
@@ -642,28 +647,46 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
                     required
                     value={forgotEmail}
                     onChange={(e) => setForgotEmail(e.target.value)}
+                    readOnly={isForgotCodeSent}
                     placeholder="nama@email.com"
                     autoComplete="email"
                     className="w-full bg-transparent border-0 border-b-2 border-slate-300 focus:border-[#1E3A8A] focus:outline-hidden rounded-none px-0.5 py-2 text-sm text-slate-900 font-medium placeholder:text-slate-400 transition-colors"
                   />
                 </div>
 
-                {/* Nama Panjang / Lengkap Sesuai Akun */}
+                {isForgotCodeSent && (
+                  <>
+                {/* Kode Verifikasi dari Email */}
                 <div className="space-y-1 text-left">
                   <label className="block text-xs sm:text-sm font-semibold text-slate-700">
-                    Nama Panjang / Nama Lengkap
+                    Kode Verifikasi
                   </label>
                   <input
                     type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
                     required
-                    value={forgotFullName}
-                    onChange={(e) => setForgotFullName(e.target.value)}
-                    placeholder="Contoh: Alissa Anastasia"
-                    autoComplete="name"
-                    className="w-full bg-transparent border-0 border-b-2 border-slate-300 focus:border-[#1E3A8A] focus:outline-hidden rounded-none px-0.5 py-2 text-sm text-slate-900 font-medium placeholder:text-slate-400 transition-colors"
+                    value={forgotCode}
+                    onChange={(e) => setForgotCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="6 digit dari email"
+                    autoComplete="one-time-code"
+                    className="w-full bg-transparent border-0 border-b-2 border-slate-300 focus:border-[#1E3A8A] focus:outline-hidden rounded-none px-0.5 py-2 text-sm text-slate-900 font-medium tracking-[0.3em] placeholder:tracking-normal placeholder:text-slate-400 transition-colors"
                   />
                   <p className="text-[11px] text-slate-400">
-                    Wajib sama dengan nama yang terdaftar di akun Anda
+                    Kode berlaku 15 menit.{' '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsForgotCodeSent(false);
+                        setForgotCode('');
+                        setErrorMsg(null);
+                        setSuccessMsg(null);
+                      }}
+                      className="font-semibold text-slate-600 underline underline-offset-2 hover:text-[#1E3A8A] cursor-pointer"
+                    >
+                      Ganti email / kirim ulang kode
+                    </button>
                   </p>
                 </div>
 
@@ -719,13 +742,20 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
                   </div>
                 </div>
 
-                {/* Tombol Simpan Kata Sandi */}
+                  </>
+                )}
+
+                {/* Tombol Kirim Kode / Simpan Kata Sandi */}
                 <button
                   type="submit"
                   disabled={isLoading}
                   className="w-full py-3.5 px-4 bg-[#1E3A8A] hover:bg-[#1E3A8A]/90 text-white font-bold rounded-2xl shadow-lg transition-all duration-300 hover:shadow-xl active:scale-[0.99] disabled:opacity-50 text-sm tracking-wide cursor-pointer mt-2"
                 >
-                  {isLoading ? 'Memverifikasi Data...' : 'Simpan Kata Sandi Baru'}
+                  {isLoading
+                    ? 'Memproses...'
+                    : isForgotCodeSent
+                      ? 'Simpan Kata Sandi Baru'
+                      : 'Kirim Kode Verifikasi'}
                 </button>
 
                 {/* Tombol Kembali ke Login */}

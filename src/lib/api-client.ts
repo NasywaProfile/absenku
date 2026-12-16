@@ -137,13 +137,19 @@ export const ApiClient = {
     }
   },
 
-  async forgotPassword(data: { email: string; name: string; password: string }) {
+  async requestPasswordResetCode(email: string) {
+    return this.request<{ message: string }>('/forgot-password/request-code', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  },
+
+  async forgotPassword(data: { email: string; code: string; password: string }) {
     return this.request<{ message: string }>('/forgot-password', {
       method: 'POST',
       body: JSON.stringify({
         email: data.email,
-        nama: data.name,
-        name: data.name,
+        code: data.code,
         password: data.password,
       }),
     });
