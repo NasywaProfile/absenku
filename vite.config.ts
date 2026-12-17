@@ -10,7 +10,14 @@ dotenv.config();
 const emailApiPlugin = (): Plugin => ({
   name: 'email-api-server',
   configureServer(server) {
-    server.middlewares.use('/api/send-email', (req, res) => {
+    server.middlewares.use('/api/send-email', (req, res, next) => {
+      // Default: teruskan ke backend Laravel (lewat proxy /api) agar proteksi anti-phishing server berlaku.
+      // Set VITE_EMAIL_DEV_SERVER=true hanya jika ingin mengirim email langsung dari Vite tanpa backend.
+      if (process.env.VITE_EMAIL_DEV_SERVER !== 'true') {
+        next();
+        return;
+      }
+
       if (req.method !== 'POST') {
         res.statusCode = 405;
         res.setHeader('Content-Type', 'application/json');
@@ -174,6 +181,13 @@ export default defineConfig(() => {
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      // Teruskan /api ke backend Laravel saat development, sehingga VITE_API_URL=/api langsung berfungsi
+      proxy: {
+        '/api': {
+          target: process.env.VITE_DEV_API_PROXY || 'http://127.0.0.1:8000',
+          changeOrigin: true,
+        },
+      },
     },
   };
 });
