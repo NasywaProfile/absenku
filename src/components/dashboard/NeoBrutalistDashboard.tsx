@@ -37,6 +37,7 @@ import { getCurrentDateString, formatIndonesianDate, calculateClockInPunctuality
 import { TaskDetailModal } from '../tasks/TaskDetailModal.tsx';
 import { EmptyStateTaskIllustration } from '../common/Illustrations.tsx';
 import { Tooltip } from '../ui/tooltip.tsx';
+import { LeaderboardSummary } from '../leaderboard/LeaderboardSummary.tsx';
 import { ModernConfirmDialog } from '../common/ModernConfirmDialog.tsx';
 import { ChatTopicModal } from '../chat/ChatTopicModal.tsx';
 import { DropdownMenu } from '../ui/dropdown-menu.tsx';
@@ -428,6 +429,8 @@ export function NeoBrutalistDashboard({
         </div>
 
       </div>
+
+      <LeaderboardSummary userId={currentUser.id} onOpen={() => onNavigateTab('leaderboard')} />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
         
