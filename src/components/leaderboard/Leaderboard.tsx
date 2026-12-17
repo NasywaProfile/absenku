@@ -46,7 +46,7 @@ function periodLabel(period: string): string {
 }
 
 
-const AVATAR_TONES = ['bg-[#DDF2E6]', 'bg-[#FDF0BF]', 'bg-[#E8EEFC]'];
+const AVATAR_TONES = ['bg-[#DCE7FB]', 'bg-[#E8EEFC]'];
 const tone = (name: string) => [...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % AVATAR_TONES.length;
 
 function Avatar({ name, photo, className }: { name: string; photo: string | null; className: string }) {
@@ -109,8 +109,8 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
 
 const PODIUM: Record<number, { block: string; height: string; avatar: string }> = {
   1: { block: 'bg-[#1E3A8A] text-white', height: 'h-28 sm:h-36', avatar: 'w-20 h-20 sm:w-24 sm:h-24 text-2xl' },
-  2: { block: 'bg-[#BFE8D2] text-[#1E3A8A]', height: 'h-20 sm:h-28', avatar: 'w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] text-lg' },
-  3: { block: 'bg-[#F6D77A] text-[#1E3A8A]', height: 'h-14 sm:h-20', avatar: 'w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] text-lg' },
+  2: { block: 'bg-[#93B1EE] text-[#1E3A8A]', height: 'h-20 sm:h-28', avatar: 'w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] text-lg' },
+  3: { block: 'bg-[#BFD2F7] text-[#1E3A8A]', height: 'h-14 sm:h-20', avatar: 'w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] text-lg' },
 };
 
 export function Leaderboard({ currentUser }: LeaderboardProps) {
@@ -145,14 +145,14 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
 
   return (
     <div className="w-full pb-8">
-      <div className="relative overflow-hidden rounded-[2rem] bg-[#D6E2FB]">
+      <div className="relative overflow-hidden rounded-[2rem] bg-[#DCE7FB]">
         {/* Bar atas */}
         <div className="grid grid-cols-2 items-start gap-y-2 px-4 pt-4 sm:grid-cols-[1fr_auto_1fr] sm:px-5 sm:pt-5">
           <button
             type="button"
             onClick={() => setShowRules((open) => !open)}
             aria-expanded={showRules}
-            className="col-start-1 row-start-1 flex h-9 w-fit items-center gap-1.5 rounded-full bg-white/80 px-3 text-sm font-semibold text-orange-500 shadow-sm hover:bg-white cursor-pointer sm:h-10 sm:px-3.5"
+            className="col-start-1 row-start-1 flex h-9 w-fit items-center gap-1.5 rounded-full bg-white/80 px-3 text-sm font-semibold text-[#1E3A8A] hover:bg-white cursor-pointer sm:h-10 sm:px-3.5"
           >
             <Info className="h-4 w-4" />
             Poin
@@ -240,7 +240,7 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
                 return (
                   <div key={place} className="flex min-w-0 flex-1 flex-col items-center">
                     <div className="relative">
-                      {place === 1 && <Crown className="absolute -top-7 left-1/2 h-7 w-7 -translate-x-1/2 fill-[#FFD66B] text-[#F5B800]" />}
+                      {place === 1 && <Crown className="absolute -top-7 left-1/2 h-7 w-7 -translate-x-1/2 fill-white text-white" />}
                       {row ? (
                         <Avatar name={row.nama} photo={row.foto} className={`${style.avatar} ring-4 ring-white shadow-md`} />
                       ) : (
@@ -260,7 +260,7 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
             </div>
 
             {/* Daftar */}
-            <div className="relative -mt-4 rounded-t-[2rem] bg-[#F4F1E9] px-3 pb-3 pt-4">
+            <div className="relative -mt-4 rounded-t-[2rem] bg-[#F5F7FB] px-3 pb-3 pt-4">
               {ranking.length === 0 ? (
                 <p className="py-12 text-center text-sm text-slate-400">Belum ada karyawan aktif.</p>
               ) : (
