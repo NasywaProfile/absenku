@@ -10,6 +10,11 @@ import {
   Info,
   Plus,
   X,
+  Clock,
+  BookOpen,
+  ListChecks,
+  CalendarCheck,
+  Sparkles,
 } from 'lucide-react';
 import { User } from '../../types/index.ts';
 import {
@@ -67,6 +72,50 @@ function Avatar({ name, photo, className }: { name: string; photo: string | null
   return (
     <div className={`${className} rounded-full bg-gradient-to-br from-blue-100 to-indigo-200 text-[#1E3A8A] font-bold flex items-center justify-center`}>
       {initials || '?'}
+    </div>
+  );
+}
+
+const RULE_STYLES: { match: RegExp; icon: React.ElementType; tone: string }[] = [
+  { match: /hadir/i, icon: Clock, tone: 'bg-emerald-50 text-emerald-600' },
+  { match: /logbook/i, icon: BookOpen, tone: 'bg-sky-50 text-sky-600' },
+  { match: /tanpa revisi/i, icon: Sparkles, tone: 'bg-violet-50 text-violet-600' },
+  { match: /tenggat/i, icon: CalendarCheck, tone: 'bg-rose-50 text-rose-500' },
+  { match: /acc/i, icon: ListChecks, tone: 'bg-orange-50 text-orange-500' },
+];
+
+function RuleCard({ activity, points }: { activity: string; points: string }) {
+  const [title, ...rest] = activity.split(/\s(?=\()/);
+  const detail = rest.join(' ').replace(/^\(|\)$/g, '');
+  const style = RULE_STYLES.find((item) => item.match.test(activity)) ?? RULE_STYLES[RULE_STYLES.length - 1];
+  const Icon = style.icon;
+  const tiers = points.split(' / ');
+  const tierNames = detail.split(' / ');
+  const hasTiers = tiers.length > 1 && tierNames.length === tiers.length;
+
+  return (
+    <div className="flex items-start gap-3 rounded-2xl bg-slate-50/80 p-3.5">
+      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${style.tone}`}>
+        <Icon className="h-[18px] w-[18px]" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start justify-between gap-2">
+          <p className="text-sm font-bold leading-snug text-slate-800">{title}</p>
+          {!hasTiers && <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-sm font-extrabold text-orange-500 shadow-sm">{points}</span>}
+        </div>
+        {hasTiers ? (
+          <div className="mt-2 grid grid-cols-4 gap-1.5">
+            {tiers.map((value, index) => (
+              <div key={tierNames[index]} className="rounded-lg bg-white px-1 py-1 text-center shadow-sm">
+                <p className="text-sm font-extrabold text-orange-500">{value}</p>
+                <p className="text-[10px] text-slate-400">{tierNames[index]}</p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          detail && <p className="mt-0.5 text-xs leading-snug text-slate-400">{detail}</p>
+        )}
+      </div>
     </div>
   );
 }
@@ -186,31 +235,25 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
         {showRules && (
           <>
             <div aria-hidden="true" onClick={() => setShowRules(false)} className="fixed inset-0 z-10" />
-            <div className="absolute inset-x-4 top-[5.75rem] z-20 rounded-2xl border border-orange-100 bg-white p-4 shadow-xl">
-              <table className="w-full text-left text-[13px]">
-                <thead>
-                  <tr className="border-b border-slate-100 text-xs font-bold text-slate-500">
-                    <th className="pb-2 font-bold">Aturan Poin</th>
-                    <th className="pb-2 text-right font-bold">Poin</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {(board?.aturan_poin ?? []).map((rule) => {
-                    const [main, ...rest] = rule.aktivitas.split(/\s(?=\()/);
-                    return (
-                      <tr key={rule.aktivitas}>
-                        <td className="py-2 pr-3 text-slate-500">
-                          <span className="font-semibold text-slate-800">{main}</span>
-                          {rest.length > 0 && <> {rest.join(' ')}</>}
-                        </td>
-                        <td className="whitespace-nowrap py-2 text-right font-bold text-orange-500">{rule.poin}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-              <p className="mt-3 text-[11px] leading-relaxed text-slate-400">
-                Terlambat tidak dapat poin dan tidak mengurangi poin. Poin mulai dari nol lagi tiap tanggal 1. Kalau poin sama, yang lebih banyak poin tugasnya ada di atas, lalu yang lebih sering tepat waktu.
+            <div className="absolute inset-x-4 top-[5.75rem] z-20 rounded-3xl border border-orange-100 bg-white p-5 shadow-2xl">
+              <div className="mb-4 flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900">Cara dapat poin</h3>
+                  <p className="text-xs text-slate-400">Poin dihitung tiap bulan dan mulai dari nol lagi tanggal 1.</p>
+                </div>
+                <button type="button" onClick={() => setShowRules(false)} aria-label="Tutup" className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 cursor-pointer">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {(board?.aturan_poin ?? []).map((rule) => (
+                  <RuleCard key={rule.aktivitas} activity={rule.aktivitas} points={rule.poin} />
+                ))}
+              </div>
+
+              <p className="mt-4 rounded-2xl bg-amber-50 px-4 py-2.5 text-xs leading-relaxed text-amber-800">
+                Terlambat tidak dapat poin, tapi juga tidak mengurangi poin. Kalau poin sama, urutan ditentukan poin tugas, lalu jumlah hari tepat waktu.
               </p>
             </div>
           </>

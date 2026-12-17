@@ -28,6 +28,7 @@ import { getCurrentDateString, getCurrentTimeString, calculateClockInPunctuality
 import { calculateHaversineDistance } from './lib/geo-utils.ts';
 import { saveAttendanceWithOfflineSupport } from './lib/offline-sync.ts';
 import { shouldKeepLocalTaskMissingFromServer } from './lib/task-sync.ts';
+import { PointNotifier } from './components/leaderboard/PointNotifier.tsx';
 import { mergeServerChatTopics } from './lib/chat-visibility.ts';
 import { User, OfficeConfig, AttendanceRecord, LeaveRequest, TaskItem, DailyTaskLog, UserRole } from './types/index.ts';
 
@@ -1147,6 +1148,7 @@ export default function App() {
 
   return (
     <>
+      <PointNotifier currentUser={currentUser} />
       <AppShell
         currentUser={currentUser}
         users={users}

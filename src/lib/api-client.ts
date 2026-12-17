@@ -56,6 +56,20 @@ export interface LeaderboardPointHistory {
   riwayat: { tanggal: string; kategori: LeaderboardCategory; poin: number; keterangan: string }[];
 }
 
+export interface LeaderboardNotificationResponse {
+  sekarang: string;
+  poin_baru: { id: string; poin: number; keterangan: string; waktu: string }[];
+}
+
+/** Memberi tahu pemantau poin agar segera memeriksa poin baru setelah presensi atau logbook tersimpan. */
+export const POINTS_CHECK_EVENT = 'leaderboard:check';
+
+function notifyPointsMayHaveChanged() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(POINTS_CHECK_EVENT));
+  }
+}
+
 export const ApiClient = {
   getToken(): string | null {
     if (typeof localStorage === 'undefined') return null;
@@ -311,10 +325,12 @@ export const ApiClient = {
     work_mode?: string;
     notes?: string;
   }) {
-    return this.request('/attendance', {
+    const result = await this.request('/attendance', {
       method: 'POST',
       body: JSON.stringify(data),
     });
+    notifyPointsMayHaveChanged();
+    return result;
   },
 
   async deleteAttendance(params: { date?: string; tanggal?: string; user_id?: string; pengguna_id?: string }) {
@@ -364,10 +380,12 @@ export const ApiClient = {
   },
 
   async saveDailyLog(data: { date: string; tasks?: string[]; notes?: string }) {
-    return this.request('/daily-logs', {
+    const result = await this.request('/daily-logs', {
       method: 'POST',
       body: JSON.stringify(data),
     });
+    notifyPointsMayHaveChanged();
+    return result;
   },
 
   async getKanbanTasks() {
@@ -408,6 +426,12 @@ export const ApiClient = {
     const params = new URLSearchParams({ periode });
     if (userId) params.set('user_id', userId);
     return this.request<LeaderboardPointHistory>(`/leaderboard/points?${params.toString()}`);
+  },
+
+  async getLeaderboardNotifications(since?: string) {
+    const params = new URLSearchParams();
+    if (since) params.set('sejak', since);
+    return this.request<LeaderboardNotificationResponse>(`/leaderboard/notifications?${params.toString()}`);
   },
 
   async createLeaderboardAdjustment(data: { user_id: string; poin: number; keterangan: string; tanggal?: string }) {
