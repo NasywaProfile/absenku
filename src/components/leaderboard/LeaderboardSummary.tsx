@@ -3,11 +3,6 @@ import { ChevronRight } from 'lucide-react';
 import { ApiClient, LeaderboardRow } from '../../lib/api-client.ts';
 import { Avatar } from './Leaderboard.tsx';
 
-const MONTH_NAMES = [
-  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
-];
-
 /**
  * Ringkasan peringkat leaderboard bulan ini untuk Beranda karyawan: hanya posisi akun sendiri.
  */
@@ -34,7 +29,7 @@ export function LeaderboardSummary({ userId, onOpen }: { userId: string; onOpen:
       <Avatar name={mine.nama} photo={mine.foto} className="h-12 w-12 shrink-0 text-sm ring-2 ring-white" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-xs font-semibold text-[#1E3A8A]/70">
-          Peringkat kamu · {MONTH_NAMES[new Date().getMonth()]}
+          Peringkat kamu
         </p>
         <p className="font-display truncate text-xl font-extrabold leading-tight text-[#10224F]">
           #{mine.rank}
