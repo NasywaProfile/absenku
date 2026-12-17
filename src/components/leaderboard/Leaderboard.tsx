@@ -31,6 +31,7 @@ const MONTH_NAMES = [
 
 const CATEGORY_LABEL: Record<LeaderboardCategory, string> = {
   PRESENSI: 'Presensi',
+  LOGBOOK: 'Logbook',
   TUGAS: 'Tugas',
   KOREKSI: 'Koreksi',
 };
@@ -137,7 +138,7 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
 
   return (
     <div className="w-full pb-8">
-      <div className="overflow-hidden rounded-[2rem] border border-orange-100/70 bg-gradient-to-b from-amber-50 via-orange-50/50 to-white shadow-sm">
+      <div className="relative overflow-hidden rounded-[2rem] border border-orange-100/70 bg-gradient-to-b from-amber-50 via-orange-50/50 to-white shadow-sm">
         {/* Bar atas */}
         <div className="flex items-start justify-between px-5 pt-5">
           <button
@@ -182,41 +183,38 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
           )}
         </div>
 
-        <div className={`grid transition-all duration-300 ease-out ${showRules ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
-          <div className="overflow-hidden">
-            <div className="mx-5 mt-4 rounded-2xl bg-white/70 px-4 py-3">
-              <div className="flex justify-between border-b border-orange-100 pb-2 text-xs font-bold text-slate-500">
-                <span>Aturan Poin</span>
-                <span>Poin</span>
-              </div>
-              {[
-                { title: 'Presensi', rules: (board?.aturan_poin ?? []).filter((rule) => /hadir|sebulan|presensi/i.test(rule.aktivitas)) },
-                { title: 'Tugas', rules: (board?.aturan_poin ?? []).filter((rule) => !/hadir|sebulan|presensi/i.test(rule.aktivitas)) },
-              ]
-                .filter((group) => group.rules.length > 0)
-                .map((group) => (
-                  <div key={group.title} className="pt-2">
-                    <p className="text-[11px] font-bold uppercase tracking-wide text-orange-400">{group.title}</p>
-                    <ul className="divide-y divide-orange-100/70">
-                      {group.rules.map((rule) => {
-                        const [main, ...rest] = rule.aktivitas.split(/\s(?=\()/);
-                        return (
-                          <li key={rule.aktivitas} className="flex items-start justify-between gap-3 py-1.5 text-[13px]">
-                            <span className="text-slate-500">
-                              <span className="font-semibold text-slate-800">{main}</span>
-                              {rest.length > 0 && <> {rest.join(' ')}</>}
-                            </span>
-                            <span className="shrink-0 font-bold text-orange-500">{rule.poin}</span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                ))}
-              <p className="mt-2 text-[11px] text-slate-400">Direset tiap tanggal 1. Poin sama: yang lebih sering tepat waktu menang.</p>
+        {showRules && (
+          <>
+            <div aria-hidden="true" onClick={() => setShowRules(false)} className="fixed inset-0 z-10" />
+            <div className="absolute inset-x-4 top-[5.75rem] z-20 rounded-2xl border border-orange-100 bg-white p-4 shadow-xl">
+              <table className="w-full text-left text-[13px]">
+                <thead>
+                  <tr className="border-b border-slate-100 text-xs font-bold text-slate-500">
+                    <th className="pb-2 font-bold">Aturan Poin</th>
+                    <th className="pb-2 text-right font-bold">Poin</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {(board?.aturan_poin ?? []).map((rule) => {
+                    const [main, ...rest] = rule.aktivitas.split(/\s(?=\()/);
+                    return (
+                      <tr key={rule.aktivitas}>
+                        <td className="py-2 pr-3 text-slate-500">
+                          <span className="font-semibold text-slate-800">{main}</span>
+                          {rest.length > 0 && <> {rest.join(' ')}</>}
+                        </td>
+                        <td className="whitespace-nowrap py-2 text-right font-bold text-orange-500">{rule.poin}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <p className="mt-3 text-[11px] leading-relaxed text-slate-400">
+                Terlambat tidak dapat poin dan tidak mengurangi poin. Poin mulai dari nol lagi tiap tanggal 1. Kalau poin sama, yang lebih banyak poin tugasnya ada di atas, lalu yang lebih sering tepat waktu.
+              </p>
             </div>
-          </div>
-        </div>
+          </>
+        )}
 
         {isLoading ? (
           <div className="flex items-center justify-center gap-2 bg-white mt-10 py-20 text-sm text-slate-500 rounded-t-[2rem]">
@@ -353,7 +351,7 @@ function LeaderboardItem({
 
       {isOpen && (
         <div className="px-4 pb-3">
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {(Object.keys(CATEGORY_LABEL) as LeaderboardCategory[]).map((category) => (
               <div key={category} className="rounded-xl bg-white px-3 py-2 text-center shadow-sm">
                 <p className="text-sm font-extrabold tabular-nums text-slate-900">{row.rincian[category]}</p>

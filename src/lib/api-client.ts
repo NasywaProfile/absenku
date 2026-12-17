@@ -8,7 +8,7 @@ const API_BASE_URL =
   '/api';
 const TOKEN_KEY = 'absenku_auth_token';
 
-export type LeaderboardCategory = 'PRESENSI' | 'TUGAS' | 'KOREKSI';
+export type LeaderboardCategory = 'PRESENSI' | 'LOGBOOK' | 'TUGAS' | 'KOREKSI';
 
 export interface LeaderboardRow {
   rank: number;
