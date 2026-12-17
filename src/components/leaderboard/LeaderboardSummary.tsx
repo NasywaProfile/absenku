@@ -45,9 +45,9 @@ export function LeaderboardSummary({ userId, onOpen }: { userId: string; onOpen:
     <button
       type="button"
       onClick={onOpen}
-      className="flex w-full cursor-pointer items-center gap-4 rounded-[28px] border border-orange-100 bg-gradient-to-r from-amber-50 via-orange-50/60 to-white p-4 text-left shadow-xs transition hover:border-orange-200 sm:p-5"
+      className="flex w-full cursor-pointer items-center gap-4 rounded-[32px] border border-orange-100 bg-gradient-to-r from-amber-100/70 via-orange-50 to-white p-4 text-left shadow-[0_10px_40px_-18px_rgba(249,115,22,0.35)] transition hover:-translate-y-0.5 hover:border-orange-200 sm:p-5"
     >
-      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-orange-500 shadow-sm">
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-300 to-orange-400 text-white shadow-md">
         <Trophy className="h-6 w-6" />
       </span>
       <div className="min-w-0 flex-1">
