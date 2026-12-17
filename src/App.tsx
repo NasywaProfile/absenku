@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { AuthPage } from './components/auth/AuthPage.tsx';
+import { showWelcomeSplash } from './components/auth/WelcomeSplash.tsx';
 import { AppShell } from './components/layout/AppShell.tsx';
 import { NeoBrutalistDashboard } from './components/dashboard/NeoBrutalistDashboard.tsx';
 import { AdminDashboard } from './components/admin/AdminDashboard.tsx';
@@ -1069,6 +1070,7 @@ export default function App() {
           setActiveTab('dashboard'); // Selalu arahkan langsung ke halaman beranda saat login
           setSessionUser(loggedInUser);
           setCurrentUser(loggedInUser);
+          if (!isRegistration) showWelcomeSplash(loggedInUser.name);
           loadData();
           fetchAndApplyOfficeConfig();
           syncWithBackend();

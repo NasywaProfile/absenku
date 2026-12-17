@@ -230,3 +230,60 @@
 .animate-progress-scanner {
   animation: progress-scanner 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
+
+/* Layar sapaan setelah login */
+.welcome-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #1e3a8a;
+  color: #ffffff;
+  animation: welcome-reveal 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both, welcome-leave 0.55s ease 1.35s forwards;
+  clip-path: circle(150% at 50% 50%);
+}
+.welcome-splash__content {
+  text-align: center;
+  padding: 0 24px;
+}
+.welcome-splash__greeting {
+  font-size: 1.1rem;
+  font-weight: 600;
+  opacity: 0;
+  animation: welcome-rise 0.5s ease 0.35s forwards;
+  color: #bfd2f7;
+}
+.welcome-splash__name {
+  font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
+  font-size: clamp(2.6rem, 9vw, 5rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  opacity: 0;
+  animation: welcome-rise 0.55s ease 0.5s forwards;
+}
+.welcome-splash__bar {
+  display: block;
+  height: 4px;
+  width: 0;
+  margin: 18px auto 0;
+  border-radius: 999px;
+  background: #ffffff;
+  animation: welcome-bar 0.9s ease 0.6s forwards;
+}
+@keyframes welcome-reveal {
+  from { clip-path: circle(0% at 50% 62%); }
+  to { clip-path: circle(150% at 50% 50%); }
+}
+@keyframes welcome-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes welcome-bar {
+  to { width: 120px; }
+}
+@keyframes welcome-leave {
+  to { opacity: 0; }
+}
