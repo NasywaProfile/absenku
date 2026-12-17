@@ -185,21 +185,31 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
         <div className={`grid transition-all duration-300 ease-out ${showRules ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
           <div className="overflow-hidden">
             <div className="mx-5 mt-4 rounded-2xl bg-white/70 px-4 py-3">
+              <div className="flex justify-between border-b border-orange-100 pb-2 text-xs font-bold text-slate-500">
+                <span>Aturan Poin</span>
+                <span>Poin</span>
+              </div>
               {[
-                { title: 'Presensi', rules: (board?.aturan_poin ?? []).filter((rule) => /hadir|terlambat|presensi/i.test(rule.aktivitas)) },
-                { title: 'Tugas', rules: (board?.aturan_poin ?? []).filter((rule) => !/hadir|terlambat|presensi/i.test(rule.aktivitas)) },
+                { title: 'Presensi', rules: (board?.aturan_poin ?? []).filter((rule) => /hadir|sebulan|presensi/i.test(rule.aktivitas)) },
+                { title: 'Tugas', rules: (board?.aturan_poin ?? []).filter((rule) => !/hadir|sebulan|presensi/i.test(rule.aktivitas)) },
               ]
                 .filter((group) => group.rules.length > 0)
                 .map((group) => (
-                  <div key={group.title} className="mb-2 last:mb-0">
-                    <p className="pb-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">{group.title}</p>
+                  <div key={group.title} className="pt-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-orange-400">{group.title}</p>
                     <ul className="divide-y divide-orange-100/70">
-                      {group.rules.map((rule) => (
-                        <li key={rule.aktivitas} className="flex items-center justify-between gap-3 py-1.5 text-[13px] text-slate-600">
-                          <span>{rule.aktivitas}</span>
-                          <span className="shrink-0 font-bold text-orange-500">{rule.poin}</span>
-                        </li>
-                      ))}
+                      {group.rules.map((rule) => {
+                        const [main, ...rest] = rule.aktivitas.split(/\s(?=\()/);
+                        return (
+                          <li key={rule.aktivitas} className="flex items-start justify-between gap-3 py-1.5 text-[13px]">
+                            <span className="text-slate-500">
+                              <span className="font-semibold text-slate-800">{main}</span>
+                              {rest.length > 0 && <> {rest.join(' ')}</>}
+                            </span>
+                            <span className="shrink-0 font-bold text-orange-500">{rule.poin}</span>
+                          </li>
+                        );
+                      })}
                     </ul>
                   </div>
                 ))}
