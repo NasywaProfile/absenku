@@ -79,7 +79,7 @@ function RuleRow({ activity, points }: { activity: string; points: string }) {
   const hasTiers = tiers.length > 1 && tierNames.length === tiers.length;
 
   return (
-    <li className="flex items-center justify-between gap-4 py-3">
+    <li className="flex items-center justify-between gap-4 border-b border-slate-100 py-3.5">
       <div className="min-w-0">
         <p className="text-sm font-semibold text-slate-800">{title}</p>
         {detail && !hasTiers && <p className="text-xs text-slate-400">{detail}</p>}
@@ -215,7 +215,7 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
         {showRules && (
           <>
             <div aria-hidden="true" onClick={() => setShowRules(false)} className="fixed inset-0 z-10" />
-            <div className="absolute left-1/2 top-[5.75rem] z-20 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 rounded-2xl border border-slate-100 bg-white px-5 py-4 shadow-xl">
+            <div className="absolute inset-x-4 top-[5.75rem] z-20 rounded-2xl border border-slate-100 bg-white px-6 py-5 shadow-xl sm:inset-x-6">
               <div className="mb-3 flex items-start justify-between gap-3">
                 <div>
                   <h3 className="text-base font-bold text-slate-900">Cara dapat poin</h3>
@@ -226,7 +226,7 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
                 </button>
               </div>
 
-              <ul className="divide-y divide-slate-100 border-y border-slate-100">
+              <ul className="grid border-t border-slate-100 md:grid-cols-2 md:gap-x-10">
                 {(board?.aturan_poin ?? []).map((rule) => (
                   <RuleRow key={rule.aktivitas} activity={rule.aktivitas} points={rule.poin} />
                 ))}
