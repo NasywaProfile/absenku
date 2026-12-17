@@ -49,7 +49,7 @@ function periodLabel(period: string): string {
 const AVATAR_TONES = ['bg-[#DCE7FB]', 'bg-[#E8EEFC]'];
 const tone = (name: string) => [...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % AVATAR_TONES.length;
 
-function Avatar({ name, photo, className }: { name: string; photo: string | null; className: string }) {
+export function Avatar({ name, photo, className }: { name: string; photo: string | null; className: string }) {
   const [hasError, setHasError] = useState(false);
   if (photo && !hasError) {
     return <img src={photo} alt={name} onError={() => setHasError(true)} className={`${className} rounded-full object-cover bg-slate-100`} />;
