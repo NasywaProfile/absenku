@@ -185,14 +185,24 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
         <div className={`grid transition-all duration-300 ease-out ${showRules ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
           <div className="overflow-hidden">
             <div className="mx-5 mt-4 rounded-2xl bg-white/70 px-4 py-3">
-              <ul className="divide-y divide-orange-100/70">
-                {(board?.aturan_poin ?? []).map((rule) => (
-                  <li key={rule.aktivitas} className="flex items-center justify-between gap-3 py-1.5 text-[13px] text-slate-600">
-                    <span>{rule.aktivitas}</span>
-                    <span className="shrink-0 font-bold text-orange-500">{rule.poin}</span>
-                  </li>
+              {[
+                { title: 'Presensi', rules: (board?.aturan_poin ?? []).filter((rule) => /hadir|terlambat|presensi/i.test(rule.aktivitas)) },
+                { title: 'Tugas', rules: (board?.aturan_poin ?? []).filter((rule) => !/hadir|terlambat|presensi/i.test(rule.aktivitas)) },
+              ]
+                .filter((group) => group.rules.length > 0)
+                .map((group) => (
+                  <div key={group.title} className="mb-2 last:mb-0">
+                    <p className="pb-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">{group.title}</p>
+                    <ul className="divide-y divide-orange-100/70">
+                      {group.rules.map((rule) => (
+                        <li key={rule.aktivitas} className="flex items-center justify-between gap-3 py-1.5 text-[13px] text-slate-600">
+                          <span>{rule.aktivitas}</span>
+                          <span className="shrink-0 font-bold text-orange-500">{rule.poin}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 ))}
-              </ul>
               <p className="mt-2 text-[11px] text-slate-400">Direset tiap tanggal 1. Poin sama: yang lebih sering tepat waktu menang.</p>
             </div>
           </div>
