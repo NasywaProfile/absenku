@@ -16,7 +16,22 @@ interface AuthPageProps {
   onLoginSuccess: (user: UserType, isRegistration?: boolean) => void;
 }
 
+const EXIT_ANIMATION_MS = 1500;
+
 export function AuthPage({ onLoginSuccess }: AuthPageProps) {
+  const [isExiting, setIsExiting] = useState(false);
+
+  /** Setelah login berhasil, doodle melompat dan terbang keluar sebelum masuk ke Beranda. */
+  const finishLogin = (user: UserType) => {
+    const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) {
+      onLoginSuccess(user, false);
+      return;
+    }
+    setIsExiting(true);
+    window.setTimeout(() => onLoginSuccess(user, false), EXIT_ANIMATION_MS);
+  };
+
   const [authMode, setAuthMode] = useState<'LOGIN' | 'REGISTER' | 'FORGOT_PASSWORD'>('LOGIN');
 
   // Login form state
@@ -93,7 +108,7 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
         AppStorage.updateUser(apiUser);
         AppStorage.setSessionUser(apiUser.id);
         setIsLoading(false);
-        onLoginSuccess(apiUser, false);
+        finishLogin(apiUser);
         return;
       }
     } catch (apiErr: any) {
@@ -140,7 +155,7 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
           AppStorage.updateUser(pendingUser);
           AppStorage.setSessionUser(pendingUser.id);
           setIsLoading(false);
-          onLoginSuccess(pendingUser, false);
+          finishLogin(pendingUser);
           return;
         }
 
@@ -148,7 +163,7 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
         if (localUser && localUser.status === 'PENDING_APPROVAL') {
           AppStorage.setSessionUser(localUser.id);
           setIsLoading(false);
-          onLoginSuccess(localUser, false);
+          finishLogin(localUser);
           return;
         }
 
@@ -167,7 +182,7 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
         if (localUser) {
           AppStorage.setSessionUser(localUser.id);
           setIsLoading(false);
-          onLoginSuccess(localUser, false);
+          finishLogin(localUser);
           return;
         }
       }
@@ -204,7 +219,7 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
 
     AppStorage.setSessionUser(user.id);
     setIsLoading(false);
-    onLoginSuccess(user, false);
+    finishLogin(user);
   };
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
@@ -401,11 +416,11 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
   };
 
   return (
-    <div className="min-h-screen lg:h-screen w-full bg-[#F3F6FA] lg:bg-white flex flex-col lg:flex-row font-sans text-slate-900 antialiased selection:bg-[#0D1C42] selection:text-white overflow-x-hidden">
+    <div className={`min-h-screen lg:h-screen w-full bg-[#F3F6FA] lg:bg-white flex flex-col lg:flex-row transition-opacity duration-300 ${isExiting ? 'opacity-0 delay-[1200ms]' : 'opacity-100'} font-sans text-slate-900 antialiased selection:bg-[#0D1C42] selection:text-white overflow-x-hidden`}>
       
       {/* 1. KHUSUS DESKTOP (lg:flex): DOODLE ILLUSTRATION FLUSH LEFT-BOTTOM */}
       <div className="hidden lg:flex lg:w-1/2 h-screen sticky top-0 left-0 bg-white items-end justify-start overflow-hidden">
-        <InteractiveDoodleScene className="w-full h-full" />
+        <InteractiveDoodleScene className="w-full h-full" isExiting={isExiting} />
       </div>
 
       {/* 2. AREA FORM (DESKTOP KANAN / MOBILE & IPAD/TABLET KARTU UTUH TERPADU PROPORSIONAL) */}
@@ -420,6 +435,7 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
               className="w-full h-full"
               viewBox="0 80 800 520"
               preserveAspectRatio="xMidYMin slice"
+              isExiting={isExiting}
             />
           </div>
 

@@ -231,91 +231,49 @@
   animation: progress-scanner 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
-/* Layar sapaan setelah login */
-.welcome-splash {
-  position: fixed;
-  inset: 0;
-  z-index: 200;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  background: #eaf2ff;
-  color: #1e3a8a;
-  clip-path: circle(150% at 50% 50%);
-  animation: welcome-reveal 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both, welcome-leave 0.5s ease 2.05s forwards;
+/* Doodle login: gerak santai, kedip, dan keluar saat berhasil masuk */
+.doodle-blob {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: doodle-bob 3.4s ease-in-out var(--d, 0s) infinite;
+  cursor: pointer;
 }
-.welcome-splash__content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  padding: 0 24px;
+.doodle-blob:hover {
+  animation: doodle-hop 0.55s ease-out;
 }
-.welcome-splash__mascot {
-  max-width: 62vw;
-  height: auto;
-  transform: translateY(120vh);
-  animation: welcome-mascot-up 0.9s cubic-bezier(0.2, 1.2, 0.3, 1) 0.25s forwards, welcome-bob 1.2s ease-in-out 1.2s infinite;
+.doodle-eye {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: doodle-blink 5s ease-in-out var(--b, 0s) infinite;
 }
-.welcome-splash__wave {
-  transform-box: view-box;
-  transform-origin: 262px 226px;
-  animation: welcome-wave 2.2s ease-in-out 1s infinite;
+.doodle-exit .doodle-blob {
+  animation: doodle-leave 1s cubic-bezier(0.5, 0, 0.7, 0.4) var(--d, 0s) forwards;
+  pointer-events: none;
 }
-.welcome-splash__greeting {
-  margin-top: 8px;
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: #4b6cb7;
-  opacity: 0;
-  animation: welcome-rise 0.5s ease 0.9s forwards;
+@keyframes doodle-bob {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  50% { transform: translateY(-5px) scaleY(1.015); }
 }
-.welcome-splash__name {
-  font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
-  font-size: clamp(2.4rem, 8vw, 4.5rem);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-  opacity: 0;
-  animation: welcome-rise 0.55s ease 1.05s forwards;
+@keyframes doodle-hop {
+  0% { transform: translateY(0) scale(1, 1); }
+  35% { transform: translateY(-22px) scale(0.97, 1.05); }
+  70% { transform: translateY(0) scale(1.03, 0.96); }
+  100% { transform: translateY(0) scale(1, 1); }
 }
-.welcome-splash__bar {
-  display: block;
-  height: 4px;
-  width: 0;
-  margin: 16px auto 0;
-  border-radius: 999px;
-  background: #1e3a8a;
-  animation: welcome-bar 0.8s ease 1.2s forwards;
+@keyframes doodle-blink {
+  0%, 94%, 100% { transform: scaleY(1); }
+  97% { transform: scaleY(0.1); }
 }
-@keyframes welcome-reveal {
-  from { clip-path: circle(0% at 50% 62%); }
-  to { clip-path: circle(150% at 50% 50%); }
+@keyframes doodle-leave {
+  0% { transform: translateY(0) scale(1, 1); }
+  30% { transform: translateY(-30px) scale(0.97, 1.05); }
+  50% { transform: translateY(4px) scale(1.04, 0.95); }
+  100% { transform: translateY(-120vh) scale(1, 1.1); }
 }
-@keyframes welcome-mascot-up {
-  from { transform: translateY(120vh); }
-  to { transform: translateY(0); }
-}
-@keyframes welcome-wave {
-  0%, 100% { transform: rotate(0deg); }
-  25% { transform: rotate(-78deg); }
-  40% { transform: rotate(-60deg); }
-  55% { transform: rotate(-80deg); }
-  70% { transform: rotate(-60deg); }
-  85% { transform: rotate(-70deg); }
-}
-@keyframes welcome-bob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
-}
-@keyframes welcome-rise {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@keyframes welcome-bar {
-  to { width: 120px; }
-}
-@keyframes welcome-leave {
-  to { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .doodle-blob,
+  .doodle-eye,
+  .doodle-exit .doodle-blob {
+    animation: none;
+  }
 }
