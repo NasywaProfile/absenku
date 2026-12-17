@@ -27,6 +27,7 @@ import {
   ChevronDown,
   Mail,
   Folder,
+  Trophy,
   FolderOpen,
   MessageSquare,
 } from 'lucide-react';
@@ -148,6 +149,12 @@ export function AppShell({
       badge: null,
     },
     {
+      id: 'leaderboard',
+      label: 'Leaderboard',
+      icon: Trophy,
+      badge: null,
+    },
+    {
       id: 'leaves_approval',
       label: 'Persetujuan Izin Tim',
       icon: CalendarDays,
@@ -237,6 +244,12 @@ export function AppShell({
       badge: null,
     },
     {
+      id: 'leaderboard',
+      label: 'Leaderboard',
+      icon: Trophy,
+      badge: null,
+    },
+    {
       id: 'pengajuan_folder',
       label: 'Pengajuan & Izin',
       icon: Folder,
@@ -316,6 +329,12 @@ export function AppShell({
       id: 'chat_room',
       label: 'Ruang Obrolan',
       icon: MessageSquare,
+      badge: null,
+    },
+    {
+      id: 'leaderboard',
+      label: 'Leaderboard',
+      icon: Trophy,
       badge: null,
     },
     {

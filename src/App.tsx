@@ -14,6 +14,7 @@ import { MyTasks } from './components/tasks/MyTasks.tsx';
 import { TeamTaskManagement } from './components/tasks/TeamTaskManagement.tsx';
 import { EmployeeBiodata } from './components/profile/EmployeeBiodata.tsx';
 import { ChatRoom } from './components/chat/ChatRoom.tsx';
+import { Leaderboard } from './components/leaderboard/Leaderboard.tsx';
 import { OfficeSettingsModal } from './components/admin/OfficeSettingsModal.tsx';
 import { LocationGeofencePage } from './components/admin/LocationGeofencePage.tsx';
 import { ClockInOutModal } from './components/attendance/ClockInOutModal.tsx';
@@ -689,9 +690,9 @@ export default function App() {
   // - Karyawan: Presensi, log tugas, riwayat pribadi, & pengajuan izin
   useEffect(() => {
     if (currentUser) {
-      const superAdminTabs = ['dashboard', 'clock', 'history', 'tasks_team', 'tasks_my', 'tasks', 'chat_room', 'chat', 'leaves_approval', 'leaves_my', 'leaves', 'employees', 'employee_approvals', 'profile', 'settings'];
-      const adminTabs = ['dashboard', 'clock', 'leaves_my', 'leaves_approval', 'leaves', 'tasks_my', 'tasks_team', 'tasks', 'chat_room', 'chat', 'history', 'employees', 'employee_approvals', 'profile'];
-      const employeeTabs = ['dashboard', 'clock', 'leaves_my', 'leaves', 'tasks_my', 'tasks', 'chat_room', 'chat', 'history', 'profile'];
+      const superAdminTabs = ['dashboard', 'clock', 'history', 'tasks_team', 'tasks_my', 'tasks', 'chat_room', 'chat', 'leaves_approval', 'leaves_my', 'leaves', 'employees', 'employee_approvals', 'leaderboard', 'profile', 'settings'];
+      const adminTabs = ['dashboard', 'clock', 'leaves_my', 'leaves_approval', 'leaves', 'tasks_my', 'tasks_team', 'tasks', 'chat_room', 'chat', 'history', 'employees', 'employee_approvals', 'leaderboard', 'profile'];
+      const employeeTabs = ['dashboard', 'clock', 'leaves_my', 'leaves', 'tasks_my', 'tasks', 'chat_room', 'chat', 'history', 'leaderboard', 'profile'];
 
       const validTabs =
         currentUser.role === 'SUPER_ADMIN'
@@ -1311,6 +1312,9 @@ export default function App() {
               />
             )}
 
+            {/* Leaderboard Poin Bulanan */}
+            {activeTab === 'leaderboard' && <Leaderboard currentUser={currentUser} />}
+
             {/* 8. Biodata Diri Karyawan / Admin */}
             {activeTab === 'profile' && (
               <EmployeeBiodata
@@ -1406,6 +1410,9 @@ export default function App() {
                 onRefresh={loadData}
               />
             )}
+
+            {/* Leaderboard Poin Bulanan */}
+            {activeTab === 'leaderboard' && <Leaderboard currentUser={currentUser} />}
 
             {/* 6. Biodata Diri Karyawan */}
             {activeTab === 'profile' && (

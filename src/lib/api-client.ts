@@ -8,6 +8,54 @@ const API_BASE_URL =
   '/api';
 const TOKEN_KEY = 'absenku_auth_token';
 
+export type LeaderboardCategory = 'PRESENSI' | 'BONUS' | 'LOGBOOK' | 'TUGAS' | 'KOREKSI';
+
+export interface LeaderboardRow {
+  rank: number;
+  user_id: string;
+  nama: string;
+  foto: string | null;
+  divisi: string | null;
+  jabatan: string | null;
+  total_poin: number;
+  hari_tepat_waktu: number;
+  rincian: Record<LeaderboardCategory, number>;
+  terakhir_dapat_poin: string | null;
+  peringkat_sebelumnya: number | null;
+  perubahan: number | null;
+}
+
+export interface LeaderboardWinner {
+  periode: string;
+  peringkat: number;
+  pengguna_id: string;
+  nama_karyawan: string;
+  foto_karyawan: string | null;
+  divisi: string | null;
+  total_poin: number;
+}
+
+export interface LeaderboardResponse {
+  periode: string;
+  periode_berjalan: boolean;
+  peringkat: LeaderboardRow[];
+  pemenang: LeaderboardWinner[];
+  aturan_poin: { aktivitas: string; poin: string }[];
+}
+
+export interface LeaderboardWinnerGroup {
+  periode: string;
+  pemenang: LeaderboardWinner[];
+}
+
+export interface LeaderboardPointHistory {
+  periode: string;
+  user_id: string;
+  nama: string;
+  total_poin: number;
+  riwayat: { tanggal: string; kategori: LeaderboardCategory; poin: number; keterangan: string }[];
+}
+
 export const ApiClient = {
   getToken(): string | null {
     if (typeof localStorage === 'undefined') return null;
@@ -343,6 +391,29 @@ export const ApiClient = {
   async deleteKanbanTask(id: string) {
     return this.request(`/kanban-tasks/${id}`, {
       method: 'DELETE',
+    });
+  },
+
+  // ================= Leaderboard =================
+  async getLeaderboard(periode?: string) {
+    const query = periode ? `?periode=${encodeURIComponent(periode)}` : '';
+    return this.request<LeaderboardResponse>(`/leaderboard${query}`);
+  },
+
+  async getLeaderboardWinners() {
+    return this.request<LeaderboardWinnerGroup[]>('/leaderboard/winners');
+  },
+
+  async getLeaderboardPoints(periode: string, userId?: string) {
+    const params = new URLSearchParams({ periode });
+    if (userId) params.set('user_id', userId);
+    return this.request<LeaderboardPointHistory>(`/leaderboard/points?${params.toString()}`);
+  },
+
+  async createLeaderboardAdjustment(data: { user_id: string; poin: number; keterangan: string; tanggal?: string }) {
+    return this.request('/leaderboard/adjustments', {
+      method: 'POST',
+      body: JSON.stringify(data),
     });
   },
 

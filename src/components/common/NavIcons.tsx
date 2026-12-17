@@ -16,6 +16,7 @@ import {
   Users,
   UserPlus,
   MapPin,
+  Trophy,
 } from 'lucide-react';
 
 /**
@@ -124,6 +125,13 @@ export function NavIcon({
       return (
         <div className={iconBaseClass}>
           <MessageSquare className={icClass} />
+        </div>
+      );
+
+    case 'leaderboard':
+      return (
+        <div className={iconBaseClass}>
+          <Trophy className={icClass} />
         </div>
       );
 
