@@ -304,20 +304,22 @@ function LeaderboardItem({ row, isMe }: { row: LeaderboardRow; isMe: boolean }) 
     >
       <span className="w-5 text-center text-sm font-bold text-slate-400">{row.rank}</span>
       <Avatar name={row.nama} photo={row.foto} className="h-11 w-11 shrink-0 text-sm" />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[15px] font-bold text-slate-900">{row.nama}</p>
-        <p className="text-xs font-medium text-slate-400">{row.total_poin.toLocaleString('id-ID')} poin</p>
+      <p className="min-w-0 flex-1 truncate text-[15px] font-bold text-slate-900">{row.nama}</p>
+      <div className="flex shrink-0 flex-col items-end">
+        <p className="text-base font-bold leading-tight text-slate-900">
+          {row.total_poin.toLocaleString('id-ID')} <span className="text-xs font-medium text-slate-400">poin</span>
+        </p>
+        <span
+          className={`inline-flex items-center gap-0.5 text-xs font-bold ${
+            change === null || change === 0 ? 'text-slate-300' : change > 0 ? 'text-emerald-600' : 'text-rose-500'
+          }`}
+          title="Perubahan peringkat dibanding minggu lalu"
+        >
+          {change !== null && change > 0 && <ChevronUp className="h-3.5 w-3.5" />}
+          {change !== null && change < 0 && <ChevronDown className="h-3.5 w-3.5" />}
+          {change === null || change === 0 ? '–' : Math.abs(change)}
+        </span>
       </div>
-      <span
-        className={`inline-flex h-7 min-w-[3rem] items-center justify-center gap-0.5 rounded-full px-2.5 text-xs font-bold ${
-          change === null || change === 0 ? 'bg-slate-100 text-slate-400' : change > 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-500'
-        }`}
-        title="Perubahan peringkat dibanding minggu lalu"
-      >
-        {change === null || change === 0 ? '–' : Math.abs(change)}
-        {change !== null && change > 0 && <ChevronUp className="h-3.5 w-3.5" />}
-        {change !== null && change < 0 && <ChevronDown className="h-3.5 w-3.5" />}
-      </span>
     </li>
   );
 }
