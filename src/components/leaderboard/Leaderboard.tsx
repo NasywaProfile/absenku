@@ -67,13 +67,13 @@ function RuleRow({ activity, points }: { activity: string; points: string }) {
   const hasTiers = tiers.length > 1 && tierNames.length === tiers.length;
 
   return (
-    <li className="flex items-center justify-between gap-4 border-b border-slate-100 py-3.5">
+    <li className={`flex justify-between gap-3 border-b border-slate-100 py-3 sm:items-center sm:gap-4 sm:py-3.5 ${hasTiers ? 'flex-col sm:flex-row' : 'items-center'}`}>
       <div className="min-w-0">
         <p className="text-sm font-semibold text-slate-800">{title}</p>
         {detail && !hasTiers && <p className="text-xs text-slate-400">{detail}</p>}
       </div>
       {hasTiers ? (
-        <div className="flex shrink-0 gap-3 text-center">
+        <div className="flex w-full shrink-0 justify-between gap-3 px-2 text-center sm:w-auto sm:justify-start sm:px-0">
           {tiers.map((value, index) => (
             <div key={tierNames[index]} className="w-10">
               <p className="text-sm font-bold text-slate-900">{value}</p>
@@ -144,24 +144,24 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
     <div className="w-full pb-8">
       <div className="relative overflow-hidden rounded-[2rem] border border-orange-100/70 bg-gradient-to-b from-amber-50 via-orange-50/50 to-white shadow-sm">
         {/* Bar atas */}
-        <div className="flex items-start justify-between px-5 pt-5">
+        <div className="grid grid-cols-2 items-start gap-y-2 px-4 pt-4 sm:grid-cols-[1fr_auto_1fr] sm:px-5 sm:pt-5">
           <button
             type="button"
             onClick={() => setShowRules((open) => !open)}
             aria-expanded={showRules}
-            className="flex h-10 items-center gap-1.5 rounded-full bg-white/80 px-3.5 text-sm font-semibold text-orange-500 shadow-sm hover:bg-white cursor-pointer"
+            className="col-start-1 row-start-1 flex h-9 w-fit items-center gap-1.5 rounded-full bg-white/80 px-3 text-sm font-semibold text-orange-500 shadow-sm hover:bg-white cursor-pointer sm:h-10 sm:px-3.5"
           >
             <Info className="h-4 w-4" />
             Poin
             <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showRules ? 'rotate-180' : ''}`} />
           </button>
-          <div className="text-center">
+          <div className="col-span-2 row-start-2 text-center sm:col-span-1 sm:col-start-2 sm:row-start-1">
             <h2 className="text-lg font-extrabold text-slate-900">Leaderboard</h2>
             <div className="mt-0.5 flex items-center justify-center gap-1 text-sm font-medium text-slate-500">
               <button type="button" onClick={() => setPeriod((p) => shiftPeriod(p, -1))} aria-label="Bulan sebelumnya" className="p-1 rounded-full hover:bg-white/80 cursor-pointer">
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="min-w-[8.5rem]">{periodLabel(period)}</span>
+              <span className="min-w-[7.5rem] sm:min-w-[8.5rem]">{periodLabel(period)}</span>
               <button
                 type="button"
                 onClick={() => setPeriod((p) => shiftPeriod(p, 1))}
@@ -178,19 +178,19 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
               type="button"
               onClick={() => setModal('adjust')}
               aria-label="Koreksi poin"
-              className="h-10 w-10 rounded-full bg-[#1E3A8A] text-white shadow-sm flex items-center justify-center hover:bg-[#172b6b] cursor-pointer"
+              className="col-start-2 row-start-1 h-9 w-9 justify-self-end rounded-full bg-[#1E3A8A] text-white shadow-sm flex items-center justify-center hover:bg-[#172b6b] cursor-pointer sm:col-start-3 sm:h-10 sm:w-10"
             >
               <Plus className="w-5 h-5" />
             </button>
           ) : (
-            <span className="h-10 w-10" />
+            <span className="hidden" />
           )}
         </div>
 
         {showRules && (
           <>
             <div aria-hidden="true" onClick={() => setShowRules(false)} className="fixed inset-0 z-10" />
-            <div className="absolute inset-x-4 top-[5.75rem] z-20 rounded-2xl border border-slate-100 bg-white px-6 py-5 shadow-xl sm:inset-x-6">
+            <div className="absolute inset-x-3 top-[8.25rem] z-20 rounded-2xl border border-slate-100 bg-white px-4 py-4 shadow-xl sm:inset-x-6 sm:top-[5.75rem] sm:px-6 sm:py-5">
               <div className="mb-3 flex items-start justify-between gap-3">
                 <div>
                   <h3 className="text-base font-bold text-slate-900">Cara dapat poin</h3>
@@ -230,7 +230,7 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
         ) : (
           <>
             {/* Podium */}
-            <div className="flex items-end px-5 sm:px-12 pt-12">
+            <div className="flex items-end px-3 pt-10 sm:px-12 sm:pt-12">
               {[2, 1, 3].map((place) => {
                 const row = podiumRows[place - 1];
                 const style = PODIUM[place];
