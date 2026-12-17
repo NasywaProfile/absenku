@@ -29,7 +29,7 @@ export function LeaderboardSummary({ userId, onOpen }: { userId: string; onOpen:
   const change = mine.perubahan;
 
   return (
-    <div className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-3xl bg-[#D6E2FB] p-5 sm:p-6">
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-4 rounded-3xl bg-[#FBE7A1] p-5 sm:p-6">
       <span className="font-display flex h-20 min-w-20 shrink-0 items-center justify-center rounded-full bg-[#1E3A8A] px-5 text-4xl font-extrabold text-white">
         #{mine.rank}
       </span>

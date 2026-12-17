@@ -46,7 +46,7 @@ function periodLabel(period: string): string {
 }
 
 
-const AVATAR_TONES = ['bg-[#D6E2FB]', 'bg-[#E8EEFC]'];
+const AVATAR_TONES = ['bg-[#DDF2E6]', 'bg-[#FDF0BF]', 'bg-[#E8EEFC]'];
 const tone = (name: string) => [...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % AVATAR_TONES.length;
 
 function Avatar({ name, photo, className }: { name: string; photo: string | null; className: string }) {
@@ -109,7 +109,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
 
 const PODIUM: Record<number, { block: string; height: string; avatar: string }> = {
   1: { block: 'bg-[#1E3A8A] text-white', height: 'h-28 sm:h-36', avatar: 'w-20 h-20 sm:w-24 sm:h-24 text-2xl' },
-  2: { block: 'bg-[#A9C0F2] text-[#1E3A8A]', height: 'h-20 sm:h-28', avatar: 'w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] text-lg' },
+  2: { block: 'bg-[#BFE8D2] text-[#1E3A8A]', height: 'h-20 sm:h-28', avatar: 'w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] text-lg' },
   3: { block: 'bg-[#F6D77A] text-[#1E3A8A]', height: 'h-14 sm:h-20', avatar: 'w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] text-lg' },
 };
 
