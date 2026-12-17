@@ -302,15 +302,15 @@ export function LeaderboardItem({ row, isMe }: { row: LeaderboardRow; isMe: bool
   return (
     <li
       className={`flex items-center gap-3 rounded-full px-3 py-2 ${
-        isMe ? 'bg-[#1E3A8A] text-white' : 'bg-white text-slate-900'
+        isMe ? 'bg-[#D3E2FC] text-[#10224F]' : 'bg-white text-slate-900'
       }`}
     >
-      <span className={`w-5 text-center text-sm font-bold ${isMe ? 'text-white/70' : 'text-slate-400'}`}>{row.rank}</span>
+      <span className={`w-5 text-center text-sm font-bold ${isMe ? 'text-[#1E3A8A]/70' : 'text-slate-400'}`}>{row.rank}</span>
       <Avatar name={row.nama} photo={row.foto} className="h-11 w-11 shrink-0 text-sm" />
       <p className="min-w-0 flex-1 truncate text-[15px] font-bold">{row.nama}</p>
       <span
         className={`inline-flex w-9 shrink-0 items-center justify-end gap-0.5 text-xs font-bold ${
-          change === null || change === 0 ? (isMe ? 'text-white/40' : 'text-slate-300') : change > 0 ? (isMe ? 'text-emerald-300' : 'text-emerald-600') : (isMe ? 'text-rose-300' : 'text-rose-500')
+          change === null || change === 0 ? (isMe ? 'text-[#1E3A8A]/40' : 'text-slate-300') : change > 0 ? ('text-emerald-600') : ('text-rose-500')
         }`}
         title="Perubahan peringkat dibanding minggu lalu"
       >
@@ -319,7 +319,7 @@ export function LeaderboardItem({ row, isMe }: { row: LeaderboardRow; isMe: bool
         {change === null || change === 0 ? '–' : Math.abs(change)}
       </span>
       <p className="w-20 shrink-0 pr-2 text-right text-base font-bold">
-        {row.total_poin.toLocaleString('id-ID')} <span className={`text-xs font-medium ${isMe ? 'text-white/70' : 'text-slate-400'}`}>poin</span>
+        {row.total_poin.toLocaleString('id-ID')} <span className={`text-xs font-medium ${isMe ? 'text-[#1E3A8A]/70' : 'text-slate-400'}`}>poin</span>
       </p>
     </li>
   );
