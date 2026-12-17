@@ -452,7 +452,7 @@ export function AppShell({
 
   return (
     // FULL SCREEN LAYOUT (Edge-to-edge matching ChronoTask style)
-    <div className="h-screen w-full overflow-hidden bg-[#EEF2FB] text-slate-800 flex flex-col md:flex-row font-sans antialiased selection:bg-slate-900 selection:text-white relative">
+    <div className="h-screen w-full overflow-hidden bg-[#F4F1E9] text-slate-800 flex flex-col md:flex-row font-sans antialiased selection:bg-slate-900 selection:text-white relative">
       
       {/* DESKTOP/TABLET SIDEBAR NAVIGATION (Matching left sidebar from screenshot) */}
       <aside className="hidden md:flex w-52 lg:w-56 h-full bg-white border-r border-transparent shrink-0 flex flex-col justify-between p-3 sm:p-4 select-none min-h-0 overflow-y-auto">
@@ -522,7 +522,7 @@ export function AppShell({
                                   title={child.label}
                                   className={`w-full flex items-center justify-between px-2.5 py-1.5 text-xs rounded-xl transition-all cursor-pointer ${
                                     isChildActive
-                                      ? 'bg-[#E3EAFB] text-[#1E3A8A] font-bold'
+                                      ? 'bg-[#F4F1E9] text-[#1E3A8A] font-bold'
                                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-medium'
                                   }`}
                                 >

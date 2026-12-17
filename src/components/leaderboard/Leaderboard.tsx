@@ -46,6 +46,9 @@ function periodLabel(period: string): string {
 }
 
 
+const AVATAR_TONES = ['bg-[#BFE0F7]', 'bg-[#F9C6EE]', 'bg-[#FBD38D]', 'bg-[#BDE8C1]', 'bg-[#D8CCF8]'];
+const tone = (name: string) => [...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % AVATAR_TONES.length;
+
 function Avatar({ name, photo, className }: { name: string; photo: string | null; className: string }) {
   const [hasError, setHasError] = useState(false);
   if (photo && !hasError) {
@@ -53,7 +56,7 @@ function Avatar({ name, photo, className }: { name: string; photo: string | null
   }
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('');
   return (
-    <div className={`${className} rounded-full bg-gradient-to-br from-blue-100 to-indigo-200 text-[#1E3A8A] font-bold flex items-center justify-center`}>
+    <div className={`${className} rounded-full ${AVATAR_TONES[tone(name)]} text-[#1E3A8A] font-bold flex items-center justify-center`}>
       {initials || '?'}
     </div>
   );
@@ -106,8 +109,8 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
 
 const PODIUM: Record<number, { block: string; height: string; avatar: string }> = {
   1: { block: 'bg-[#1E3A8A] text-white', height: 'h-28 sm:h-36', avatar: 'w-20 h-20 sm:w-24 sm:h-24 text-2xl' },
-  2: { block: 'bg-[#D3C4F7] text-[#1E3A8A]', height: 'h-20 sm:h-28', avatar: 'w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] text-lg' },
-  3: { block: 'bg-[#FFCFA3] text-[#1E3A8A]', height: 'h-14 sm:h-20', avatar: 'w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] text-lg' },
+  2: { block: 'bg-[#F9B8EA] text-[#1E3A8A]', height: 'h-20 sm:h-28', avatar: 'w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] text-lg' },
+  3: { block: 'bg-[#F5B454] text-[#1E3A8A]', height: 'h-14 sm:h-20', avatar: 'w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] text-lg' },
 };
 
 export function Leaderboard({ currentUser }: LeaderboardProps) {
@@ -142,7 +145,7 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
 
   return (
     <div className="w-full pb-8">
-      <div className="relative overflow-hidden rounded-[2rem] bg-[#BCD0FB]">
+      <div className="relative overflow-hidden rounded-[2rem] bg-[#C9B8F5]">
         {/* Bar atas */}
         <div className="grid grid-cols-2 items-start gap-y-2 px-4 pt-4 sm:grid-cols-[1fr_auto_1fr] sm:px-5 sm:pt-5">
           <button
@@ -257,7 +260,7 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
             </div>
 
             {/* Daftar */}
-            <div className="relative -mt-4 rounded-t-[2rem] bg-[#E6EDFE] px-3 pb-3 pt-4">
+            <div className="relative -mt-4 rounded-t-[2rem] bg-[#F4F1E9] px-3 pb-3 pt-4">
               {ranking.length === 0 ? (
                 <p className="py-12 text-center text-sm text-slate-400">Belum ada karyawan aktif.</p>
               ) : (

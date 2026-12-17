@@ -43,7 +43,7 @@ export function NavIcon({
   const iconBaseClass = `flex items-center justify-center rounded-full transition-all duration-200 ${
     isActive 
       ? 'bg-white text-[#1E3A8A]' 
-      : 'bg-[#E3EAFB] text-[#1E3A8A] group-hover:bg-[#D3DEF8]'
+      : 'bg-[#F4F1E9] text-[#1E3A8A] group-hover:bg-[#EAE5D8]'
   } ${className} ${activeClass}`;
 
   const defaultIconClass = className.includes('w-5')
