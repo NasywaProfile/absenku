@@ -764,7 +764,7 @@ export function AdminDashboard({
             <div className="p-3 bg-slate-50/80 rounded-2xl border border-slate-100">
               <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase tracking-wider mb-2">
                 {['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map((d, i) => (
-                  <div key={i} className={i === 0 || i === 6 ? 'text-red-500 font-extrabold' : 'text-slate-400'}>
+                  <div key={i} className={i === 0 || i === 6 ? 'text-rose-400' : 'text-slate-400'}>
                     {d}
                   </div>
                 ))}
@@ -804,9 +804,10 @@ export function AdminDashboard({
 
                   // Tentukan warna background dan status tanggal secara dinamis sesuai kehadiran & perizinan
                   const statusLabel = dayCell.label;
-                  const bgClass = dayCell.bg;
-                  const borderClass = dayCell.isPlanned ? ` border-dashed` : dayCell.border;
-                  const textClass = dayCell.text;
+                  const isQuietWeekend = isWeekend && !hasAtt;
+                  const bgClass = isQuietWeekend ? 'bg-white' : dayCell.bg;
+                  const borderClass = isQuietWeekend ? 'border-slate-100' : dayCell.isPlanned ? ` border-dashed` : dayCell.border;
+                  const textClass = isQuietWeekend ? 'text-rose-400' : dayCell.text;
 
                   return (
                     <button
@@ -817,9 +818,9 @@ export function AdminDashboard({
                       className={`py-1.5 rounded-xl font-bold transition-all relative flex flex-col items-center justify-center cursor-pointer border ${bgClass} ${borderClass} ${textClass} ${
                         isSelected
                           ? isWeekend
-                            ? 'ring-2 ring-red-500 ring-offset-2 shadow-sm scale-105 z-10'
-                            : 'ring-2 ring-[#1E3A8A] ring-offset-2 shadow-sm scale-105 z-10'
-                          : 'hover:brightness-95 hover:scale-[1.02]'
+                            ? 'ring-2 ring-[#1E3A8A] ring-offset-2 z-10'
+                            : 'ring-2 ring-[#1E3A8A] ring-offset-2 z-10'
+                          : 'hover:brightness-95'
                       }`}
                     >
                       <span>{day}</span>
