@@ -14,8 +14,6 @@ import {
 import { User } from '../../types/index.ts';
 import {
   ApiClient,
-  LeaderboardCategory,
-  LeaderboardPointHistory,
   LeaderboardResponse,
   LeaderboardRow,
 } from '../../lib/api-client.ts';
@@ -29,12 +27,6 @@ const MONTH_NAMES = [
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
 ];
 
-const CATEGORY_LABEL: Record<LeaderboardCategory, string> = {
-  PRESENSI: 'Presensi',
-  LOGBOOK: 'Logbook',
-  TUGAS: 'Tugas',
-  KOREKSI: 'Koreksi',
-};
 
 function currentPeriod(): string {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit' })
@@ -53,10 +45,6 @@ function periodLabel(period: string): string {
   return `${MONTH_NAMES[month - 1] ?? ''} ${year}`;
 }
 
-function formatDate(date: string): string {
-  const [, month, day] = date.split('-').map(Number);
-  return `${day} ${(MONTH_NAMES[month - 1] ?? '').slice(0, 3)}`;
-}
 
 function Avatar({ name, photo, className }: { name: string; photo: string | null; className: string }) {
   const [hasError, setHasError] = useState(false);
@@ -129,8 +117,6 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
   const [board, setBoard] = useState<LeaderboardResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [openUserId, setOpenUserId] = useState<string | null>(isAdmin ? null : currentUser.id);
-  const [history, setHistory] = useState<LeaderboardPointHistory | null>(null);
   const [showRules, setShowRules] = useState(false);
   const [modal, setModal] = useState<'adjust' | null>(null);
 
@@ -150,17 +136,6 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
     loadBoard();
   }, [loadBoard]);
 
-  useEffect(() => {
-    setHistory(null);
-    if (!openUserId) return;
-    let isCancelled = false;
-    ApiClient.getLeaderboardPoints(period, openUserId)
-      .then((result) => !isCancelled && setHistory(result))
-      .catch(() => {});
-    return () => {
-      isCancelled = true;
-    };
-  }, [period, openUserId, board]);
 
   const ranking = board?.peringkat ?? [];
   const podiumRows = ranking.filter((row) => row.total_poin > 0).slice(0, 3);
@@ -286,17 +261,9 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
               {ranking.length === 0 ? (
                 <p className="py-12 text-center text-sm text-slate-400">Belum ada karyawan aktif.</p>
               ) : (
-                <ul className="space-y-1">
+                <ul className="space-y-1.5">
                   {ranking.map((row) => (
-                    <LeaderboardItem
-                      key={row.user_id}
-                      row={row}
-                      isMe={row.user_id === currentUser.id}
-                      isOpen={openUserId === row.user_id}
-                      canOpen={isAdmin || row.user_id === currentUser.id}
-                      history={openUserId === row.user_id ? history : null}
-                      onToggle={() => setOpenUserId((id) => (id === row.user_id ? null : row.user_id))}
-                    />
+                    <LeaderboardItem key={row.user_id} row={row} isMe={row.user_id === currentUser.id} />
                   ))}
                 </ul>
               )}
@@ -327,80 +294,30 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
   );
 }
 
-function LeaderboardItem({
-  row,
-  isMe,
-  isOpen,
-  canOpen,
-  history,
-  onToggle,
-}: {
-  row: LeaderboardRow;
-  isMe: boolean;
-  isOpen: boolean;
-  canOpen: boolean;
-  history: LeaderboardPointHistory | null;
-  onToggle: () => void;
-}) {
+function LeaderboardItem({ row, isMe }: { row: LeaderboardRow; isMe: boolean }) {
   const change = row.perubahan;
   return (
-    <li className={`rounded-2xl transition-colors ${isOpen ? 'bg-slate-50' : isMe ? 'bg-blue-50/60' : ''}`}>
-      <button
-        type="button"
-        disabled={!canOpen}
-        onClick={onToggle}
-        className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left ${canOpen ? 'cursor-pointer hover:bg-slate-50' : 'cursor-default'}`}
+    <li
+      className={`flex items-center gap-3 rounded-2xl border-2 px-3 py-2.5 ${
+        isMe ? 'border-[#1E3A8A] bg-blue-50/40' : 'border-transparent'
+      }`}
+    >
+      <span className="w-5 text-center text-sm font-bold text-slate-400">{row.rank}</span>
+      <Avatar name={row.nama} photo={row.foto} className="h-11 w-11 shrink-0 text-sm" />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[15px] font-bold text-slate-900">{row.nama}</p>
+        <p className="text-xs font-medium text-slate-400">{row.total_poin.toLocaleString('id-ID')} poin</p>
+      </div>
+      <span
+        className={`inline-flex h-7 min-w-[3rem] items-center justify-center gap-0.5 rounded-full px-2.5 text-xs font-bold ${
+          change === null || change === 0 ? 'bg-slate-100 text-slate-400' : change > 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-500'
+        }`}
+        title="Perubahan peringkat dibanding minggu lalu"
       >
-        <span className="w-5 text-center text-sm font-bold text-slate-400">{row.rank}</span>
-        <Avatar name={row.nama} photo={row.foto} className="h-11 w-11 shrink-0 text-sm" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] font-bold text-slate-900">
-            {row.nama}
-            {isMe && <span className="ml-2 align-middle text-[10px] font-bold uppercase text-blue-600">Kamu</span>}
-          </p>
-          <p className="text-xs font-medium text-slate-400">{row.total_poin.toLocaleString('id-ID')} poin</p>
-        </div>
-        <span
-          className={`inline-flex h-7 min-w-[3rem] items-center justify-center gap-0.5 rounded-full px-2.5 text-xs font-bold ${
-            change === null ? 'bg-slate-100 text-slate-400' : change > 0 ? 'bg-emerald-50 text-emerald-600' : change < 0 ? 'bg-rose-50 text-rose-500' : 'bg-slate-100 text-slate-400'
-          }`}
-          title="Perubahan peringkat dibanding minggu lalu"
-        >
-          {change === null || change === 0 ? '–' : Math.abs(change)}
-          {change !== null && change > 0 && <ChevronUp className="h-3.5 w-3.5" />}
-          {change !== null && change < 0 && <ChevronDown className="h-3.5 w-3.5" />}
-        </span>
-      </button>
-
-      {isOpen && (
-        <div className="px-4 pb-3">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {(Object.keys(CATEGORY_LABEL) as LeaderboardCategory[]).map((category) => (
-              <div key={category} className="rounded-xl bg-white px-3 py-2 text-center shadow-sm">
-                <p className="text-sm font-extrabold tabular-nums text-slate-900">{row.rincian[category]}</p>
-                <p className="text-[11px] text-slate-400">{CATEGORY_LABEL[category]}</p>
-              </div>
-            ))}
-          </div>
-          {history === null ? (
-            <div className="flex justify-center py-4"><Loader2 className="h-4 w-4 animate-spin text-slate-400" /></div>
-          ) : history.riwayat.length === 0 ? (
-            <p className="py-4 text-center text-xs text-slate-400">Belum ada poin bulan ini.</p>
-          ) : (
-            <ul className="mt-2 max-h-56 space-y-0.5 overflow-y-auto">
-              {history.riwayat.map((event, index) => (
-                <li key={`${event.tanggal}-${index}`} className="flex items-center gap-3 py-1.5 text-xs">
-                  <span className="w-9 shrink-0 text-slate-400">{formatDate(event.tanggal)}</span>
-                  <span className="flex-1 text-slate-600">{event.keterangan}</span>
-                  <span className={`font-bold tabular-nums ${event.poin >= 0 ? 'text-emerald-600' : 'text-rose-500'}`}>
-                    {event.poin >= 0 ? '+' : ''}{event.poin}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
+        {change === null || change === 0 ? '–' : Math.abs(change)}
+        {change !== null && change > 0 && <ChevronUp className="h-3.5 w-3.5" />}
+        {change !== null && change < 0 && <ChevronDown className="h-3.5 w-3.5" />}
+      </span>
     </li>
   );
 }
