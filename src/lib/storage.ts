@@ -846,7 +846,8 @@ export const AppStorage = {
 
     if (updatedUser) {
       this.saveUsers(nextUsers);
-      ApiClient.updateProfile(updates).catch(() => {});
+      const { password: _omitPassword, ...serverUpdates } = updates;
+      ApiClient.updateProfile(serverUpdates).catch(() => {});
     } else {
       const finalUpdates = { ...updates };
       if (finalUpdates.password && !isPasswordEncrypted(finalUpdates.password)) {
@@ -869,7 +870,8 @@ export const AppStorage = {
         ...finalUpdates,
       } as User;
       this.saveUsers([...users, updatedUser]);
-      ApiClient.updateProfile(updates).catch(() => {});
+      const { password: _omitPassword, ...serverUpdates } = updates;
+      ApiClient.updateProfile(serverUpdates).catch(() => {});
     }
 
     return updatedUser;
