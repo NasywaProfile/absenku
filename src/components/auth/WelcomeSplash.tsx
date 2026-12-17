@@ -13,38 +13,37 @@ function getGreeting(date: Date): string {
 
 function Mascot() {
   return (
-    <svg className="welcome-splash__mascot" viewBox="0 0 320 360" width="280" height="315" aria-hidden="true">
-      <path d="M196 56c12-18 44-20 50-2 4 14-14 18-18 6-2-9 10-12 14-5" fill="none" stroke="#10224F" strokeWidth="5" strokeLinecap="round" />
-      <rect x="112" y="226" width="46" height="84" rx="20" fill="#2A86FF" />
-      <rect x="162" y="226" width="46" height="84" rx="20" fill="#1260E0" />
-      <ellipse cx="134" cy="312" rx="36" ry="13" fill="#2A86FF" />
-      <ellipse cx="186" cy="312" rx="36" ry="13" fill="#1260E0" />
-      <g>
-        <path d="M100 190c-26 8-44 30-42 56 1 10 16 12 20 2 6-18 16-28 34-38z" fill="#1260E0" />
-        <path d="M60 250l-6 12m14-10l-2 13m12-14l2 12" stroke="#10224F" strokeWidth="3.5" strokeLinecap="round" />
+    <svg className="welcome-splash__mascot" viewBox="0 0 340 400" width="290" height="341" style={{ overflow: "visible" }} aria-hidden="true">
+      <path d="M252 52c18-22 56-24 62-6 5 15-16 20-20 6-3-9 10-13 15-6" fill="none" stroke="#10224F" strokeWidth="5" strokeLinecap="round" />
+      <rect x="112" y="240" width="86" height="124" rx="30" fill="#1E86FF" />
+      <rect x="192" y="240" width="68" height="124" rx="28" fill="#1262E8" />
+      <ellipse cx="152" cy="368" rx="50" ry="15" fill="#1E86FF" />
+      <ellipse cx="228" cy="368" rx="44" ry="14" fill="#1262E8" />
+      <g fill="#0A72F0">
+        <circle cx="192" cy="196" r="92" />
+        <circle cx="120" cy="178" r="60" />
+        <circle cx="272" cy="188" r="62" />
+        <circle cx="150" cy="108" r="62" />
+        <circle cx="244" cy="108" r="62" />
+        <circle cx="196" cy="84" r="48" />
+        <circle cx="124" cy="236" r="46" />
+        <circle cx="252" cy="240" r="50" />
       </g>
-      <g fill="#0F75F0">
-        <circle cx="160" cy="150" r="66" />
-        <circle cx="106" cy="158" r="52" />
-        <circle cx="214" cy="158" r="52" />
-        <circle cx="122" cy="102" r="48" />
-        <circle cx="198" cy="102" r="48" />
-        <circle cx="160" cy="84" r="42" />
-        <circle cx="104" cy="206" r="34" />
-        <circle cx="216" cy="206" r="34" />
-      </g>
-      <ellipse cx="116" cy="152" rx="10" ry="6" fill="#6FA8FF" opacity="0.65" />
-      <ellipse cx="204" cy="152" rx="10" ry="6" fill="#6FA8FF" opacity="0.65" />
-      <circle cx="132" cy="128" r="7" fill="#10224F" />
-      <circle cx="188" cy="128" r="7" fill="#10224F" />
-      <circle cx="134" cy="125" r="2.5" fill="#fff" />
-      <circle cx="190" cy="125" r="2.5" fill="#fff" />
-      <path d="M138 148c10 14 34 14 44 0" fill="none" stroke="#10224F" strokeWidth="5" strokeLinecap="round" />
       <g className="welcome-splash__wave">
-        <path d="M222 190c34-14 56-44 58-80 1-14-18-16-22-2-6 28-22 48-50 62z" fill="#1260E0" />
-        <circle cx="270" cy="96" r="20" fill="#1260E0" />
-        <path d="M262 74l-3-12m11 14l1-14m9 16l5-11" stroke="#10224F" strokeWidth="3.5" strokeLinecap="round" />
+        <path d="M262 214c34 12 64 44 70 90 2 12-16 16-20 4-8-26-28-46-56-54z" fill="#1262E8" />
+        <ellipse cx="322" cy="316" rx="22" ry="20" fill="#1262E8" />
+        <path d="M312 336l-4 14m16-12l1 14m11-18l6 12" stroke="#10224F" strokeWidth="4" strokeLinecap="round" />
       </g>
+      <circle cx="176" cy="124" r="7" fill="#10224F" />
+      <path d="M170 138c14 16 34 14 44-2" fill="none" stroke="#10224F" strokeWidth="5" strokeLinecap="round" />
+      <g transform="rotate(-6 110 216)">
+        <rect x="40" y="158" width="150" height="86" rx="9" fill="#16335B" />
+        <circle cx="100" cy="200" r="11" fill="#5BA8FF" />
+        <circle cx="100" cy="200" r="5" fill="#16335B" />
+        <rect x="76" y="238" width="124" height="9" rx="4.5" fill="#0E2347" />
+      </g>
+      <ellipse cx="52" cy="226" rx="38" ry="30" fill="#0B64E8" />
+      <path d="M72 206l14 10m-14 4l16 6m-14 6l14 4" stroke="#10224F" strokeWidth="4" strokeLinecap="round" />
     </svg>
   );
 }

@@ -260,8 +260,8 @@
 }
 .welcome-splash__wave {
   transform-box: view-box;
-  transform-origin: 222px 190px;
-  animation: welcome-wave 0.7s ease-in-out 1s infinite;
+  transform-origin: 262px 226px;
+  animation: welcome-wave 2.2s ease-in-out 1s infinite;
 }
 .welcome-splash__greeting {
   margin-top: 8px;
@@ -299,8 +299,11 @@
 }
 @keyframes welcome-wave {
   0%, 100% { transform: rotate(0deg); }
-  25% { transform: rotate(-16deg); }
-  75% { transform: rotate(10deg); }
+  25% { transform: rotate(-78deg); }
+  40% { transform: rotate(-60deg); }
+  55% { transform: rotate(-80deg); }
+  70% { transform: rotate(-60deg); }
+  85% { transform: rotate(-70deg); }
 }
 @keyframes welcome-bob {
   0%, 100% { transform: translateY(0); }
