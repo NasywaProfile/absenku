@@ -105,9 +105,9 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
 }
 
 const PODIUM: Record<number, { block: string; height: string; avatar: string }> = {
-  1: { block: 'from-orange-400 to-orange-500', height: 'h-28 sm:h-36', avatar: 'w-20 h-20 sm:w-24 sm:h-24 text-2xl' },
-  2: { block: 'from-sky-300 to-blue-400', height: 'h-20 sm:h-28', avatar: 'w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] text-lg' },
-  3: { block: 'from-amber-200 to-yellow-300', height: 'h-14 sm:h-20', avatar: 'w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] text-lg' },
+  1: { block: 'bg-[#1E3A8A] text-white', height: 'h-28 sm:h-36', avatar: 'w-20 h-20 sm:w-24 sm:h-24 text-2xl' },
+  2: { block: 'bg-[#D3C4F7] text-[#1E3A8A]', height: 'h-20 sm:h-28', avatar: 'w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] text-lg' },
+  3: { block: 'bg-[#FFCFA3] text-[#1E3A8A]', height: 'h-14 sm:h-20', avatar: 'w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] text-lg' },
 };
 
 export function Leaderboard({ currentUser }: LeaderboardProps) {
@@ -142,7 +142,7 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
 
   return (
     <div className="w-full pb-8">
-      <div className="relative overflow-hidden rounded-[2rem] border border-orange-100/70 bg-gradient-to-b from-amber-50 via-orange-50/50 to-white shadow-sm">
+      <div className="relative overflow-hidden rounded-[2rem] bg-[#BCD0FB]">
         {/* Bar atas */}
         <div className="grid grid-cols-2 items-start gap-y-2 px-4 pt-4 sm:grid-cols-[1fr_auto_1fr] sm:px-5 sm:pt-5">
           <button
@@ -237,7 +237,7 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
                 return (
                   <div key={place} className="flex min-w-0 flex-1 flex-col items-center">
                     <div className="relative">
-                      {place === 1 && <Crown className="absolute -top-7 left-1/2 h-7 w-7 -translate-x-1/2 fill-amber-300 text-amber-400" />}
+                      {place === 1 && <Crown className="absolute -top-7 left-1/2 h-7 w-7 -translate-x-1/2 fill-[#FFD66B] text-[#F5B800]" />}
                       {row ? (
                         <Avatar name={row.nama} photo={row.foto} className={`${style.avatar} ring-4 ring-white shadow-md`} />
                       ) : (
@@ -248,8 +248,8 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
                     <span className="mt-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-slate-500 shadow-sm">
                       {row ? row.total_poin.toLocaleString('id-ID') : 0} poin
                     </span>
-                    <div className={`mt-3 flex w-full items-start justify-center rounded-t-2xl bg-gradient-to-b pt-2 ${style.block} ${style.height}`}>
-                      <span className="text-4xl font-black text-white/90">{place}</span>
+                    <div className={`mt-3 flex w-full items-start justify-center rounded-t-2xl pt-2 ${style.block} ${style.height}`}>
+                      <span className="text-4xl font-extrabold">{place}</span>
                     </div>
                   </div>
                 );
@@ -257,7 +257,7 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
             </div>
 
             {/* Daftar */}
-            <div className="relative -mt-4 rounded-t-[2rem] bg-white px-3 pb-3 pt-4 shadow-[0_-10px_30px_-15px_rgba(0,0,0,0.15)]">
+            <div className="relative -mt-4 rounded-t-[2rem] bg-[#E6EDFE] px-3 pb-3 pt-4">
               {ranking.length === 0 ? (
                 <p className="py-12 text-center text-sm text-slate-400">Belum ada karyawan aktif.</p>
               ) : (
@@ -298,16 +298,16 @@ export function LeaderboardItem({ row, isMe }: { row: LeaderboardRow; isMe: bool
   const change = row.perubahan;
   return (
     <li
-      className={`flex items-center gap-3 rounded-2xl border-2 px-3 py-2.5 ${
-        isMe ? 'border-[#1E3A8A] bg-blue-50/40' : 'border-transparent'
+      className={`flex items-center gap-3 rounded-full px-3 py-2 ${
+        isMe ? 'bg-[#1E3A8A] text-white' : 'bg-white text-slate-900'
       }`}
     >
-      <span className="w-5 text-center text-sm font-bold text-slate-400">{row.rank}</span>
+      <span className={`w-5 text-center text-sm font-bold ${isMe ? 'text-white/70' : 'text-slate-400'}`}>{row.rank}</span>
       <Avatar name={row.nama} photo={row.foto} className="h-11 w-11 shrink-0 text-sm" />
-      <p className="min-w-0 flex-1 truncate text-[15px] font-bold text-slate-900">{row.nama}</p>
+      <p className="min-w-0 flex-1 truncate text-[15px] font-bold">{row.nama}</p>
       <span
         className={`inline-flex w-9 shrink-0 items-center justify-end gap-0.5 text-xs font-bold ${
-          change === null || change === 0 ? 'text-slate-300' : change > 0 ? 'text-emerald-600' : 'text-rose-500'
+          change === null || change === 0 ? (isMe ? 'text-white/40' : 'text-slate-300') : change > 0 ? (isMe ? 'text-emerald-300' : 'text-emerald-600') : (isMe ? 'text-rose-300' : 'text-rose-500')
         }`}
         title="Perubahan peringkat dibanding minggu lalu"
       >
@@ -315,8 +315,8 @@ export function LeaderboardItem({ row, isMe }: { row: LeaderboardRow; isMe: bool
         {change !== null && change < 0 && <ChevronDown className="h-3.5 w-3.5" />}
         {change === null || change === 0 ? '–' : Math.abs(change)}
       </span>
-      <p className="w-20 shrink-0 text-right text-base font-bold text-slate-900">
-        {row.total_poin.toLocaleString('id-ID')} <span className="text-xs font-medium text-slate-400">poin</span>
+      <p className="w-20 shrink-0 pr-2 text-right text-base font-bold">
+        {row.total_poin.toLocaleString('id-ID')} <span className={`text-xs font-medium ${isMe ? 'text-white/70' : 'text-slate-400'}`}>poin</span>
       </p>
     </li>
   );

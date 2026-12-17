@@ -416,7 +416,7 @@ export function NeoBrutalistDashboard({
       {/* 1. TOP HEADER BAR */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight">
             {(() => {
               const hour = new Date().getHours();
               let greeting = 'Selamat pagi';
@@ -444,7 +444,7 @@ export function NeoBrutalistDashboard({
                 <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
                   <Calendar className="w-4 h-4" />
                 </div>
-                <h2 className="text-lg font-bold text-slate-900 tracking-tight whitespace-nowrap">
+                <h2 className="text-xl font-extrabold text-slate-900 tracking-tight whitespace-nowrap">
                   Kalender Presensi
                 </h2>
               </div>
@@ -907,7 +907,7 @@ export function NeoBrutalistDashboard({
         </div>
 
         {/* CARD RUANG OBROLAN */}
-        <div className="bg-white rounded-3xl p-6 flex flex-col justify-between h-full min-h-[480px]">
+        <div className="bg-[#E4DBFB] rounded-3xl p-6 flex flex-col justify-between h-full min-h-[480px]">
           <div>
             {/* Header Ruang Obrolan */}
             <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-slate-100 min-h-[44px]">
@@ -915,7 +915,7 @@ export function NeoBrutalistDashboard({
                 <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
                   <MessageSquare className="w-4 h-4" />
                 </div>
-                <h2 className="text-lg font-bold text-slate-900 tracking-tight">
+                <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
                   Ruang Obrolan
                 </h2>
               </div>
@@ -1046,7 +1046,7 @@ export function NeoBrutalistDashboard({
               <div className="p-1.5 rounded-xl bg-blue-50 border border-blue-100 text-[#1E3A8A]">
                 <ClipboardList className="w-4 h-4" />
               </div>
-              <h2 className="text-lg font-bold text-slate-900 tracking-tight">
+              <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
                 Tugas Saya
               </h2>
             </div>
