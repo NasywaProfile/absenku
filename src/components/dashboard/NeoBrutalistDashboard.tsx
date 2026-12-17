@@ -907,7 +907,7 @@ export function NeoBrutalistDashboard({
         </div>
 
         {/* CARD RUANG OBROLAN */}
-        <div className="bg-[#F9C6EE] rounded-3xl p-6 flex flex-col justify-between h-full min-h-[480px]">
+        <div className="bg-white rounded-3xl p-6 flex flex-col justify-between h-full min-h-[480px]">
           <div>
             {/* Header Ruang Obrolan */}
             <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-slate-100 min-h-[44px]">
