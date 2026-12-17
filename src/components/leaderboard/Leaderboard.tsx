@@ -245,23 +245,21 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
         )}
       </div>
 
-      <aside className="rounded-[2rem] border border-slate-100 bg-white p-6 shadow-sm lg:sticky lg:top-6">
-        <div className="flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-orange-50 text-orange-500">
-            <Info className="h-5 w-5" />
-          </span>
-          <h3 className="text-base font-bold text-slate-900">Cara dapat poin</h3>
-        </div>
-        <ul className="mt-4 divide-y divide-slate-100">
+      <aside className="rounded-3xl bg-slate-50/80 p-5 lg:sticky lg:top-6">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-500">
+          <Info className="h-4 w-4 text-orange-400" />
+          Cara dapat poin
+        </h3>
+        <ul className="mt-3 space-y-2.5">
           {(board?.aturan_poin ?? []).map((rule) => (
-            <li key={rule.aktivitas} className="flex items-center justify-between gap-4 py-3">
-              <span className="text-sm text-slate-700">{rule.aktivitas}</span>
-              <span className="text-sm font-extrabold text-orange-500">{rule.poin}</span>
+            <li key={rule.aktivitas} className="flex items-center justify-between gap-3 text-[13px] text-slate-600">
+              <span>{rule.aktivitas}</span>
+              <span className="shrink-0 rounded-full bg-orange-50 px-2 py-0.5 text-xs font-bold text-orange-500">{rule.poin}</span>
             </li>
           ))}
         </ul>
-        <p className="mt-3 text-xs leading-relaxed text-slate-400">
-          Poin dihitung per bulan dan direset tiap tanggal 1. Jika poin sama, yang lebih sering tepat waktu menang.
+        <p className="mt-4 border-t border-slate-200/70 pt-3 text-[11px] leading-relaxed text-slate-400">
+          Direset tiap tanggal 1. Poin sama: yang lebih sering tepat waktu menang.
         </p>
       </aside>
 
