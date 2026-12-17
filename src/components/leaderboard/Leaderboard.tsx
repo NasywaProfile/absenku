@@ -101,7 +101,8 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [openUserId, setOpenUserId] = useState<string | null>(isAdmin ? null : currentUser.id);
   const [history, setHistory] = useState<LeaderboardPointHistory | null>(null);
-  const [modal, setModal] = useState<'rules' | 'adjust' | null>(null);
+  const [showRules, setShowRules] = useState(false);
+  const [modal, setModal] = useState<'adjust' | null>(null);
 
   const loadBoard = useCallback(async () => {
     setIsLoading(true);
@@ -141,11 +142,13 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
         <div className="flex items-start justify-between px-5 pt-5">
           <button
             type="button"
-            onClick={() => setModal('rules')}
+            onClick={() => setShowRules((open) => !open)}
+            aria-expanded={showRules}
             className="flex h-10 items-center gap-1.5 rounded-full bg-white/80 px-3.5 text-sm font-semibold text-orange-500 shadow-sm hover:bg-white cursor-pointer"
           >
             <Info className="h-4 w-4" />
             Poin
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showRules ? 'rotate-180' : ''}`} />
           </button>
           <div className="text-center">
             <h2 className="text-lg font-extrabold text-slate-900">Leaderboard</h2>
@@ -177,6 +180,22 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
           ) : (
             <span className="h-10 w-10" />
           )}
+        </div>
+
+        <div className={`grid transition-all duration-300 ease-out ${showRules ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
+          <div className="overflow-hidden">
+            <div className="mx-5 mt-4 rounded-2xl bg-white/70 px-4 py-3">
+              <ul className="divide-y divide-orange-100/70">
+                {(board?.aturan_poin ?? []).map((rule) => (
+                  <li key={rule.aktivitas} className="flex items-center justify-between gap-3 py-1.5 text-[13px] text-slate-600">
+                    <span>{rule.aktivitas}</span>
+                    <span className="shrink-0 font-bold text-orange-500">{rule.poin}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-[11px] text-slate-400">Direset tiap tanggal 1. Poin sama: yang lebih sering tepat waktu menang.</p>
+            </div>
+          </div>
         </div>
 
         {isLoading ? (
@@ -251,22 +270,6 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
           </>
         )}
       </div>
-
-      {modal === 'rules' && (
-        <Modal title="Cara dapat poin" onClose={() => setModal(null)}>
-          <ul className="space-y-1.5">
-            {(board?.aturan_poin ?? []).map((rule) => (
-              <li key={rule.aktivitas} className="flex items-center justify-between gap-3 rounded-2xl bg-orange-50/60 px-4 py-3 text-sm text-slate-700">
-                <span>{rule.aktivitas}</span>
-                <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-xs font-extrabold text-orange-500 shadow-sm">{rule.poin}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-4 text-xs leading-relaxed text-slate-400">
-            Direset tiap tanggal 1. Poin sama: yang lebih sering tepat waktu menang.
-          </p>
-        </Modal>
-      )}
 
       {modal === 'adjust' && (
         <Modal title="Koreksi poin" onClose={() => setModal(null)}>
