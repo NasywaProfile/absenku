@@ -294,7 +294,7 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
   );
 }
 
-function LeaderboardItem({ row, isMe }: { row: LeaderboardRow; isMe: boolean }) {
+export function LeaderboardItem({ row, isMe }: { row: LeaderboardRow; isMe: boolean }) {
   const change = row.perubahan;
   return (
     <li
@@ -305,21 +305,19 @@ function LeaderboardItem({ row, isMe }: { row: LeaderboardRow; isMe: boolean }) 
       <span className="w-5 text-center text-sm font-bold text-slate-400">{row.rank}</span>
       <Avatar name={row.nama} photo={row.foto} className="h-11 w-11 shrink-0 text-sm" />
       <p className="min-w-0 flex-1 truncate text-[15px] font-bold text-slate-900">{row.nama}</p>
-      <div className="flex shrink-0 flex-col items-end">
-        <p className="text-base font-bold leading-tight text-slate-900">
-          {row.total_poin.toLocaleString('id-ID')} <span className="text-xs font-medium text-slate-400">poin</span>
-        </p>
-        <span
-          className={`inline-flex items-center gap-0.5 text-xs font-bold ${
-            change === null || change === 0 ? 'text-slate-300' : change > 0 ? 'text-emerald-600' : 'text-rose-500'
-          }`}
-          title="Perubahan peringkat dibanding minggu lalu"
-        >
-          {change !== null && change > 0 && <ChevronUp className="h-3.5 w-3.5" />}
-          {change !== null && change < 0 && <ChevronDown className="h-3.5 w-3.5" />}
-          {change === null || change === 0 ? '–' : Math.abs(change)}
-        </span>
-      </div>
+      <span
+        className={`inline-flex w-9 shrink-0 items-center justify-end gap-0.5 text-xs font-bold ${
+          change === null || change === 0 ? 'text-slate-300' : change > 0 ? 'text-emerald-600' : 'text-rose-500'
+        }`}
+        title="Perubahan peringkat dibanding minggu lalu"
+      >
+        {change !== null && change > 0 && <ChevronUp className="h-3.5 w-3.5" />}
+        {change !== null && change < 0 && <ChevronDown className="h-3.5 w-3.5" />}
+        {change === null || change === 0 ? '–' : Math.abs(change)}
+      </span>
+      <p className="w-20 shrink-0 text-right text-base font-bold text-slate-900">
+        {row.total_poin.toLocaleString('id-ID')} <span className="text-xs font-medium text-slate-400">poin</span>
+      </p>
     </li>
   );
 }
