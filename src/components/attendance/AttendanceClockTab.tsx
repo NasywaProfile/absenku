@@ -548,15 +548,15 @@ export function AttendanceClockTab({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
         
         {/* CARD KIRI: KALENDER PRESENSI (Desain Sama Persis seperti di Beranda) */}
-        <div className="bg-white rounded-[28px] border border-slate-200/90 p-6 shadow-xs flex flex-col justify-between h-full">
+        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between h-full">
           <div>
             {/* Header Kalender */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-2 pb-3.5 mb-4 border-b border-slate-100 min-h-[44px]">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
                   <CalendarIcon className="w-4 h-4" />
                 </div>
-                <h2 className="text-base font-bold text-slate-900 tracking-tight whitespace-nowrap">
+                <h2 className="text-lg font-bold text-slate-900 tracking-tight whitespace-nowrap">
                   Kalender Presensi
                 </h2>
               </div>
@@ -584,15 +584,15 @@ export function AttendanceClockTab({
             </div>
 
             {/* Minimalist Grid Calendar (Sama persis dengan Beranda) */}
-            <div className="p-3 bg-slate-50/80 rounded-2xl border border-slate-100">
-              <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase tracking-wider mb-2">
+            <div>
+              <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-semibold uppercase tracking-wider mb-2">
                 {['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map((d, i) => (
-                  <div key={i} className={i === 0 || i === 6 ? 'text-red-500 font-extrabold' : 'text-slate-400'}>
+                  <div key={i} className={i === 0 || i === 6 ? 'text-rose-400' : 'text-slate-400'}>
                     {d}
                   </div>
                 ))}
               </div>
-              <div className="grid grid-cols-7 gap-1 text-center text-xs">
+              <div className="grid grid-cols-7 gap-1.5 text-center text-xs">
                 {[
                   ...Array(firstDayOfWeek).fill(null),
                   ...Array.from({ length: totalDaysInMonth }, (_, i) => i + 1),
@@ -627,9 +627,10 @@ export function AttendanceClockTab({
 
                   // Tentukan warna background dan status tanggal secara dinamis sesuai kehadiran & perizinan
                   const statusLabel = dayCell.label;
-                  const bgClass = dayCell.bg;
-                  const borderClass = dayCell.isPlanned ? ` border-dashed` : dayCell.border;
-                  const textClass = dayCell.text;
+                  const isQuietWeekend = isWeekend && !hasAtt;
+                  const bgClass = isQuietWeekend ? 'bg-white' : dayCell.bg;
+                  const borderClass = isQuietWeekend ? 'border-slate-100' : dayCell.isPlanned ? ` border-dashed` : dayCell.border;
+                  const textClass = isQuietWeekend ? 'text-rose-400' : dayCell.text;
 
                   return (
                     <button
@@ -637,12 +638,10 @@ export function AttendanceClockTab({
                       type="button"
                       onClick={() => setSelectedDate(dateStr)}
                       title={`${formatIndonesianDate(dateStr)} • ${statusLabel}`}
-                      className={`py-1.5 rounded-xl font-bold transition-all relative flex flex-col items-center justify-center cursor-pointer border ${bgClass} ${borderClass} ${textClass} ${
+                      className={`py-2 rounded-lg font-semibold transition-all relative flex flex-col items-center justify-center cursor-pointer border ${bgClass} ${borderClass} ${textClass} ${
                         isSelected
-                          ? isWeekend
-                            ? 'ring-2 ring-red-500 ring-offset-2 shadow-sm scale-105 z-10'
-                            : 'ring-2 ring-[#1E3A8A] ring-offset-2 shadow-sm scale-105 z-10'
-                          : 'hover:brightness-95 hover:scale-[1.02]'
+                          ? 'ring-2 ring-[#1E3A8A] ring-offset-2 z-10'
+                          : 'hover:brightness-95'
                       }`}
                     >
                       <span>{day}</span>
@@ -657,7 +656,7 @@ export function AttendanceClockTab({
                         ) : isPendingLog ? (
                           <span
                             title="Belum Isi Logbook"
-                            className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"
+                            className="w-1.5 h-1.5 rounded-full bg-amber-500"
                           />
                         ) : null}
                       </div>
@@ -674,7 +673,7 @@ export function AttendanceClockTab({
                 <span>Titik Biru: Logbook Terisi</span>
               </span>
               <span className="flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                 <span>Titik Kuning: Belum Isi Logbook</span>
               </span>
             </div>
@@ -943,7 +942,7 @@ export function AttendanceClockTab({
                       type="button"
                       onClick={handleClockIn}
                       disabled={isSubmittingClockIn}
-                      className="w-full py-3 px-4 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.98] text-white text-xs font-bold rounded-2xl shadow-sm border border-[#1E3A8A] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
+                      className="w-full py-3 px-4 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.99] text-white text-xs font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
                     >
                       {isSubmittingClockIn ? (
                         <>

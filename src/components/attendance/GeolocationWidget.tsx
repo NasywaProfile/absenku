@@ -484,16 +484,16 @@ export function GeolocationWidget({
   }, [detectLiveGPS]);
 
   return (
-    <div className="bg-white rounded-[28px] border border-slate-200/90 shadow-xs overflow-hidden flex flex-col h-full flex-1 relative font-sans">
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col h-full flex-1 relative font-sans">
       
       {/* Top Header Bar over the Map */}
       <div className="px-6 py-4 bg-white border-b border-slate-100 flex items-center justify-between z-20 shrink-0">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
             <Compass className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-slate-900 tracking-tight leading-tight">
+            <h2 className="text-lg font-bold text-slate-900 tracking-tight leading-tight">
               Status Geofence Radar
             </h2>
           </div>
