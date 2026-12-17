@@ -10,9 +10,9 @@ const MONTH_NAMES = [
 function Avatar({ row }: { row: LeaderboardRow }) {
   const initials = row.nama.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('');
   return row.foto ? (
-    <img src={row.foto} alt={row.nama} className="h-8 w-8 rounded-full object-cover ring-2 ring-white" />
+    <img src={row.foto} alt={row.nama} className="h-8 w-8 rounded-full object-cover ring-2 ring-[#1E3A8A]" />
   ) : (
-    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 text-[11px] font-bold text-[#1E3A8A] ring-2 ring-white">
+    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 text-[11px] font-bold text-[#1E3A8A] ring-2 ring-[#1E3A8A]">
       {initials || '?'}
     </span>
   );
@@ -45,18 +45,18 @@ export function LeaderboardSummary({ userId, onOpen }: { userId: string; onOpen:
     <button
       type="button"
       onClick={onOpen}
-      className="flex w-full cursor-pointer items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 text-left transition-colors hover:border-slate-300 sm:p-5"
+      className="flex w-full cursor-pointer items-center gap-4 rounded-2xl bg-[#1E3A8A] p-5 text-left text-white transition-colors hover:bg-[#172554] sm:p-6"
     >
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-        <Trophy className="h-5 w-5" />
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/10 text-amber-300">
+        <Trophy className="h-6 w-6" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-medium text-slate-500">Peringkat kamu · {month}</p>
-        <p className="flex flex-wrap items-center gap-x-2 text-slate-900">
-          <span className="text-2xl font-extrabold leading-tight">#{mine.rank}</span>
-          <span className="text-sm font-semibold text-slate-600">{mine.total_poin.toLocaleString('id-ID')} poin</span>
+        <p className="text-xs font-medium text-blue-200">Peringkat kamu · {month}</p>
+        <p className="flex flex-wrap items-baseline gap-x-3 text-white">
+          <span className="text-4xl font-bold leading-none">#{mine.rank}</span>
+          <span className="text-sm font-semibold text-blue-100">{mine.total_poin.toLocaleString('id-ID')} poin</span>
           {change !== null && change !== 0 && (
-            <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-bold ${change > 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-500'}`}>
+            <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-bold ${change > 0 ? 'bg-emerald-400/20 text-emerald-200' : 'bg-rose-400/20 text-rose-200'}`}>
               {Math.abs(change)}
               {change > 0 ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
             </span>
@@ -72,7 +72,7 @@ export function LeaderboardSummary({ userId, onOpen }: { userId: string; onOpen:
           </div>
         </div>
       )}
-      <span className="flex shrink-0 items-center gap-0.5 text-xs font-semibold text-[#1E3A8A]">
+      <span className="flex shrink-0 items-center gap-0.5 text-xs font-semibold text-white">
         <span className="hidden sm:inline">Lihat leaderboard</span>
         <ChevronRight className="h-4 w-4" />
       </span>

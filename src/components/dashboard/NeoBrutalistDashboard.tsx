@@ -416,7 +416,7 @@ export function NeoBrutalistDashboard({
       {/* 1. TOP HEADER BAR */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight">
+          <h1 className="text-3xl sm:text-5xl font-bold text-slate-900 tracking-tight">
             {(() => {
               const hour = new Date().getHours();
               let greeting = 'Selamat pagi';
@@ -426,7 +426,7 @@ export function NeoBrutalistDashboard({
               return greeting;
             })()}, <span>{firstName}</span>
           </h1>
-          <p className="mt-1 text-sm text-slate-500">Ringkasan presensi, tugas, dan peringkatmu.</p>
+          <p className="mt-2 text-sm sm:text-base text-slate-500">Ringkasan presensi, tugas, dan peringkatmu.</p>
         </div>
 
       </div>
@@ -444,7 +444,7 @@ export function NeoBrutalistDashboard({
                 <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
                   <Calendar className="w-4 h-4" />
                 </div>
-                <h2 className="text-base font-bold text-slate-900 tracking-tight whitespace-nowrap">
+                <h2 className="text-lg font-bold text-slate-900 tracking-tight whitespace-nowrap">
                   Kalender Presensi
                 </h2>
               </div>
@@ -916,7 +916,7 @@ export function NeoBrutalistDashboard({
                 <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
                   <MessageSquare className="w-4 h-4" />
                 </div>
-                <h2 className="text-base font-bold text-slate-900 tracking-tight">
+                <h2 className="text-lg font-bold text-slate-900 tracking-tight">
                   Ruang Obrolan
                 </h2>
               </div>
@@ -1047,7 +1047,7 @@ export function NeoBrutalistDashboard({
               <div className="p-1.5 rounded-xl bg-blue-50 border border-blue-100 text-[#1E3A8A]">
                 <ClipboardList className="w-4 h-4" />
               </div>
-              <h2 className="text-base font-bold text-slate-900 tracking-tight">
+              <h2 className="text-lg font-bold text-slate-900 tracking-tight">
                 Tugas Saya
               </h2>
             </div>
