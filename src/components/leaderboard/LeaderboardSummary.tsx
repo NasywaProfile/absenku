@@ -45,10 +45,10 @@ export function LeaderboardSummary({ userId, onOpen }: { userId: string; onOpen:
     <button
       type="button"
       onClick={onOpen}
-      className="flex w-full cursor-pointer items-center gap-4 rounded-[32px] border border-orange-100 bg-gradient-to-r from-amber-100/70 via-orange-50 to-white p-4 text-left shadow-[0_10px_40px_-18px_rgba(249,115,22,0.35)] transition hover:-translate-y-0.5 hover:border-orange-200 sm:p-5"
+      className="flex w-full cursor-pointer items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 text-left transition-colors hover:border-slate-300 sm:p-5"
     >
-      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-300 to-orange-400 text-white shadow-md">
-        <Trophy className="h-6 w-6" />
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+        <Trophy className="h-5 w-5" />
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-xs font-medium text-slate-500">Peringkat kamu · {month}</p>
@@ -72,7 +72,7 @@ export function LeaderboardSummary({ userId, onOpen }: { userId: string; onOpen:
           </div>
         </div>
       )}
-      <span className="flex shrink-0 items-center gap-0.5 text-xs font-semibold text-orange-500">
+      <span className="flex shrink-0 items-center gap-0.5 text-xs font-semibold text-[#1E3A8A]">
         <span className="hidden sm:inline">Lihat leaderboard</span>
         <ChevronRight className="h-4 w-4" />
       </span>

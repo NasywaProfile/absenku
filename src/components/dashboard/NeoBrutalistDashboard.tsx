@@ -412,17 +412,11 @@ export function NeoBrutalistDashboard({
   );
 
   return (
-    <div className="relative isolate w-full space-y-6 pb-8">
-      {/* Cahaya latar lembut di belakang konten */}
-      <div aria-hidden="true" className="pointer-events-none absolute -top-10 left-0 -z-10 h-72 w-full overflow-hidden">
-        <div className="absolute left-16 top-0 h-60 w-60 rounded-full bg-blue-200/40 blur-3xl" />
-        <div className="absolute right-10 top-4 h-52 w-72 rounded-full bg-amber-200/40 blur-3xl" />
-      </div>
-
+    <div className="w-full space-y-6 pb-8">
       {/* 1. TOP HEADER BAR */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl sm:text-4xl font-light text-slate-400 tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-semibold text-slate-900 tracking-tight">
             {(() => {
               const hour = new Date().getHours();
               let greeting = 'Selamat pagi';
@@ -430,9 +424,9 @@ export function NeoBrutalistDashboard({
               else if (hour >= 15 && hour < 19) greeting = 'Selamat sore';
               else if (hour >= 19 || hour < 5) greeting = 'Selamat malam';
               return greeting;
-            })()}, <span className="font-extrabold bg-gradient-to-r from-[#1E3A8A] to-indigo-500 bg-clip-text text-transparent">{firstName}</span>
+            })()}, <span>{firstName}</span>
           </h1>
-          <p className="mt-1 text-sm text-slate-500">Ringkasan presensi, tugas, dan peringkatmu hari ini.</p>
+          <p className="mt-1 text-sm text-slate-500">Ringkasan presensi, tugas, dan peringkatmu.</p>
         </div>
 
       </div>
@@ -442,12 +436,12 @@ export function NeoBrutalistDashboard({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
         
         {/* CARD KALENDER PRESENSI DENGAN LOGBOOK INTEGRASI */}
-        <div className="bg-white rounded-[32px] border border-slate-100 p-6 shadow-[0_10px_40px_-18px_rgba(30,58,138,0.22)] flex flex-col justify-between h-full">
+        <div className="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col justify-between h-full">
           <div>
             {/* Header Kalender */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-2 pb-3.5 mb-4 border-b border-slate-100 min-h-[44px]">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-100 text-[#1E3A8A] flex items-center justify-center shrink-0 shadow-sm">
+                <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
                   <Calendar className="w-4 h-4" />
                 </div>
                 <h2 className="text-base font-bold text-slate-900 tracking-tight whitespace-nowrap">
@@ -806,7 +800,7 @@ export function NeoBrutalistDashboard({
                   <button
                     type="button"
                     onClick={() => onOpenClockModal()}
-                    className="w-full py-3 px-4 bg-gradient-to-r from-[#1E3A8A] to-[#3149B5] hover:from-[#172554] hover:to-[#1E3A8A] active:scale-[0.98] text-white text-xs font-bold rounded-2xl shadow-[0_8px_20px_-8px_rgba(30,58,138,0.6)] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full py-3 px-4 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.99] text-white text-xs font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Clock className="w-4 h-4 text-white" />
                     <span>Presensi Masuk Sekarang</span>
@@ -914,12 +908,12 @@ export function NeoBrutalistDashboard({
         </div>
 
         {/* CARD RUANG OBROLAN */}
-        <div className="bg-white rounded-[32px] border border-slate-100 p-6 shadow-[0_10px_40px_-18px_rgba(30,58,138,0.22)] flex flex-col justify-between h-full min-h-[480px]">
+        <div className="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col justify-between h-full min-h-[480px]">
           <div>
             {/* Header Ruang Obrolan */}
             <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-slate-100 min-h-[44px]">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-100 text-[#1E3A8A] flex items-center justify-center shrink-0 shadow-sm">
+                <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
                   <MessageSquare className="w-4 h-4" />
                 </div>
                 <h2 className="text-base font-bold text-slate-900 tracking-tight">
@@ -1033,7 +1027,7 @@ export function NeoBrutalistDashboard({
               <button
                 type="button"
                 onClick={() => onNavigateTab('chat')}
-                className="w-full py-3 px-4 bg-gradient-to-r from-[#1E3A8A] to-[#3149B5] hover:from-[#172554] hover:to-[#1E3A8A] active:scale-[0.98] text-white text-xs font-bold rounded-2xl shadow-[0_8px_20px_-8px_rgba(30,58,138,0.6)] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-3 px-4 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.99] text-white text-xs font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer"
               >
                 <MessageSquare className="w-4 h-4 text-white" />
                 <span>Buka Ruang Obrolan Tim</span>
@@ -1046,7 +1040,7 @@ export function NeoBrutalistDashboard({
       </div>
 
       {/* 3. ROW 2: CARD TUGAS SAYA (Desain Kartu & Tabel Detail Sesuai Gambar Referensi) */}
-      <div className="bg-white rounded-[32px] border border-slate-100 p-6 shadow-[0_10px_40px_-18px_rgba(30,58,138,0.22)] space-y-5">
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
           <div>
             <div className="flex items-center gap-2">
