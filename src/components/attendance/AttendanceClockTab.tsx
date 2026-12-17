@@ -52,7 +52,7 @@ export function AttendanceClockTab({
   if (currentUser.role === 'SUPER_ADMIN') {
     return (
       <div className="max-w-4xl mx-auto space-y-6 py-4 sm:py-6 font-sans antialiased">
-        <div className="bg-gradient-to-br from-[#1E3A8A] via-indigo-950 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-indigo-500/20">
+        <div className="bg-[#1E3A8A] rounded-3xl p-6 sm:p-8 text-white  ">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
             <div className="flex items-start gap-4">
               <div className="w-14 h-14 rounded-2xl bg-amber-400/20 border border-amber-400/30 flex items-center justify-center shrink-0 text-amber-300 shadow-md">
@@ -73,7 +73,7 @@ export function AttendanceClockTab({
           </div>
         </div>
 
-        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 space-y-4">
+        <div className="bg-white rounded-3xl p-6 space-y-4">
           <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
             <div className="p-2.5 rounded-xl bg-blue-50 text-[#1E3A8A]">
               <Eye className="w-5 h-5" />
@@ -548,7 +548,7 @@ export function AttendanceClockTab({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
         
         {/* CARD KIRI: KALENDER PRESENSI (Desain Sama Persis seperti di Beranda) */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between h-full">
+        <div className="bg-white rounded-3xl p-6 flex flex-col justify-between h-full">
           <div>
             {/* Header Kalender */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-2 pb-3.5 mb-4 border-b border-slate-100 min-h-[44px]">
@@ -942,7 +942,7 @@ export function AttendanceClockTab({
                       type="button"
                       onClick={handleClockIn}
                       disabled={isSubmittingClockIn}
-                      className="w-full py-3 px-4 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.99] text-white text-xs font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
+                      className="w-full py-3 px-4 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.99] text-white text-xs font-semibold rounded-full transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
                     >
                       {isSubmittingClockIn ? (
                         <>

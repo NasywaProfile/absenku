@@ -1490,7 +1490,7 @@ export function ChatRoom({ currentUser, users, userRole, onRefresh }: ChatRoomPr
               <div className="px-6 py-4.5 border-t border-slate-100 bg-white flex items-center justify-end gap-3 shrink-0">
                 <button
                   type="submit"
-                  className="px-6 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold text-xs rounded-xl cursor-pointer shadow-xs transition-all hover:-translate-y-0.5"
+                  className="px-6 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold text-xs rounded-full cursor-pointer shadow-xs transition-all hover:-translate-y-0.5"
                 >
                   Buat Topik Obrolan
                 </button>

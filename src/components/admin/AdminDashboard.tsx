@@ -581,8 +581,8 @@ export function AdminDashboard({
       {/* 1. TOP HEADER HERO (SESUAI FORMAT SAMBUTAN & TOOLBAR HARI INI) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-light text-slate-400 tracking-tight">
-            {getTimeGreeting()}, <span className="font-bold text-slate-900">{firstName}</span>
+          <h1 className="text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight">
+            {getTimeGreeting()}, <span className="text-slate-900">{firstName}</span>
           </h1>
         </div>
 
@@ -1662,7 +1662,7 @@ export function AdminDashboard({
                                     e.stopPropagation();
                                     setSelectedTaskForDetail(task);
                                   }}
-                                  className="w-full py-2 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-xl text-center transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
+                                  className="w-full py-2 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-full text-center transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
                                   title="Buka Chat untuk Upload Bukti & Kirim Preview"
                                 >
                                   <Send className="w-3.5 h-3.5 text-white" />
@@ -1938,7 +1938,7 @@ export function AdminDashboard({
                   onRejectLeave(rejectDialog.leaveId, rejectDialog.reason || 'Ditolak');
                   setRejectDialog({ isOpen: false, leaveId: '', userName: '', reason: '' });
                 }}
-                className="px-6 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-xl text-xs shadow-xs cursor-pointer active:scale-95 transition-all"
+                className="px-6 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-full text-xs shadow-xs cursor-pointer active:scale-95 transition-all"
               >
                 Tolak Izin
               </button>

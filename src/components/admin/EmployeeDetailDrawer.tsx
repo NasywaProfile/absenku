@@ -380,7 +380,7 @@ export function EmployeeDetailDrawer({
           {activeTab === 'FINANSIAL' && (
             <div className="space-y-5 animate-in fade-in duration-200 text-xs sm:text-sm">
               {/* Kartu Bank / Rekening Digital */}
-              <div className="relative overflow-hidden rounded-2xl p-5 bg-gradient-to-br from-[#1E3A8A] via-[#1e40af] to-[#172554] text-white shadow-lg space-y-5">
+              <div className="relative overflow-hidden rounded-2xl p-5 bg-[#1E3A8A] text-white shadow-lg space-y-5">
                 {/* Background Decorator */}
                 <div className="absolute -right-8 -top-8 w-36 h-36 rounded-full bg-white/10 blur-xl pointer-events-none" />
                 <div className="absolute -left-8 -bottom-8 w-36 h-36 rounded-full bg-blue-400/10 blur-xl pointer-events-none" />
@@ -488,7 +488,7 @@ export function EmployeeDetailDrawer({
             className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs transition-opacity cursor-pointer"
             onClick={() => !resetLoading && setShowResetPasswordModal(false)}
           />
-          <div className="relative z-10 w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-slate-200 space-y-4 animate-in fade-in zoom-in-95 duration-200">
+          <div className="relative z-10 w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-blue-50 text-[#1E3A8A] flex items-center justify-center">
@@ -560,7 +560,7 @@ export function EmployeeDetailDrawer({
                 <button
                   type="submit"
                   disabled={resetLoading}
-                  className="px-4 py-2 text-xs font-bold text-white bg-[#1E3A8A] hover:bg-[#1E3A8A]/90 rounded-xl shadow-xs cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 text-xs font-bold text-white bg-[#1E3A8A] hover:bg-[#1E3A8A]/90 rounded-full shadow-xs cursor-pointer disabled:opacity-50"
                 >
                   {resetLoading ? 'Menyimpan...' : 'Simpan Kata Sandi'}
                 </button>

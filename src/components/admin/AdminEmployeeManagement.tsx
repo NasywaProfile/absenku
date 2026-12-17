@@ -989,7 +989,7 @@ export function AdminEmployeeManagement({
               <div className="px-6 py-4.5 border-t border-slate-100 bg-white flex items-center justify-end gap-3 shrink-0">
                 <button
                   type="submit"
-                  className="px-6 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-xl text-xs shadow-xs cursor-pointer transition-all active:scale-95"
+                  className="px-6 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-full text-xs shadow-xs cursor-pointer transition-all active:scale-95"
                 >
                   Simpan &amp; Aktifkan Akun
                 </button>

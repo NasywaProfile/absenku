@@ -1393,7 +1393,7 @@ export function AttendanceHistory({
                   className="fixed inset-0 z-30"
                   onClick={() => setDateFilterOpen(false)}
                 />
-                <div className="absolute left-0 mt-2 w-64 bg-white rounded-2xl border border-slate-200 shadow-xl p-3 z-40 text-xs animate-in fade-in zoom-in-95 duration-150 space-y-2.5">
+                <div className="absolute left-0 mt-2 w-64 bg-white rounded-2xl border border-slate-200  p-3 z-40 text-xs animate-in fade-in zoom-in-95 duration-150 space-y-2.5">
                   <div>
                     <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
                       Cari Berdasarkan Tanggal
@@ -1656,7 +1656,7 @@ export function AttendanceHistory({
                     className="fixed inset-0 z-30"
                     onClick={() => setDateFilterOpen(false)}
                   />
-                  <div className={`absolute left-0 mt-2 bg-white rounded-2xl border border-slate-200 shadow-xl p-3 z-40 text-xs animate-in fade-in zoom-in-95 duration-150 space-y-2.5 ${
+                  <div className={`absolute left-0 mt-2 bg-white rounded-2xl border border-slate-200  p-3 z-40 text-xs animate-in fade-in zoom-in-95 duration-150 space-y-2.5 ${
                     currentUser.role === 'SUPER_ADMIN' ? 'w-full right-0 max-w-sm' : 'w-64'
                   }`}>
                     <div>
@@ -2182,7 +2182,7 @@ export function AttendanceHistory({
         /* VIEW UTAMA 2: TAMPILAN PRESENSI PRIBADI (Desain Biru Navy & 10 Data Teratas) */
         <div className="space-y-4">
           {/* Header Ringkasan Profil Karyawan & KPI Personal */}
-          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-4 sm:p-5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-4">
+          <div className="bg-white rounded-3xl p-4 sm:p-5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-4">
             {/* Profil Karyawan (Avatar, Nama + Button Spreadsheet di sebelah Nama, Divisi) */}
             <div className="flex items-center gap-3.5 shrink-0">
               <img
@@ -2772,7 +2772,7 @@ export function AttendanceHistory({
                       setEditingRecord(recordToEdit);
                       setSelectedCellInfo(null);
                     }}
-                    className="w-full py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-xl text-xs transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer mt-3"
+                    className="w-full py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-full text-xs transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer mt-3"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                     <span>Edit Status Presensi (Admin)</span>

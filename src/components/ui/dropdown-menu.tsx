@@ -67,7 +67,7 @@ export function DropdownMenu({
         <div
           className={`absolute ${
             align === 'left' ? 'left-0' : 'right-0'
-          } mt-2 w-56 rounded-2xl bg-white shadow-xl border border-slate-200/90 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150`}
+          } mt-2 w-56 rounded-2xl bg-white  border border-slate-200/90 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150`}
           role="menu"
         >
           {items.map((item) => {

@@ -435,7 +435,7 @@ export function LeaveManagement({
                     className="fixed inset-0 z-30"
                     onClick={() => setDateFilterOpen(false)}
                   />
-                  <div className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-slate-200 shadow-xl p-3.5 z-40 text-xs animate-in fade-in zoom-in-95 duration-150 space-y-2.5">
+                  <div className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-slate-200  p-3.5 z-40 text-xs animate-in fade-in zoom-in-95 duration-150 space-y-2.5">
                     <div>
                       <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
                         Cari Berdasarkan Tanggal
@@ -767,7 +767,7 @@ export function LeaveManagement({
                             e.stopPropagation();
                             setSelectedLeaveDetail(req);
                           }}
-                          className="px-3.5 py-1.5 bg-[#F0F5FA] group-hover:bg-[#1E3A8A] text-[#1E3A8A] group-hover:text-white font-bold rounded-xl text-xs transition-all duration-150 shadow-2xs cursor-pointer border border-blue-200/50"
+                          className="px-3.5 py-1.5 bg-[#F0F5FA] group-hover:bg-[#1E3A8A] text-[#1E3A8A] group-hover:text-white font-bold rounded-full text-xs transition-all duration-150 shadow-2xs cursor-pointer border border-blue-200/50"
                           title="Lihat Rincian Pengajuan"
                         >
                           Detail
@@ -789,7 +789,7 @@ export function LeaveManagement({
             className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity cursor-pointer"
             onClick={() => setCancelTargetId(null)}
           />
-          <div className="relative w-full max-w-sm bg-white rounded-3xl border border-slate-200 shadow-2xl p-6 space-y-4 animate-in fade-in zoom-in-95 duration-200">
+          <div className="relative w-full max-w-sm bg-white rounded-3xl shadow-2xl p-6 space-y-4 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="font-bold text-base text-slate-900">
@@ -1027,7 +1027,7 @@ export function LeaveManagement({
                 <button
                   type="submit"
                   disabled={isUploadingAttachment}
-                  className="px-5 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-xl text-xs shadow-xs cursor-pointer active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                  className="px-5 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-full text-xs shadow-xs cursor-pointer active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                 >
                   {isUploadingAttachment && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>{isUploadingAttachment ? 'Mengunggah Lampiran...' : 'Kirim Pengajuan'}</span>
@@ -1045,7 +1045,7 @@ export function LeaveManagement({
             className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity cursor-pointer"
             onClick={() => setSelectedLeaveDetail(null)}
           />
-          <div className="relative w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-2xl overflow-hidden p-6 space-y-4 animate-in fade-in zoom-in-95 duration-200 font-sans">
+          <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden p-6 space-y-4 animate-in fade-in zoom-in-95 duration-200 font-sans">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="font-bold text-base text-slate-900">
                 Rincian Pengajuan Perizinan
@@ -1266,7 +1266,7 @@ export function LeaveManagement({
             className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity cursor-pointer"
             onClick={() => setRejectDialog({ isOpen: false, leaveId: '', userName: '', reason: '' })}
           />
-          <div className="relative w-full max-w-sm bg-white rounded-3xl border border-slate-200 shadow-2xl overflow-hidden p-6 space-y-4 animate-in fade-in zoom-in-95 duration-200">
+          <div className="relative w-full max-w-sm bg-white rounded-3xl shadow-2xl overflow-hidden p-6 space-y-4 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-base text-slate-900">
                 Tolak Permohonan {rejectDialog.userName}
@@ -1306,7 +1306,7 @@ export function LeaveManagement({
       )}
       {/* Toast Notifikasi Berkas (Otomatis Hilang 4 Detik, Tanpa Icon Silang) */}
       {fileAlert && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[100] px-4 py-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl shadow-xl flex items-center gap-2.5 text-xs sm:text-sm font-semibold animate-in fade-in slide-in-from-top-3 duration-200">
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[100] px-4 py-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl  flex items-center gap-2.5 text-xs sm:text-sm font-semibold animate-in fade-in slide-in-from-top-3 duration-200">
           <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
           <span>{fileAlert}</span>
         </div>

@@ -260,7 +260,7 @@ export function LocationGeofencePage({
   return (
     <div className="space-y-6 font-sans antialiased max-w-5xl mx-auto pb-12">
       {/* Header Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
+      <div className="bg-[#1E3A8A] rounded-3xl p-6 sm:p-8 text-white  relative overflow-hidden">
         <div className="absolute -right-10 -bottom-10 w-60 h-60 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
         
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -331,7 +331,7 @@ export function LocationGeofencePage({
       <form onSubmit={handleSubmit} className="space-y-6">
         
         {/* CARD 1: TOGGLE STATUS GEOFENCE RADAR */}
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-xs p-6 sm:p-7 space-y-4">
+        <div className="bg-white rounded-3xl p-6 sm:p-7 space-y-4">
           <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-100">
             <div>
               <div className="flex items-center gap-2">
@@ -420,7 +420,7 @@ export function LocationGeofencePage({
         </div>
 
         {/* CARD 2: KOORDINAT GPS & NAMA LOKASI KANTOR */}
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-xs p-6 sm:p-7 space-y-5">
+        <div className="bg-white rounded-3xl p-6 sm:p-7 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
             <div>
               <div className="flex items-center gap-2">
@@ -528,7 +528,7 @@ export function LocationGeofencePage({
         </div>
 
         {/* CARD 3: BATAS RADIUS GEOFENCE & WAKTU KERJA */}
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-xs p-6 sm:p-7 space-y-5">
+        <div className="bg-white rounded-3xl p-6 sm:p-7 space-y-5">
           <div className="pb-4 border-b border-slate-100">
             <h2 className="text-base font-bold text-slate-900">
               Batas Radius &amp; Jam Wajib Kantor

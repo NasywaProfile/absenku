@@ -91,7 +91,7 @@ export function RoomDiscussion({ currentUser }: RoomDiscussionProps) {
   return (
     <div className="space-y-4">
       {/* Header Panel */}
-      <div className="w-full bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="w-full bg-white rounded-3xl p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-md bg-blue-50 text-[#1E3A8A] text-xs font-bold uppercase tracking-wider border border-blue-200/60">
@@ -236,7 +236,7 @@ export function RoomDiscussion({ currentUser }: RoomDiscussionProps) {
               <button
                 type="submit"
                 disabled={!inputValue.trim()}
-                className="px-4 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] disabled:opacity-50 text-white font-bold rounded-xl text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed shrink-0"
+                className="px-4 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] disabled:opacity-50 text-white font-bold rounded-full text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed shrink-0"
               >
                 <span>Kirim</span>
                 <Send className="w-3.5 h-3.5" />

@@ -651,7 +651,7 @@ export function TeamLeaveApprovals({
               <button
                 type="button"
                 onClick={handleReject}
-                className="px-6 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-xl text-xs shadow-xs cursor-pointer active:scale-95 transition-all"
+                className="px-6 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-full text-xs shadow-xs cursor-pointer active:scale-95 transition-all"
               >
                 Konfirmasi Penolakan
               </button>

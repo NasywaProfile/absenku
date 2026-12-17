@@ -126,7 +126,7 @@ export function InteractiveDoodleScene({
             d="M -40 680 
                C -40 430, 0 135, 100 135 
                C 200 135, 230 400, 225 680 Z"
-            fill="#9ACD75"
+            fill="#7FA2EA"
           />
 
           {/* 2. Blob Toska / Mint Cyan (Kiri-Tengah Belakang) */}
@@ -135,7 +135,7 @@ export function InteractiveDoodleScene({
                C 130 460, 160 210, 260 210 
                C 360 210, 390 420, 390 650 
                L 130 650 Z"
-            fill="#6CE5C8"
+            fill="#C9DAF8"
           />
 
           {/* 3. Blob Biru Keabu-abuan / Slate (Tengah Belakang - Bentuk Organik Halus Ramah, Tidak Kaku & Tidak Lancip) */}
@@ -143,7 +143,7 @@ export function InteractiveDoodleScene({
             d="M 290 680 
                C 288 380, 318 170, 388 170 
                C 458 170, 488 380, 485 680 Z"
-            fill="#576C87"
+            fill="#1E3A8A"
           />
 
           {/* 4. Blob Ungu Lavender (Tengah-Kanan Belakang) */}
@@ -153,7 +153,7 @@ export function InteractiveDoodleScene({
                C 580 180, 610 260, 610 400 
                C 610 470, 615 540, 595 650 
                L 380 650 Z"
-            fill="#756792"
+            fill="#2F54B3"
           />
 
           {/* 5. Blob Biru Langit Besar (Kanan Belakang - Menjulang) */}
@@ -161,7 +161,7 @@ export function InteractiveDoodleScene({
             d="M 520 680 
                C 520 400, 600 140, 715 140 
                C 830 140, 850 360, 850 680 Z"
-            fill="#53A2BD"
+            fill="#3B63C4"
           />
 
           {/* ======================================================== */}
@@ -173,7 +173,7 @@ export function InteractiveDoodleScene({
             d="M -50 750 
                C -50 500, 30 310, 165 310 
                C 295 310, 335 480, 335 750 Z"
-            fill="#FFA573"
+            fill="#BFD2F7"
           />
 
           {/* 7. Blob Oranye Koral (Tengah) */}
@@ -181,7 +181,7 @@ export function InteractiveDoodleScene({
             d="M 175 750 
                C 175 520, 240 370, 350 370 
                C 460 370, 510 500, 510 750 Z"
-            fill="#FA8065"
+            fill="#6F93E6"
           />
 
           {/* 8. Blob Kuning Mentega Pastel (Kanan Tengah) */}
@@ -189,7 +189,7 @@ export function InteractiveDoodleScene({
             d="M 430 750 
                C 430 540, 500 385, 605 385 
                C 705 385, 725 520, 725 750 Z"
-            fill="#FCE16B"
+            fill="#DCE7FB"
           />
 
           {/* 9. Blob Hijau Chartreuse Neon (Kanan Samping) */}
@@ -197,7 +197,7 @@ export function InteractiveDoodleScene({
             d="M 620 750 
                C 620 540, 690 390, 775 390 
                C 830 390, 850 480, 850 750 Z"
-            fill="#D5FF57"
+            fill="#EAF0FD"
           />
 
           {/* ======================================================== */}
@@ -209,7 +209,7 @@ export function InteractiveDoodleScene({
             d="M -50 750 
                C -50 600, 30 460, 175 460 
                C 320 460, 345 610, 345 750 Z"
-            fill="#F677B2"
+            fill="#A9C0F2"
           />
 
           {/* 11. Blob Pink Salmon (Depan Tengah Bawah) */}
@@ -217,7 +217,7 @@ export function InteractiveDoodleScene({
             d="M 290 750 
                C 290 620, 360 520, 460 520 
                C 560 520, 610 630, 610 750 Z"
-            fill="#FA6E92"
+            fill="#8FADEE"
           />
 
           {/* 12. Blob Merah Koral Muda (Depan Kanan Bawah) */}
@@ -225,7 +225,7 @@ export function InteractiveDoodleScene({
             d="M 530 750 
                C 530 610, 600 505, 705 505 
                C 810 505, 850 610, 850 750 Z"
-            fill="#F45F78"
+            fill="#4F78D6"
           />
 
           {/* ======================================================== */}

@@ -193,7 +193,7 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
         {showRules && (
           <>
             <div aria-hidden="true" onClick={() => setShowRules(false)} className="fixed inset-0 z-10" />
-            <div className="absolute inset-x-3 top-[8.25rem] z-20 rounded-2xl border border-slate-100 bg-white px-4 py-4 shadow-xl sm:inset-x-6 sm:top-[5.75rem] sm:px-6 sm:py-5">
+            <div className="absolute inset-x-3 top-[8.25rem] z-20 rounded-2xl border border-slate-100 bg-white px-4 py-4  sm:inset-x-6 sm:top-[5.75rem] sm:px-6 sm:py-5">
               <div className="mb-3 flex items-start justify-between gap-3">
                 <div>
                   <h3 className="text-base font-bold text-slate-900">Cara dapat poin</h3>

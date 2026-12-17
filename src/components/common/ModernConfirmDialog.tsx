@@ -69,7 +69,7 @@ export const ModernConfirmDialog: React.FC<ModernConfirmDialogProps> = ({
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-slate-950/40 backdrop-blur-xs animate-in fade-in duration-200">
       <div 
-        className="bg-white rounded-2xl max-w-sm w-full p-5 sm:p-6 shadow-2xl border border-slate-200/90 text-slate-800 space-y-4 transform transition-all duration-300 scale-100"
+        className="bg-white rounded-3xl max-w-sm w-full p-5 sm:p-6 shadow-2xl text-slate-800 space-y-4 transform transition-all duration-300 scale-100"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3.5">

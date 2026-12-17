@@ -67,7 +67,7 @@ export function Tooltip({
       {isVisible && (
         <div
           role="tooltip"
-          className={`absolute z-50 pointer-events-none w-max max-w-[240px] px-2.5 py-1.5 text-[11px] font-medium leading-snug rounded-xl bg-slate-900/95 text-slate-100 shadow-xl backdrop-blur-xs border border-slate-700/80 animate-in fade-in zoom-in-95 duration-150 select-none text-center whitespace-normal break-words ${positionClasses[position]}`}
+          className={`absolute z-50 pointer-events-none w-max max-w-[240px] px-2.5 py-1.5 text-[11px] font-medium leading-snug rounded-xl bg-slate-900/95 text-slate-100  backdrop-blur-xs border border-slate-700/80 animate-in fade-in zoom-in-95 duration-150 select-none text-center whitespace-normal break-words ${positionClasses[position]}`}
         >
           {content}
           <div

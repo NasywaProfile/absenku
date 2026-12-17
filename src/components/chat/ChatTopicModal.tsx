@@ -882,7 +882,7 @@ export function ChatTopicModal({
                 type="button"
                 onClick={handleAddCommentLink}
                 disabled={!commentLinkUrl.trim()}
-                className="px-3.5 py-1.5 bg-[#1E3A8A] hover:bg-[#172554] disabled:opacity-40 text-white font-bold rounded-xl text-xs cursor-pointer"
+                className="px-3.5 py-1.5 bg-[#1E3A8A] hover:bg-[#172554] disabled:opacity-40 text-white font-bold rounded-full text-xs cursor-pointer"
               >
                 Tambah
               </button>
@@ -973,7 +973,7 @@ export function ChatTopicModal({
             />
 
             {showMentionDropdown && (
-              <div className="absolute bottom-full left-0 mb-2 w-64 bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden z-30 animate-in fade-in zoom-in-95 duration-150">
+              <div className="absolute bottom-full left-0 mb-2 w-64 bg-white rounded-2xl  border border-slate-200 overflow-hidden z-30 animate-in fade-in zoom-in-95 duration-150">
                 <div className="p-2 border-b border-slate-100 text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
                   <span>Pilih Rekan Tim</span>
                   <button
@@ -1193,7 +1193,7 @@ export function ChatTopicModal({
             <div className="flex-1 flex flex-col min-h-0">
               <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4 bg-slate-50/40">
                 {/* 1. Header Card (Gaya Gambar 1: Judul Besar + Metadata Tabel + Deskripsi) */}
-                <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-2xs space-y-4">
+                <div className="bg-white rounded-3xl p-4 sm:p-5 space-y-4">
                   <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-snug">
                     {activeTopic.title}
                   </h1>
@@ -1213,12 +1213,12 @@ export function ChatTopicModal({
                 </div>
 
                 {/* 2. Berkas & Tautan Lampiran (Attachments - Gaya Gambar 2) */}
-                <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-2xs space-y-3">
+                <div className="bg-white rounded-3xl p-4 sm:p-5 space-y-3">
                   {renderTopicAttachmentsSection()}
                 </div>
 
                 {/* 3. Ruang Obrolan & Komentar Tanggapan */}
-                <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-2xs space-y-3">
+                <div className="bg-white rounded-3xl p-4 sm:p-5 space-y-3">
                   <div className="flex items-center justify-between pb-1 border-b border-slate-100">
                     <h3 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
                       <MessageSquare className="w-4 h-4 text-blue-600" />
@@ -1353,7 +1353,7 @@ export function ChatTopicModal({
               <button
                 type="button"
                 onClick={() => setShowTagTeammatesModal(false)}
-                className="px-4 py-2 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-xl text-xs transition-colors cursor-pointer"
+                className="px-4 py-2 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-full text-xs transition-colors cursor-pointer"
               >
                 Selesai
               </button>

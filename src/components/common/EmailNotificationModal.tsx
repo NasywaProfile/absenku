@@ -661,7 +661,7 @@ export function EmailNotificationModal({
                     <button
                       type="button"
                       onClick={() => handleActionNavigate(mail)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#1E3A8A] hover:bg-[#172554] text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#1E3A8A] hover:bg-[#172554] text-white rounded-full text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
                     >
                       <span>
                         {isAccount

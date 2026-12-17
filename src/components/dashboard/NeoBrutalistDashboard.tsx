@@ -1313,7 +1313,7 @@ export function NeoBrutalistDashboard({
                                     e.stopPropagation();
                                     setSelectedTaskForDetail(task);
                                   }}
-                                  className="w-full py-2 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-xl text-center transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
+                                  className="w-full py-2 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-full text-center transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
                                   title="Buka Chat untuk Upload Bukti & Kirim Preview"
                                 >
                                   <Send className="w-3.5 h-3.5 text-white" />

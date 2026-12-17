@@ -1322,7 +1322,7 @@ export function TaskDetailModal({
             {/* Scrollable middle area */}
             <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-4 sm:p-5 space-y-4 bg-slate-50/40">
               {/* 1. Header Card (Gaya Gambar 1: Judul Besar + Metadata Tabel + Deskripsi Proyek) */}
-              <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-2xs space-y-4">
+              <div className="bg-white rounded-3xl p-4 sm:p-5 space-y-4">
                 {/* Judul Besar */}
                 <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-snug">
                   {activeTask.title}
@@ -1343,7 +1343,7 @@ export function TaskDetailModal({
               </div>
 
               {/* 2. Berkas & Tautan Lampiran (Attachments - Gaya Gambar 2) */}
-              <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-2xs space-y-3">
+              <div className="bg-white rounded-3xl p-4 sm:p-5 space-y-3">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <h3 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-2">
                     <Paperclip className="w-4 h-4 text-slate-500" />
@@ -1364,7 +1364,7 @@ export function TaskDetailModal({
               </div>
 
               {/* 3. Ruang Obrolan & Riwayat Diskusi */}
-              <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-2xs space-y-3">
+              <div className="bg-white rounded-3xl p-4 sm:p-5 space-y-3">
                 <div className="flex items-center justify-between pb-1 border-b border-slate-100">
                   <h3 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
                     <MessageSquare className="w-4 h-4 text-blue-600" />

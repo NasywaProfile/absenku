@@ -86,7 +86,7 @@ export function PointNotifier({ currentUser }: { currentUser: User }) {
         <div
           key={toast.id}
           role="status"
-          className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-white p-4 text-slate-800 shadow-xl animate-in fade-in slide-in-from-bottom-5 duration-300"
+          className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-white p-4 text-slate-800  animate-in fade-in slide-in-from-bottom-5 duration-300"
         >
           <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600">
             <Trophy className="h-4 w-4" />
