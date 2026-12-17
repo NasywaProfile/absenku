@@ -410,79 +410,23 @@ export function NeoBrutalistDashboard({
     (t) => isTaskAssignedToMe(t) && t.status !== 'REVIEWED'
   );
 
-  const monthPrefix = todayDateStr.slice(0, 7);
-  const monthAttendanceCount = (propRecords || []).filter(
-    (r) => r.userId === currentUser.id && r.date.startsWith(monthPrefix)
-  ).length;
-
-  const [myRank, setMyRank] = useState<{ rank: number; total_poin: number } | null>(null);
-  useEffect(() => {
-    let isCancelled = false;
-    ApiClient.getLeaderboard(monthPrefix)
-      .then((board) => {
-        const mine = board.peringkat.find((row) => row.user_id === currentUser.id);
-        if (!isCancelled) setMyRank(mine ? { rank: mine.rank, total_poin: mine.total_poin } : null);
-      })
-      .catch(() => {});
-    return () => {
-      isCancelled = true;
-    };
-  }, [monthPrefix, currentUser.id]);
-
   return (
     <div className="w-full space-y-6 pb-8">
-      {/* 1. KARTU SAMBUTAN + RINGKASAN */}
-      <div className="rounded-[28px] border border-orange-100/70 bg-gradient-to-br from-amber-50 via-orange-50/60 to-white p-6 sm:p-7 shadow-xs">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-medium text-slate-500">
-              {(() => {
-                const hour = new Date().getHours();
-                if (hour >= 19 || hour < 5) return 'Selamat malam';
-                if (hour >= 15) return 'Selamat sore';
-                if (hour >= 11) return 'Selamat siang';
-                return 'Selamat pagi';
-              })()}
-            </p>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">{firstName}</h1>
-            <p className="mt-1.5 text-sm text-slate-500">
-              {isOffToday
-                ? 'Hari ini kamu berstatus izin / OFF.'
-                : todayRecord
-                ? `Sudah presensi masuk pukul ${todayRecord.clockInTime.slice(0, 5)}${todayRecord.clockInLateMinutes > 0 ? ` (terlambat ${todayRecord.clockInLateMinutes} menit)` : ' — tepat waktu'}.`
-                : 'Kamu belum presensi hari ini.'}
-            </p>
-          </div>
-          {!todayRecord && !isOffToday && (
-            <button
-              type="button"
-              onClick={onOpenClockModal}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#1E3A8A] px-6 text-sm font-semibold text-white shadow-sm hover:bg-[#172554] active:scale-[0.98] transition cursor-pointer"
-            >
-              <Clock className="h-4 w-4" />
-              Presensi Masuk
-            </button>
-          )}
+      {/* 1. TOP HEADER BAR */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-light text-slate-400 tracking-tight">
+            {(() => {
+              const hour = new Date().getHours();
+              let greeting = 'Selamat pagi';
+              if (hour >= 11 && hour < 15) greeting = 'Selamat siang';
+              else if (hour >= 15 && hour < 19) greeting = 'Selamat sore';
+              else if (hour >= 19 || hour < 5) greeting = 'Selamat malam';
+              return greeting;
+            })()}, <span className="font-bold text-slate-900">{firstName}</span>
+          </h1>
         </div>
 
-        <div className="mt-6 grid grid-cols-3 gap-3">
-          {[
-            { label: 'Hadir bulan ini', value: monthAttendanceCount, onClick: () => onNavigateTab('history') },
-            { label: 'Tugas aktif', value: myActiveTasksList.length, onClick: () => onNavigateTab('tasks_my') },
-            { label: 'Peringkat', value: myRank ? `#${myRank.rank}` : '–', sub: myRank ? `${myRank.total_poin} poin` : undefined, onClick: () => onNavigateTab('leaderboard') },
-          ].map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              onClick={item.onClick}
-              className="rounded-2xl bg-white/80 px-3 py-3 text-center shadow-xs hover:bg-white transition cursor-pointer"
-            >
-              <p className="text-xl sm:text-2xl font-extrabold tabular-nums text-slate-900">{item.value}</p>
-              <p className="text-[11px] sm:text-xs font-medium text-slate-500">{item.label}</p>
-              {item.sub && <p className="text-[10px] font-semibold text-orange-500">{item.sub}</p>}
-            </button>
-          ))}
-        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
@@ -960,7 +904,7 @@ export function NeoBrutalistDashboard({
         </div>
 
         {/* CARD RUANG OBROLAN */}
-        <div className="bg-white rounded-[28px] border border-slate-200/90 p-6 shadow-xs flex flex-col justify-between h-full">
+        <div className="bg-white rounded-[28px] border border-slate-200/90 p-6 shadow-xs flex flex-col justify-between h-full min-h-[480px]">
           <div>
             {/* Header Ruang Obrolan */}
             <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-slate-100 min-h-[44px]">
