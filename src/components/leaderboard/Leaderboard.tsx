@@ -2,12 +2,10 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Trophy,
   Crown,
-  Coins,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
   ChevronDown,
-  Minus,
   Loader2,
   AlertCircle,
   RefreshCw,
@@ -15,6 +13,12 @@ import {
   History,
   Plus,
   X,
+  Lock,
+  Flame,
+  CalendarCheck,
+  NotebookPen,
+  ListChecks,
+  Sparkles,
 } from 'lucide-react';
 import { User } from '../../types/index.ts';
 import {
@@ -35,20 +39,14 @@ const MONTH_NAMES = [
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
 ];
 
-const CATEGORY_LABEL: Record<LeaderboardCategory, string> = {
-  PRESENSI: 'Presensi',
-  BONUS: 'Bonus',
-  LOGBOOK: 'Logbook',
-  TUGAS: 'Tugas',
-  KOREKSI: 'Koreksi',
-};
+const CATEGORIES: LeaderboardCategory[] = ['PRESENSI', 'BONUS', 'LOGBOOK', 'TUGAS', 'KOREKSI'];
 
-const CATEGORY_COLOR: Record<LeaderboardCategory, string> = {
-  PRESENSI: 'bg-blue-50 text-[#1E3A8A] border-blue-200',
-  BONUS: 'bg-amber-50 text-amber-700 border-amber-200',
-  LOGBOOK: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  TUGAS: 'bg-violet-50 text-violet-700 border-violet-200',
-  KOREKSI: 'bg-slate-100 text-slate-700 border-slate-200',
+const CATEGORY_META: Record<LeaderboardCategory, { label: string; bar: string; dot: string; chip: string; icon: React.ElementType }> = {
+  PRESENSI: { label: 'Presensi', bar: 'bg-blue-500', dot: 'bg-blue-500', chip: 'bg-blue-50 text-blue-700', icon: CalendarCheck },
+  BONUS: { label: 'Bonus', bar: 'bg-amber-400', dot: 'bg-amber-400', chip: 'bg-amber-50 text-amber-700', icon: Flame },
+  LOGBOOK: { label: 'Logbook', bar: 'bg-emerald-500', dot: 'bg-emerald-500', chip: 'bg-emerald-50 text-emerald-700', icon: NotebookPen },
+  TUGAS: { label: 'Tugas', bar: 'bg-violet-500', dot: 'bg-violet-500', chip: 'bg-violet-50 text-violet-700', icon: ListChecks },
+  KOREKSI: { label: 'Koreksi', bar: 'bg-slate-400', dot: 'bg-slate-400', chip: 'bg-slate-100 text-slate-600', icon: Sparkles },
 };
 
 function currentPeriod(): string {
@@ -75,6 +73,10 @@ function formatDate(date: string): string {
   return `${day} ${(MONTH_NAMES[month - 1] ?? '').slice(0, 3)} ${year}`;
 }
 
+function formatPoints(points: number): string {
+  return points.toLocaleString('id-ID');
+}
+
 function initials(name: string): string {
   return name
     .split(/\s+/)
@@ -97,81 +99,124 @@ function Avatar({ name, photo, className }: { name: string; photo: string | null
     );
   }
   return (
-    <div className={`${className} rounded-full bg-gradient-to-br from-blue-100 to-indigo-200 text-[#1E3A8A] font-extrabold flex items-center justify-center`}>
+    <div className={`${className} rounded-full bg-gradient-to-br from-slate-100 to-slate-200 text-slate-600 font-bold flex items-center justify-center`}>
       {initials(name) || '?'}
     </div>
   );
 }
 
-function PointsPill({ points, size = 'sm' }: { points: number; size?: 'sm' | 'lg' }) {
-  return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 font-extrabold ${
-        size === 'lg' ? 'px-3 py-1 text-sm' : 'px-2.5 py-0.5 text-xs'
-      }`}
-    >
-      <Coins className={size === 'lg' ? 'w-4 h-4' : 'w-3.5 h-3.5'} />
-      {points.toLocaleString('id-ID')}
-    </span>
-  );
-}
-
 function RankChange({ change }: { change: number | null }) {
+  const base = 'inline-flex items-center justify-center gap-0.5 h-6 min-w-[2.25rem] px-1.5 rounded-full text-[11px] font-bold';
   if (change === null) {
-    return <span className="text-[10px] font-bold text-blue-600 bg-blue-50 border border-blue-200 rounded-full px-1.5 py-0.5">BARU</span>;
+    return <span className={`${base} bg-blue-50 text-blue-600`}>Baru</span>;
   }
   if (change > 0) {
     return (
-      <span className="inline-flex items-center text-emerald-600 text-xs font-bold" title={`Naik ${change} peringkat dari minggu lalu`}>
-        <ChevronUp className="w-4 h-4" />
+      <span className={`${base} bg-emerald-50 text-emerald-600`} title={`Naik ${change} peringkat dari minggu lalu`}>
+        <ChevronUp className="w-3.5 h-3.5" />
         {change}
       </span>
     );
   }
   if (change < 0) {
     return (
-      <span className="inline-flex items-center text-rose-500 text-xs font-bold" title={`Turun ${Math.abs(change)} peringkat dari minggu lalu`}>
-        <ChevronDown className="w-4 h-4" />
+      <span className={`${base} bg-rose-50 text-rose-500`} title={`Turun ${Math.abs(change)} peringkat dari minggu lalu`}>
+        <ChevronDown className="w-3.5 h-3.5" />
         {Math.abs(change)}
       </span>
     );
   }
-  return <Minus className="w-4 h-4 text-slate-400" aria-label="Peringkat tetap" />;
+  return <span className={`${base} bg-slate-100 text-slate-400`} title="Peringkat tetap">–</span>;
 }
 
-const PODIUM_STYLE: Record<number, { ring: string; base: string; height: string; avatar: string; label: string }> = {
-  1: { ring: 'ring-amber-400', base: 'from-amber-300 to-amber-500', height: 'h-28 sm:h-32', avatar: 'w-20 h-20 sm:w-24 sm:h-24 text-2xl', label: 'text-amber-900' },
-  2: { ring: 'ring-slate-300', base: 'from-slate-200 to-slate-400', height: 'h-20 sm:h-24', avatar: 'w-16 h-16 sm:w-20 sm:h-20 text-xl', label: 'text-slate-800' },
-  3: { ring: 'ring-orange-300', base: 'from-orange-200 to-orange-400', height: 'h-14 sm:h-16', avatar: 'w-16 h-16 sm:w-20 sm:h-20 text-xl', label: 'text-orange-900' },
+const PODIUM_STYLE: Record<number, { card: string; badge: string; ring: string; avatar: string; height: string; points: string }> = {
+  1: {
+    card: 'bg-gradient-to-b from-amber-50 via-white to-white border-amber-200 shadow-[0_12px_40px_-12px_rgba(245,158,11,0.35)]',
+    badge: 'bg-amber-400 text-white',
+    ring: 'ring-amber-300',
+    avatar: 'w-20 h-20 sm:w-28 sm:h-28 text-xl sm:text-3xl',
+    height: 'sm:min-h-[290px]',
+    points: 'text-2xl sm:text-4xl text-amber-600',
+  },
+  2: {
+    card: 'bg-gradient-to-b from-slate-50 via-white to-white border-slate-200 shadow-sm',
+    badge: 'bg-slate-400 text-white',
+    ring: 'ring-slate-300',
+    avatar: 'w-14 h-14 sm:w-20 sm:h-20 text-base sm:text-xl',
+    height: 'sm:min-h-[245px]',
+    points: 'text-xl sm:text-3xl text-slate-700',
+  },
+  3: {
+    card: 'bg-gradient-to-b from-orange-50/70 via-white to-white border-orange-200/80 shadow-sm',
+    badge: 'bg-orange-400 text-white',
+    ring: 'ring-orange-300',
+    avatar: 'w-14 h-14 sm:w-20 sm:h-20 text-base sm:text-xl',
+    height: 'sm:min-h-[225px]',
+    points: 'text-xl sm:text-3xl text-orange-600',
+  },
 };
 
-function PodiumSpot({ row, place, isMe }: { row: LeaderboardRow | undefined; place: number; isMe: boolean }) {
+function PodiumCard({ row, place, isMe, onSelect }: { row: LeaderboardRow | undefined; place: number; isMe: boolean; onSelect?: () => void }) {
   const style = PODIUM_STYLE[place];
+
+  if (!row) {
+    return (
+      <div className={`rounded-3xl border border-dashed border-slate-200 bg-white/60 flex flex-col items-center justify-center text-center p-3 min-h-[150px] ${style.height}`}>
+        <div className="w-10 h-10 rounded-full bg-slate-100 text-slate-400 font-bold flex items-center justify-center">{place}</div>
+        <p className="mt-2 text-[11px] sm:text-xs font-medium text-slate-400">Belum ada</p>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col items-center justify-end flex-1 min-w-0">
-      {row ? (
-        <>
-          <div className="relative mb-2">
-            {place === 1 && (
-              <Crown className="absolute -top-6 left-1/2 -translate-x-1/2 w-8 h-8 text-amber-400 fill-amber-300 drop-shadow" />
-            )}
-            <Avatar name={row.nama} photo={row.foto} className={`${style.avatar} ring-4 ${style.ring} shadow-md`} />
-            <span className={`absolute -bottom-2 left-1/2 -translate-x-1/2 w-6 h-6 rounded-full bg-gradient-to-br ${style.base} text-white text-xs font-extrabold flex items-center justify-center border-2 border-white`}>
-              {place}
+    <button
+      type="button"
+      onClick={onSelect}
+      disabled={!onSelect}
+      className={`relative rounded-3xl border flex flex-col items-center justify-center text-center px-2 sm:px-4 pt-6 pb-4 sm:pb-6 transition-transform duration-200 ${style.card} ${style.height} ${onSelect ? 'cursor-pointer hover:-translate-y-0.5' : 'cursor-default'}`}
+    >
+      {place === 1 && <Crown className="w-6 h-6 sm:w-8 sm:h-8 text-amber-400 fill-amber-300 mb-1 sm:mb-2" />}
+      <div className="relative">
+        <Avatar name={row.nama} photo={row.foto} className={`${style.avatar} ring-4 ${style.ring} ring-offset-2 ring-offset-white`} />
+        <span className={`absolute -bottom-1.5 left-1/2 -translate-x-1/2 h-6 min-w-6 px-1.5 rounded-full border-2 border-white text-xs font-extrabold flex items-center justify-center ${style.badge}`}>
+          {place}
+        </span>
+      </div>
+      <p className="mt-4 w-full truncate text-xs sm:text-sm font-bold text-slate-900">
+        {row.nama}
+      </p>
+      <p className="w-full truncate text-[10px] sm:text-xs text-slate-500">
+        {isMe ? 'Kamu' : row.divisi || row.jabatan || 'Karyawan'}
+      </p>
+      <p className={`mt-2 sm:mt-3 font-extrabold tabular-nums leading-none ${style.points}`}>{formatPoints(row.total_poin)}</p>
+      <p className="mt-1 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-slate-400">poin</p>
+    </button>
+  );
+}
+
+function BreakdownBar({ breakdown }: { breakdown: Record<LeaderboardCategory, number> }) {
+  const positiveTotal = CATEGORIES.reduce((sum, category) => sum + Math.max(0, breakdown[category]), 0);
+  return (
+    <div>
+      <div className="flex h-2 w-full overflow-hidden rounded-full bg-white/15">
+        {positiveTotal > 0 &&
+          CATEGORIES.map((category) => {
+            const value = Math.max(0, breakdown[category]);
+            return value > 0 ? (
+              <div key={category} className={CATEGORY_META[category].bar} style={{ width: `${(value / positiveTotal) * 100}%` }} />
+            ) : null;
+          })}
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5">
+        {CATEGORIES.map((category) => (
+          <div key={category} className="flex items-center justify-between text-xs">
+            <span className="flex items-center gap-1.5 text-blue-100">
+              <span className={`w-2 h-2 rounded-full ${CATEGORY_META[category].dot}`} />
+              {CATEGORY_META[category].label}
             </span>
+            <span className="font-bold text-white tabular-nums">{breakdown[category]}</span>
           </div>
-          <p className={`mt-2 text-xs sm:text-sm font-bold text-slate-800 text-center truncate max-w-full px-1 ${isMe ? 'text-[#1E3A8A]' : ''}`}>
-            {row.nama}{isMe ? ' (Saya)' : ''}
-          </p>
-          <div className="mt-1 mb-2">
-            <PointsPill points={row.total_poin} />
-          </div>
-        </>
-      ) : (
-        <div className="mb-2 text-[11px] text-slate-400 font-semibold">Belum ada</div>
-      )}
-      <div className={`w-full ${style.height} rounded-t-2xl bg-gradient-to-b ${style.base} flex items-start justify-center pt-2 shadow-inner`}>
-        <span className={`text-2xl sm:text-3xl font-black ${style.label} opacity-80`}>{place}</span>
+        ))}
       </div>
     </div>
   );
@@ -236,41 +281,44 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
 
   const ranking = board?.peringkat ?? [];
   const rankedWithPoints = ranking.filter((row) => row.total_poin > 0);
-  const podium = [2, 1, 3].map((place) => ({ place, row: rankedWithPoints[place - 1] }));
+  const topScore = Math.max(1, ...ranking.map((row) => row.total_poin));
   const myRow = ranking.find((row) => row.user_id === currentUser.id);
   const pastWinners = winners.filter((group) => group.periode !== period).slice(0, 6);
+  const canInspect = (row: LeaderboardRow) => isAdmin || row.user_id === currentUser.id;
 
   return (
-    <div className="space-y-4 sm:space-y-5 pb-6">
-      {/* Header: judul, pemilih bulan, aksi */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center">
-            <Trophy className="w-5 h-5 text-amber-500" />
+    <div className="space-y-5 pb-8">
+      {/* Header */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div>
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-600 bg-amber-50 border border-amber-100 rounded-full px-2.5 py-1">
+            <Trophy className="w-3.5 h-3.5" />
+            Leaderboard
           </div>
-          <div>
-            <h2 className="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">Leaderboard Poin</h2>
-            <p className="text-[11px] sm:text-xs text-slate-500 font-medium">
-              Top 3 dengan poin terbanyak menjadi pemenang bulan ini
-            </p>
-          </div>
+          <h2 className="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+            Peringkat {periodLabel(period)}
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Kumpulkan poin dari presensi, logbook, dan tugas. Tiga terbaik jadi pemenang bulan ini.
+          </p>
         </div>
+
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center rounded-xl border border-slate-200 bg-white shadow-2xs overflow-hidden">
+          <div className="flex items-center rounded-full bg-slate-100 p-1">
             <button
               type="button"
               onClick={() => setPeriod((p) => shiftPeriod(p, -1))}
-              className="h-9 w-9 flex items-center justify-center hover:bg-slate-50 text-slate-600 cursor-pointer"
+              className="h-8 w-8 rounded-full flex items-center justify-center text-slate-600 hover:bg-white hover:shadow-sm cursor-pointer transition"
               aria-label="Bulan sebelumnya"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="px-3 text-xs font-bold text-slate-800 min-w-[120px] text-center">{periodLabel(period)}</span>
+            <span className="px-3 min-w-[130px] text-center text-sm font-bold text-slate-800">{periodLabel(period)}</span>
             <button
               type="button"
               onClick={() => setPeriod((p) => shiftPeriod(p, 1))}
               disabled={period >= thisPeriod}
-              className="h-9 w-9 flex items-center justify-center hover:bg-slate-50 text-slate-600 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+              className="h-8 w-8 rounded-full flex items-center justify-center text-slate-600 hover:bg-white hover:shadow-sm disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:shadow-none disabled:cursor-not-allowed cursor-pointer transition"
               aria-label="Bulan berikutnya"
             >
               <ChevronRight className="w-4 h-4" />
@@ -279,38 +327,43 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
           <button
             type="button"
             onClick={() => setShowRules((v) => !v)}
-            className={`h-9 px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
-              showRules ? 'bg-blue-50 border-blue-300 text-[#1E3A8A]' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+            className={`h-10 px-4 rounded-full text-sm font-semibold flex items-center gap-2 cursor-pointer transition ${
+              showRules ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
             }`}
           >
-            <Info className="w-3.5 h-3.5" />
-            Cara Dapat Poin
+            <Info className="w-4 h-4" />
+            Cara dapat poin
           </button>
           {isAdmin && (
             <button
               type="button"
               onClick={() => setShowAdjustment(true)}
-              className="h-9 px-3 rounded-xl bg-[#1E3A8A] hover:bg-[#1e3a8a]/90 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="h-10 px-4 rounded-full bg-[#1E3A8A] hover:bg-[#172b6b] text-white text-sm font-semibold flex items-center gap-2 cursor-pointer transition"
             >
-              <Plus className="w-3.5 h-3.5" />
-              Koreksi Poin
+              <Plus className="w-4 h-4" />
+              Koreksi poin
             </button>
           )}
         </div>
       </div>
 
       {showRules && board && (
-        <div className="bg-white rounded-2xl border border-blue-200 shadow-2xs p-4">
-          <h3 className="text-sm font-extrabold text-slate-900 mb-3">Cara Mendapatkan Poin</h3>
-          <div className="grid sm:grid-cols-2 gap-2">
+        <div className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6">
+          <div className="flex items-center justify-between">
+            <h3 className="text-base font-bold text-slate-900">Cara mendapatkan poin</h3>
+            <button type="button" onClick={() => setShowRules(false)} className="p-1.5 rounded-full hover:bg-slate-100 cursor-pointer" aria-label="Tutup">
+              <X className="w-4 h-4 text-slate-500" />
+            </button>
+          </div>
+          <div className="mt-4 grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {board.aturan_poin.map((rule) => (
-              <div key={rule.aktivitas} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 border border-slate-100 px-3 py-2">
-                <span className="text-xs text-slate-700 font-medium">{rule.aktivitas}</span>
-                <span className="text-xs font-extrabold text-amber-700 whitespace-nowrap">{rule.poin}</span>
+              <div key={rule.aktivitas} className="flex items-start justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-3">
+                <span className="text-[13px] leading-snug text-slate-600">{rule.aktivitas}</span>
+                <span className="text-[13px] font-bold text-amber-600 whitespace-nowrap">{rule.poin}</span>
               </div>
             ))}
           </div>
-          <p className="mt-3 text-[11px] text-slate-500">
+          <p className="mt-4 text-xs leading-relaxed text-slate-500">
             Periode dihitung per bulan kalender (WIB) dan direset tiap tanggal 1. Hanya karyawan (bukan Admin) yang masuk peringkat.
             Jika poin sama, yang lebih banyak hari tepat waktu menang, lalu yang lebih dulu mencapai poin tersebut.
           </p>
@@ -318,83 +371,118 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
       )}
 
       {isLoading ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-10 flex flex-col items-center justify-center gap-2 text-slate-500">
+        <div className="rounded-3xl border border-slate-200 bg-white p-14 flex flex-col items-center justify-center gap-3 text-slate-500">
           <Loader2 className="w-6 h-6 animate-spin text-[#1E3A8A]" />
-          <span className="text-xs font-semibold">Memuat leaderboard...</span>
+          <span className="text-sm font-medium">Memuat leaderboard...</span>
         </div>
       ) : errorMessage ? (
-        <div className="bg-white rounded-2xl border border-rose-200 p-8 flex flex-col items-center justify-center gap-3 text-center">
-          <AlertCircle className="w-7 h-7 text-rose-500" />
+        <div className="rounded-3xl border border-rose-200 bg-white p-10 flex flex-col items-center justify-center gap-3 text-center">
+          <AlertCircle className="w-8 h-8 text-rose-500" />
           <p className="text-sm font-semibold text-slate-700">{errorMessage}</p>
           <button
             type="button"
             onClick={loadBoard}
-            className="h-9 px-4 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer"
+            className="h-10 px-4 rounded-full border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
-            Coba Lagi
+            <RefreshCw className="w-4 h-4" />
+            Coba lagi
           </button>
         </div>
       ) : (
         <>
-          {/* Podium Top 3 */}
-          <div className="bg-gradient-to-b from-[#1E3A8A] to-[#2B4BA8] rounded-3xl p-4 sm:p-6 pt-10 sm:pt-12 shadow-md overflow-hidden relative">
-            <div className="absolute inset-0 opacity-10 bg-[radial-gradient(circle_at_20%_20%,white_1px,transparent_1px)] [background-size:18px_18px]" />
-            <div className="relative bg-white rounded-2xl px-3 sm:px-8 pt-10 pb-0 max-w-2xl mx-auto">
-              <div className="flex items-end gap-2 sm:gap-5">
-                {podium.map(({ place, row }) => (
-                  <PodiumSpot key={place} place={place} row={row} isMe={row?.user_id === currentUser.id} />
-                ))}
-              </div>
+          {/* Podium */}
+          <section className="relative overflow-hidden rounded-[2rem] border border-slate-200 bg-gradient-to-b from-blue-50/80 via-white to-white p-4 sm:p-8">
+            <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-64 w-[36rem] max-w-full rounded-full bg-amber-200/30 blur-3xl" />
+            <div className="relative grid grid-cols-3 items-end gap-2.5 sm:gap-5 max-w-3xl mx-auto">
+              {[2, 1, 3].map((place) => {
+                const row = rankedWithPoints[place - 1];
+                return (
+                  <PodiumCard
+                    key={place}
+                    place={place}
+                    row={row}
+                    isMe={row?.user_id === currentUser.id}
+                    onSelect={row && canInspect(row) ? () => setSelectedUserId(row.user_id) : undefined}
+                  />
+                );
+              })}
             </div>
-            <p className="relative text-center text-[11px] text-blue-100 font-semibold mt-3">
-              {board?.pemenang.length
-                ? `Pemenang ${periodLabel(period)} sudah dikunci`
-                : board?.periode_berjalan
-                ? 'Peringkat sementara — pemenang dikunci otomatis tanggal 1 bulan depan'
-                : 'Pemenang belum dikunci untuk periode ini'}
+            <p className="relative mt-5 flex items-center justify-center gap-2 text-xs font-medium text-slate-500">
+              {board?.pemenang.length ? (
+                <>
+                  <Lock className="w-3.5 h-3.5 text-slate-400" />
+                  Pemenang {periodLabel(period)} sudah dikunci
+                </>
+              ) : board?.periode_berjalan ? (
+                <>
+                  <span className="relative flex h-2 w-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                  </span>
+                  Peringkat sementara · pemenang dikunci otomatis tanggal 1 bulan depan
+                </>
+              ) : (
+                'Pemenang belum dikunci untuk periode ini'
+              )}
             </p>
-          </div>
+          </section>
 
-          <div className="grid lg:grid-cols-[minmax(0,1fr)_360px] gap-4 sm:gap-5 items-start">
+          <div className="grid lg:grid-cols-[minmax(0,1fr)_380px] gap-5 items-start">
             {/* Daftar peringkat */}
-            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
-              <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-                <h3 className="text-sm font-extrabold text-slate-900">Peringkat Karyawan</h3>
-                <span className="text-[11px] text-slate-500 font-semibold">Panah = perubahan vs minggu lalu</span>
+            <section className="rounded-3xl border border-slate-200 bg-white overflow-hidden">
+              <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-slate-100">
+                <h3 className="text-base font-bold text-slate-900">Semua peringkat</h3>
+                <span className="text-xs font-medium text-slate-400">{ranking.length} karyawan</span>
               </div>
               {ranking.length === 0 ? (
-                <p className="p-6 text-center text-xs text-slate-500">Belum ada karyawan aktif.</p>
+                <p className="p-10 text-center text-sm text-slate-500">Belum ada karyawan aktif.</p>
               ) : (
-                <ul className="divide-y divide-slate-100">
+                <ul className="p-2 sm:p-3 space-y-1">
                   {ranking.map((row) => {
                     const isMe = row.user_id === currentUser.id;
-                    const canInspect = isAdmin || isMe;
                     const isSelected = selectedUserId === row.user_id;
+                    const clickable = canInspect(row);
+                    const top = row.rank <= 3 && row.total_poin > 0;
                     return (
                       <li key={row.user_id}>
                         <button
                           type="button"
-                          disabled={!canInspect}
+                          disabled={!clickable}
                           onClick={() => setSelectedUserId(row.user_id)}
-                          className={`w-full flex items-center gap-3 px-3 sm:px-4 py-2.5 text-left transition-colors ${
-                            isSelected ? 'bg-blue-50/80' : isMe ? 'bg-amber-50/40' : ''
-                          } ${canInspect ? 'hover:bg-slate-50 cursor-pointer' : 'cursor-default'}`}
+                          className={`w-full flex items-center gap-3 sm:gap-4 rounded-2xl px-3 sm:px-4 py-3 text-left transition ${
+                            isSelected ? 'bg-blue-50 ring-1 ring-blue-200' : isMe ? 'bg-amber-50/60' : ''
+                          } ${clickable ? 'hover:bg-slate-50 cursor-pointer' : 'cursor-default'} ${isSelected ? 'hover:bg-blue-50' : ''}`}
                         >
-                          <span className={`w-7 text-center text-sm font-black ${row.rank <= 3 && row.total_poin > 0 ? 'text-amber-500' : 'text-slate-400'}`}>
+                          <span
+                            className={`w-7 h-7 shrink-0 rounded-full text-xs font-extrabold flex items-center justify-center ${
+                              top ? 'bg-amber-100 text-amber-700' : 'text-slate-400'
+                            }`}
+                          >
                             {row.rank}
                           </span>
-                          <Avatar name={row.nama} photo={row.foto} className="w-9 h-9 text-xs shrink-0" />
+                          <Avatar name={row.nama} photo={row.foto} className="w-10 h-10 text-xs shrink-0" />
                           <div className="flex-1 min-w-0">
-                            <p className={`text-sm font-bold truncate ${isMe ? 'text-[#1E3A8A]' : 'text-slate-800'}`}>
-                              {row.nama}{isMe ? ' (Saya)' : ''}
-                            </p>
-                            <p className="text-[11px] text-slate-500 truncate">
-                              {[row.jabatan, row.divisi].filter(Boolean).join(' · ') || 'Karyawan'} · {row.hari_tepat_waktu} hari tepat waktu
-                            </p>
+                            <div className="flex items-center gap-2">
+                              <p className="text-sm font-bold text-slate-900 truncate">{row.nama}</p>
+                              {isMe && <span className="shrink-0 text-[10px] font-bold uppercase text-blue-600 bg-blue-100 rounded-full px-2 py-0.5">Kamu</span>}
+                            </div>
+                            <div className="mt-1.5 flex items-center gap-3">
+                              <div className="h-1.5 flex-1 max-w-[240px] rounded-full bg-slate-100 overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full ${top ? 'bg-amber-400' : 'bg-slate-300'}`}
+                                  style={{ width: `${Math.max(2, (row.total_poin / topScore) * 100)}%` }}
+                                />
+                              </div>
+                              <span className="hidden sm:block text-[11px] text-slate-400 whitespace-nowrap">
+                                {row.hari_tepat_waktu} hari tepat waktu
+                              </span>
+                            </div>
                           </div>
-                          <PointsPill points={row.total_poin} />
-                          <span className="w-8 flex justify-center">
+                          <div className="text-right shrink-0">
+                            <p className="text-base font-extrabold text-slate-900 tabular-nums leading-none">{formatPoints(row.total_poin)}</p>
+                            <p className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">poin</p>
+                          </div>
+                          <span className="shrink-0 hidden xs:flex sm:flex w-10 justify-center">
                             <RankChange change={row.perubahan} />
                           </span>
                         </button>
@@ -403,79 +491,93 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
                   })}
                 </ul>
               )}
-            </div>
+              <p className="px-5 sm:px-6 py-3 border-t border-slate-100 text-[11px] text-slate-400">
+                Panah menunjukkan perubahan peringkat dibanding minggu lalu.
+              </p>
+            </section>
 
-            {/* Panel samping: poin saya / rincian & riwayat pemenang */}
-            <div className="space-y-4">
+            {/* Panel samping */}
+            <aside className="space-y-5 lg:sticky lg:top-4">
               {myRow && (
-                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4">
-                  <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Posisi Saya</p>
-                  <div className="flex items-center justify-between mt-1">
-                    <span className="text-2xl font-black text-[#1E3A8A]">#{myRow.rank}</span>
-                    <PointsPill points={myRow.total_poin} size="lg" />
+                <section className="rounded-3xl bg-gradient-to-br from-[#1E3A8A] to-[#2F52B8] text-white p-5 sm:p-6 shadow-lg shadow-blue-900/15">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-blue-200">Posisi kamu</p>
+                      <p className="mt-1 text-4xl font-black tracking-tight">#{myRow.rank}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-blue-200">Total poin</p>
+                      <p className="mt-1 text-3xl font-extrabold tabular-nums">{formatPoints(myRow.total_poin)}</p>
+                    </div>
                   </div>
-                  <div className="grid grid-cols-5 gap-1.5 mt-3">
-                    {(Object.keys(CATEGORY_LABEL) as LeaderboardCategory[]).map((category) => (
-                      <div key={category} className={`rounded-lg border px-1 py-1.5 text-center ${CATEGORY_COLOR[category]}`}>
-                        <p className="text-[9px] font-bold uppercase">{CATEGORY_LABEL[category]}</p>
-                        <p className="text-xs font-extrabold">{myRow.rincian[category]}</p>
-                      </div>
-                    ))}
+                  <div className="mt-5">
+                    <BreakdownBar breakdown={myRow.rincian} />
                   </div>
-                </div>
+                </section>
               )}
 
-              <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
-                <div className="px-4 py-3 border-b border-slate-100">
-                  <h3 className="text-sm font-extrabold text-slate-900">
-                    Rincian Poin{pointHistory ? ` — ${pointHistory.nama}` : ''}
-                  </h3>
+              <section className="rounded-3xl border border-slate-200 bg-white overflow-hidden">
+                <div className="px-5 sm:px-6 py-4 border-b border-slate-100">
+                  <h3 className="text-base font-bold text-slate-900">Rincian poin</h3>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    {pointHistory ? pointHistory.nama : 'Pilih karyawan di daftar peringkat'}
+                  </p>
                 </div>
                 {!selectedUserId ? (
-                  <p className="p-5 text-xs text-slate-500 text-center">Pilih karyawan di daftar untuk melihat rincian poinnya.</p>
+                  <p className="p-8 text-center text-sm text-slate-400">Klik salah satu karyawan untuk melihat dari mana poinnya berasal.</p>
                 ) : isHistoryLoading ? (
-                  <div className="p-6 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-[#1E3A8A]" /></div>
+                  <div className="p-8 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-[#1E3A8A]" /></div>
                 ) : !pointHistory || pointHistory.riwayat.length === 0 ? (
-                  <p className="p-5 text-xs text-slate-500 text-center">Belum ada poin pada periode ini.</p>
+                  <p className="p-8 text-center text-sm text-slate-400">Belum ada poin pada periode ini.</p>
                 ) : (
-                  <ul className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
-                    {pointHistory.riwayat.map((event, index) => (
-                      <li key={`${event.tanggal}-${index}`} className="px-4 py-2.5 flex items-start gap-3">
-                        <span className={`mt-0.5 text-[9px] font-bold uppercase rounded-md border px-1.5 py-0.5 ${CATEGORY_COLOR[event.kategori]}`}>
-                          {CATEGORY_LABEL[event.kategori]}
-                        </span>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-xs text-slate-700 font-medium break-words">{event.keterangan}</p>
-                          <p className="text-[10px] text-slate-400">{formatDate(event.tanggal)}</p>
-                        </div>
-                        <span className={`text-xs font-extrabold ${event.poin >= 0 ? 'text-emerald-600' : 'text-rose-500'}`}>
-                          {event.poin >= 0 ? '+' : ''}{event.poin}
-                        </span>
-                      </li>
-                    ))}
+                  <ul className="max-h-[26rem] overflow-y-auto divide-y divide-slate-50">
+                    {pointHistory.riwayat.map((event, index) => {
+                      const meta = CATEGORY_META[event.kategori];
+                      const Icon = meta.icon;
+                      return (
+                        <li key={`${event.tanggal}-${index}`} className="flex items-center gap-3 px-5 sm:px-6 py-3">
+                          <span className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center ${meta.chip}`}>
+                            <Icon className="w-4 h-4" />
+                          </span>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-[13px] font-medium text-slate-800 leading-snug break-words">{event.keterangan}</p>
+                            <p className="text-[11px] text-slate-400 mt-0.5">{meta.label} · {formatDate(event.tanggal)}</p>
+                          </div>
+                          <span className={`text-sm font-extrabold tabular-nums ${event.poin >= 0 ? 'text-emerald-600' : 'text-rose-500'}`}>
+                            {event.poin >= 0 ? '+' : ''}{event.poin}
+                          </span>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
-              </div>
+              </section>
 
-              <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
-                <div className="px-4 py-3 border-b border-slate-100 flex items-center gap-2">
-                  <History className="w-4 h-4 text-slate-500" />
-                  <h3 className="text-sm font-extrabold text-slate-900">Pemenang Bulan Sebelumnya</h3>
+              <section className="rounded-3xl border border-slate-200 bg-white overflow-hidden">
+                <div className="px-5 sm:px-6 py-4 border-b border-slate-100 flex items-center gap-2">
+                  <History className="w-4 h-4 text-slate-400" />
+                  <h3 className="text-base font-bold text-slate-900">Pemenang sebelumnya</h3>
                 </div>
                 {pastWinners.length === 0 ? (
-                  <p className="p-5 text-xs text-slate-500 text-center">Belum ada pemenang yang dikunci.</p>
+                  <p className="p-8 text-center text-sm text-slate-400">Belum ada pemenang yang dikunci.</p>
                 ) : (
-                  <ul className="divide-y divide-slate-100">
+                  <ul className="divide-y divide-slate-50">
                     {pastWinners.map((group) => (
-                      <li key={group.periode} className="px-4 py-3">
-                        <p className="text-[11px] font-bold text-slate-500 mb-2">{periodLabel(group.periode)}</p>
-                        <div className="space-y-1.5">
+                      <li key={group.periode} className="px-5 sm:px-6 py-4">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3">{periodLabel(group.periode)}</p>
+                        <div className="space-y-2.5">
                           {group.pemenang.map((winner) => (
-                            <div key={winner.peringkat} className="flex items-center gap-2">
-                              <span className="w-4 text-xs font-black text-amber-500">{winner.peringkat}</span>
-                              <Avatar name={winner.nama_karyawan} photo={winner.foto_karyawan} className="w-6 h-6 text-[9px]" />
-                              <span className="flex-1 text-xs font-semibold text-slate-700 truncate">{winner.nama_karyawan}</span>
-                              <PointsPill points={winner.total_poin} />
+                            <div key={winner.peringkat} className="flex items-center gap-3">
+                              <span
+                                className={`w-6 h-6 shrink-0 rounded-full text-[11px] font-extrabold flex items-center justify-center text-white ${
+                                  winner.peringkat === 1 ? 'bg-amber-400' : winner.peringkat === 2 ? 'bg-slate-400' : 'bg-orange-400'
+                                }`}
+                              >
+                                {winner.peringkat}
+                              </span>
+                              <Avatar name={winner.nama_karyawan} photo={winner.foto_karyawan} className="w-8 h-8 text-[10px] shrink-0" />
+                              <span className="flex-1 text-sm font-semibold text-slate-800 truncate">{winner.nama_karyawan}</span>
+                              <span className="text-sm font-bold text-slate-500 tabular-nums">{formatPoints(winner.total_poin)}</span>
                             </div>
                           ))}
                         </div>
@@ -483,8 +585,8 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
                     ))}
                   </ul>
                 )}
-              </div>
-            </div>
+              </section>
+            </aside>
           </div>
         </>
       )}
@@ -541,33 +643,35 @@ function AdjustmentModal({
     }
   };
 
+  const fieldClass =
+    'mt-1.5 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-900 outline-none transition focus:border-[#1E3A8A] focus:bg-white focus:ring-4 focus:ring-blue-100';
+
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-2xl w-full max-w-md shadow-xl p-5 space-y-3"
+        className="bg-white rounded-3xl w-full max-w-md shadow-2xl p-6 space-y-4"
       >
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-extrabold text-slate-900">Koreksi Poin Karyawan</h3>
-          <button type="button" onClick={onClose} className="p-1 rounded-lg hover:bg-slate-100 cursor-pointer" aria-label="Tutup">
+        <div className="flex items-start justify-between">
+          <div>
+            <h3 className="text-lg font-bold text-slate-900">Koreksi poin</h3>
+            <p className="text-xs text-slate-500 mt-0.5">Tambah atau kurangi poin karyawan, lengkap dengan alasannya.</p>
+          </div>
+          <button type="button" onClick={onClose} className="p-1.5 rounded-full hover:bg-slate-100 cursor-pointer" aria-label="Tutup">
             <X className="w-4 h-4 text-slate-500" />
           </button>
         </div>
         <label className="block">
-          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Karyawan</span>
-          <select
-            value={userId}
-            onChange={(e) => setUserId(e.target.value)}
-            className="mt-1 w-full h-10 rounded-xl border border-slate-200 px-3 text-sm"
-          >
+          <span className="text-xs font-semibold text-slate-600">Karyawan</span>
+          <select value={userId} onChange={(e) => setUserId(e.target.value)} className={`${fieldClass} h-11`}>
             {employees.map((employee) => (
               <option key={employee.user_id} value={employee.user_id}>{employee.nama}</option>
             ))}
           </select>
         </label>
         <label className="block">
-          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Poin (+ / −)</span>
+          <span className="text-xs font-semibold text-slate-600">Poin (+ / −)</span>
           <input
             type="number"
             min={-100}
@@ -575,32 +679,32 @@ function AdjustmentModal({
             value={points}
             onChange={(e) => setPoints(e.target.value)}
             placeholder="contoh: 20 atau -10"
-            className="mt-1 w-full h-10 rounded-xl border border-slate-200 px-3 text-sm"
+            className={`${fieldClass} h-11`}
           />
         </label>
         <label className="block">
-          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Alasan</span>
+          <span className="text-xs font-semibold text-slate-600">Alasan</span>
           <textarea
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             maxLength={255}
             rows={3}
             placeholder="contoh: Membantu persiapan event kantor"
-            className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm resize-none"
+            className={`${fieldClass} py-3 resize-none`}
           />
         </label>
-        {errorMessage && <p className="text-xs text-rose-600 font-semibold">{errorMessage}</p>}
+        {errorMessage && <p className="text-xs font-semibold text-rose-600">{errorMessage}</p>}
         <div className="flex justify-end gap-2 pt-1">
-          <button type="button" onClick={onClose} className="h-9 px-4 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">
+          <button type="button" onClick={onClose} className="h-10 px-5 rounded-full border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
             Batal
           </button>
           <button
             type="submit"
             disabled={isSaving || employees.length === 0}
-            className="h-9 px-4 rounded-xl bg-[#1E3A8A] text-white text-xs font-bold disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
+            className="h-10 px-5 rounded-full bg-[#1E3A8A] hover:bg-[#172b6b] text-white text-sm font-semibold disabled:opacity-50 flex items-center gap-2 cursor-pointer"
           >
-            {isSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-            Simpan Koreksi
+            {isSaving && <Loader2 className="w-4 h-4 animate-spin" />}
+            Simpan
           </button>
         </div>
       </form>
