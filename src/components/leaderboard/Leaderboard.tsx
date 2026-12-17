@@ -101,7 +101,7 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [openUserId, setOpenUserId] = useState<string | null>(isAdmin ? null : currentUser.id);
   const [history, setHistory] = useState<LeaderboardPointHistory | null>(null);
-  const [modal, setModal] = useState<'rules' | 'adjust' | null>(null);
+  const [modal, setModal] = useState<'adjust' | null>(null);
 
   const loadBoard = useCallback(async () => {
     setIsLoading(true);
@@ -135,18 +135,11 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
   const podiumRows = ranking.filter((row) => row.total_poin > 0).slice(0, 3);
 
   return (
-    <div className="mx-auto w-full max-w-2xl pb-8">
+    <div className="grid w-full items-start gap-5 pb-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="overflow-hidden rounded-[2rem] border border-orange-100/70 bg-gradient-to-b from-amber-50 via-orange-50/50 to-white shadow-sm">
         {/* Bar atas */}
         <div className="flex items-start justify-between px-5 pt-5">
-          <button
-            type="button"
-            onClick={() => setModal('rules')}
-            aria-label="Cara dapat poin"
-            className="h-10 w-10 rounded-full bg-white/80 text-slate-600 shadow-sm flex items-center justify-center hover:bg-white cursor-pointer"
-          >
-            <Info className="w-5 h-5" />
-          </button>
+          <span className="h-10 w-10" />
           <div className="text-center">
             <h2 className="text-lg font-extrabold text-slate-900">Leaderboard</h2>
             <div className="mt-0.5 flex items-center justify-center gap-1 text-sm font-medium text-slate-500">
@@ -252,21 +245,25 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
         )}
       </div>
 
-      {modal === 'rules' && board && (
-        <Modal title="Cara dapat poin" onClose={() => setModal(null)}>
-          <ul className="divide-y divide-slate-100">
-            {board.aturan_poin.map((rule) => (
-              <li key={rule.aktivitas} className="flex items-center justify-between gap-4 py-3">
-                <span className="text-sm text-slate-700">{rule.aktivitas}</span>
-                <span className="text-sm font-extrabold text-orange-500">{rule.poin}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 text-xs leading-relaxed text-slate-400">
-            Poin dihitung per bulan dan direset tiap tanggal 1. Jika poin sama, yang lebih sering tepat waktu menang.
-          </p>
-        </Modal>
-      )}
+      <aside className="rounded-[2rem] border border-slate-100 bg-white p-6 shadow-sm lg:sticky lg:top-6">
+        <div className="flex items-center gap-2">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-orange-50 text-orange-500">
+            <Info className="h-5 w-5" />
+          </span>
+          <h3 className="text-base font-bold text-slate-900">Cara dapat poin</h3>
+        </div>
+        <ul className="mt-4 divide-y divide-slate-100">
+          {(board?.aturan_poin ?? []).map((rule) => (
+            <li key={rule.aktivitas} className="flex items-center justify-between gap-4 py-3">
+              <span className="text-sm text-slate-700">{rule.aktivitas}</span>
+              <span className="text-sm font-extrabold text-orange-500">{rule.poin}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 text-xs leading-relaxed text-slate-400">
+          Poin dihitung per bulan dan direset tiap tanggal 1. Jika poin sama, yang lebih sering tepat waktu menang.
+        </p>
+      </aside>
 
       {modal === 'adjust' && (
         <Modal title="Koreksi poin" onClose={() => setModal(null)}>
