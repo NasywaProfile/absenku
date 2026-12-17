@@ -39,11 +39,11 @@ export function NavIcon({
   className = "w-7 h-7",
   iconClassName,
 }: NavIconProps) {
-  const activeClass = isActive ? "scale-105 shadow-xs" : "opacity-90 hover:opacity-100";
-  const iconBaseClass = `flex items-center justify-center rounded-xl transition-all duration-200 ${
+  const activeClass = isActive ? "" : "opacity-95 hover:opacity-100";
+  const iconBaseClass = `flex items-center justify-center rounded-full transition-all duration-200 ${
     isActive 
-      ? 'bg-[#1E3A8A] text-white shadow-[#1E3A8A]/20 shadow-sm' 
-      : 'bg-indigo-50/80 text-[#1E3A8A] group-hover:bg-indigo-100/80 border border-indigo-200/80'
+      ? 'bg-white text-[#1E3A8A]' 
+      : 'bg-[#E3EAFB] text-[#1E3A8A] group-hover:bg-[#D3DEF8]'
   } ${className} ${activeClass}`;
 
   const defaultIconClass = className.includes('w-5')

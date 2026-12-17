@@ -452,10 +452,10 @@ export function AppShell({
 
   return (
     // FULL SCREEN LAYOUT (Edge-to-edge matching ChronoTask style)
-    <div className="h-screen w-full overflow-hidden bg-[#F8FAFC] text-slate-800 flex flex-col md:flex-row font-sans antialiased selection:bg-slate-900 selection:text-white relative">
+    <div className="h-screen w-full overflow-hidden bg-[#EEF2FB] text-slate-800 flex flex-col md:flex-row font-sans antialiased selection:bg-slate-900 selection:text-white relative">
       
       {/* DESKTOP/TABLET SIDEBAR NAVIGATION (Matching left sidebar from screenshot) */}
-      <aside className="hidden md:flex w-52 lg:w-56 h-full bg-white border-r border-slate-200/80 shrink-0 flex flex-col justify-between p-3 sm:p-4 select-none min-h-0 overflow-y-auto">
+      <aside className="hidden md:flex w-52 lg:w-56 h-full bg-white border-r border-transparent shrink-0 flex flex-col justify-between p-3 sm:p-4 select-none min-h-0 overflow-y-auto">
           
           <div className="space-y-4">
             {/* Brand Logo Header */}
@@ -482,9 +482,9 @@ export function AppShell({
                           type="button"
                           onClick={() => toggleFolder(item.id)}
                           title={item.label}
-                          className={`group w-full flex items-center justify-between px-3 py-2 text-xs font-semibold rounded-2xl transition-all duration-200 cursor-pointer select-none ${
+                          className={`group w-full flex items-center justify-between px-3 py-2 text-xs font-semibold rounded-full transition-all duration-200 cursor-pointer select-none ${
                             isFolderActive
-                              ? 'bg-slate-100/90 text-slate-900 font-bold shadow-2xs'
+                              ? 'bg-[#1E3A8A] text-white font-bold'
                               : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                           }`}
                         >
@@ -522,7 +522,7 @@ export function AppShell({
                                   title={child.label}
                                   className={`w-full flex items-center justify-between px-2.5 py-1.5 text-xs rounded-xl transition-all cursor-pointer ${
                                     isChildActive
-                                      ? 'bg-blue-50 text-[#1E3A8A] font-bold border border-blue-200/80 shadow-2xs'
+                                      ? 'bg-[#E3EAFB] text-[#1E3A8A] font-bold'
                                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50 font-medium'
                                   }`}
                                 >
@@ -558,9 +558,9 @@ export function AppShell({
                       type="button"
                       onClick={() => handleTabClick(item.id)}
                       title={item.label}
-                      className={`group w-full flex items-center justify-between px-3 py-2 text-xs font-semibold rounded-2xl transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer ${
+                      className={`group w-full flex items-center justify-between px-3 py-2 text-xs font-semibold rounded-full transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer ${
                         isActive
-                          ? 'bg-slate-100 text-slate-900 font-bold shadow-2xs'
+                          ? 'bg-[#1E3A8A] text-white font-bold'
                           : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
                       }`}
                     >
@@ -602,7 +602,7 @@ export function AppShell({
         {/* RIGHT WORKSPACE AREA */}
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden glass-page-bg relative">
           {/* TOP PERSISTENT NAVBAR HEADER */}
-          <header className={`h-14 bg-white border-b border-slate-200/80 px-4 sm:px-5 lg:px-6 flex items-center justify-between shrink-0 relative transition-all duration-150 ${profileDropdownOpen ? 'z-40' : 'z-30'}`}>
+          <header className={`h-14 bg-transparent px-4 sm:px-5 lg:px-6 flex items-center justify-between shrink-0 relative transition-all duration-150 ${profileDropdownOpen ? 'z-40' : 'z-30'}`}>
             {/* Left: Mobile hamburger + Active Tab Title & Colored Icon + Date Pill */}
             <div className="flex items-center gap-3 min-w-0">
               <button
@@ -798,7 +798,7 @@ export function AppShell({
                 onClick={() => handleMobileNavClick(item.id)}
                 title={item.label}
                 className={`relative flex flex-col items-center justify-center w-full py-1 px-0.5 rounded-xl transition-colors cursor-pointer ${
-                  isActive ? 'text-slate-900 font-bold' : 'text-slate-500 hover:text-slate-900'
+                  isActive ? 'text-[#1E3A8A] font-bold' : 'text-slate-500 hover:text-slate-900'
                 }`}
               >
                 <div className="relative">

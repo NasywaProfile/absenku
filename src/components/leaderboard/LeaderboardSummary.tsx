@@ -31,7 +31,7 @@ export function LeaderboardSummary({ userId, onOpen }: { userId: string; onOpen:
   const rows = mine.rank > 3 ? [...topThree, mine] : topThree;
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+    <div className="rounded-3xl bg-white p-4 sm:p-6">
       <div className="mb-2 flex items-center justify-between gap-3 px-1">
         <div>
           <p className="text-lg font-bold text-slate-900">Peringkat {MONTH_NAMES[new Date().getMonth()]}</p>

@@ -436,7 +436,7 @@ export function NeoBrutalistDashboard({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
         
         {/* CARD KALENDER PRESENSI DENGAN LOGBOOK INTEGRASI */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between h-full">
+        <div className="bg-white rounded-3xl p-6 flex flex-col justify-between h-full">
           <div>
             {/* Header Kalender */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-2 pb-3.5 mb-4 border-b border-slate-100 min-h-[44px]">
@@ -799,7 +799,7 @@ export function NeoBrutalistDashboard({
                   <button
                     type="button"
                     onClick={() => onOpenClockModal()}
-                    className="w-full py-3 px-4 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.99] text-white text-xs font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full py-3 px-4 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.99] text-white text-xs font-semibold rounded-full transition-colors flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Clock className="w-4 h-4 text-white" />
                     <span>Presensi Masuk Sekarang</span>
@@ -907,7 +907,7 @@ export function NeoBrutalistDashboard({
         </div>
 
         {/* CARD RUANG OBROLAN */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between h-full min-h-[480px]">
+        <div className="bg-white rounded-3xl p-6 flex flex-col justify-between h-full min-h-[480px]">
           <div>
             {/* Header Ruang Obrolan */}
             <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-slate-100 min-h-[44px]">
@@ -1026,7 +1026,7 @@ export function NeoBrutalistDashboard({
               <button
                 type="button"
                 onClick={() => onNavigateTab('chat')}
-                className="w-full py-3 px-4 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.99] text-white text-xs font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-3 px-4 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.99] text-white text-xs font-semibold rounded-full transition-colors flex items-center justify-center gap-2 cursor-pointer"
               >
                 <MessageSquare className="w-4 h-4 text-white" />
                 <span>Buka Ruang Obrolan Tim</span>
@@ -1039,7 +1039,7 @@ export function NeoBrutalistDashboard({
       </div>
 
       {/* 3. ROW 2: CARD TUGAS SAYA (Desain Kartu & Tabel Detail Sesuai Gambar Referensi) */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+      <div className="bg-white rounded-3xl p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
           <div>
             <div className="flex items-center gap-2">
