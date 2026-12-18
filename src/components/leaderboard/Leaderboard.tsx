@@ -73,7 +73,6 @@ function RuleRow({ activity, points }: { activity: string; points: string }) {
     <li className={`flex justify-between gap-3 border-b border-slate-100 py-3 sm:items-center sm:gap-4 sm:py-3.5 ${hasTiers ? 'flex-col sm:flex-row' : 'items-center'}`}>
       <div className="min-w-0">
         <p className="text-sm font-semibold text-slate-800">{title}</p>
-        {detail && !hasTiers && <p className="text-xs text-slate-400">{detail}</p>}
       </div>
       {hasTiers ? (
         <div className="flex w-full shrink-0 justify-between gap-3 px-2 text-center sm:w-auto sm:justify-start sm:px-0">
@@ -197,7 +196,7 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
               <div className="mb-3 flex items-start justify-between gap-3">
                 <div>
                   <h3 className="text-base font-bold text-slate-900">Cara dapat poin</h3>
-                  <p className="text-xs text-slate-400">Dihitung per bulan, mulai dari nol tiap tanggal 1.</p>
+                  <p className="text-xs text-slate-400">Poin dikumpulkan sepanjang bulan. Pemenang diumumkan tiap tanggal 1, lalu poin kembali ke 0.</p>
                 </div>
                 <button type="button" onClick={() => setShowRules(false)} aria-label="Tutup" className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 cursor-pointer">
                   <X className="h-4 w-4" />
@@ -209,10 +208,6 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
                   <RuleRow key={rule.aktivitas} activity={rule.aktivitas} points={rule.poin} />
                 ))}
               </ul>
-
-              <p className="mt-3 text-xs text-slate-400">
-                Terlambat tidak dapat poin, tapi juga tidak mengurangi. Kalau poin sama, yang poin tugasnya lebih banyak ada di atas.
-              </p>
             </div>
           </>
         )}
