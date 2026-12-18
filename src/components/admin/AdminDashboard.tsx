@@ -581,8 +581,8 @@ export function AdminDashboard({
       {/* 1. TOP HEADER HERO (SESUAI FORMAT SAMBUTAN & TOOLBAR HARI INI) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight">
-            {getTimeGreeting()}, <span className="text-slate-900">{firstName}</span>
+          <h1 className="font-sans whitespace-nowrap text-2xl sm:text-4xl font-medium text-slate-500 tracking-tight">
+            {getTimeGreeting()}, <span className="font-extrabold text-[#1E3A8A]">{firstName}</span>
           </h1>
         </div>
 

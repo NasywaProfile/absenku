@@ -416,7 +416,7 @@ export function NeoBrutalistDashboard({
       {/* 1. TOP HEADER BAR */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-4xl sm:text-5xl font-extrabold text-slate-900 tracking-tight">
+          <h1 className="font-sans whitespace-nowrap text-2xl sm:text-4xl font-medium text-slate-500 tracking-tight">
             {(() => {
               const hour = new Date().getHours();
               let greeting = 'Selamat pagi';
@@ -424,9 +424,8 @@ export function NeoBrutalistDashboard({
               else if (hour >= 15 && hour < 19) greeting = 'Selamat sore';
               else if (hour >= 19 || hour < 5) greeting = 'Selamat malam';
               return greeting;
-            })()}, <span>{firstName}</span>
+            })()}, <span className="font-extrabold text-[#1E3A8A]">{firstName}</span>
           </h1>
-          <p className="mt-2 text-sm sm:text-base text-slate-500">Ringkasan presensi, tugas, dan peringkatmu.</p>
         </div>
 
       </div>
