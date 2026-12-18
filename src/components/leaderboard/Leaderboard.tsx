@@ -192,8 +192,8 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
 
         {showRules && (
           <>
-            <div aria-hidden="true" onClick={() => setShowRules(false)} className="fixed inset-0 z-10" />
-            <div className="absolute inset-x-3 top-[8.25rem] z-20 rounded-2xl border border-slate-100 bg-white px-4 py-4  sm:inset-x-6 sm:top-[5.75rem] sm:px-6 sm:py-5">
+            <div aria-hidden="true" onClick={() => setShowRules(false)} className="fixed inset-0 z-30 bg-slate-900/25 sm:z-10 sm:bg-transparent" />
+            <div className="fixed inset-x-3 bottom-20 z-30 max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-2xl border border-slate-100 bg-white px-4 py-4 shadow-xl sm:absolute sm:inset-x-6 sm:bottom-auto sm:top-[5.75rem] sm:z-20 sm:max-h-none sm:overflow-visible sm:px-6 sm:py-5 sm:shadow-none">
               <div className="mb-3 flex items-start justify-between gap-3">
                 <div>
                   <h3 className="text-base font-bold text-slate-900">Cara dapat poin</h3>
