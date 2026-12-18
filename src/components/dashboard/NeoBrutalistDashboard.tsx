@@ -622,13 +622,9 @@ export function NeoBrutalistDashboard({
                     ? `Di Luar Kantor (${selectedRecord.clockInDistanceMeter ? `${Math.round(selectedRecord.clockInDistanceMeter)}m` : 'Luar Radius'})`
                     : 'Di Kantor';
 
-                  let badgeIcon = <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />;
-                  let badgeBg = 'bg-emerald-100/90 text-emerald-800 border-emerald-300';
                   let badgeText = 'Tepat Waktu';
 
                   if (isLate) {
-                    badgeIcon = <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />;
-                    badgeBg = 'bg-amber-100/90 text-amber-800 border-amber-300';
                     if (isWfh) {
                       badgeText = lateMin > 0 ? `WFH • Terlambat ${formattedLate}` : 'WFH • Terlambat';
                     } else if (isDinas) {
@@ -637,52 +633,37 @@ export function NeoBrutalistDashboard({
                       badgeText = lateMin > 0 ? `Terlambat ${formattedLate}` : 'Terlambat';
                     }
                   } else if (isWfh) {
-                    badgeIcon = <CheckCircle2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />;
-                    badgeBg = 'bg-indigo-100/90 text-indigo-800 border-indigo-300';
                     badgeText = 'WFH Tepat Waktu';
                   } else if (isDinas) {
-                    badgeIcon = <CheckCircle2 className="w-3.5 h-3.5 text-purple-600 shrink-0" />;
-                    badgeBg = 'bg-purple-100/90 text-purple-800 border-purple-300';
                     badgeText = 'Dinas Tepat Waktu';
                   }
 
-                  const cardBgClass = isLate
-                    ? 'bg-amber-50/70 border-amber-200'
-                    : isWfh
-                    ? 'bg-indigo-50/70 border-indigo-200'
-                    : isDinas
-                    ? 'bg-purple-50/70 border-purple-200'
-                    : 'bg-emerald-50/70 border-emerald-200';
+                  const statusTile = isLate
+                    ? 'bg-amber-50 text-amber-800'
+                    : isWfh || isDinas
+                    ? 'bg-[#E3EBFB] text-[#1E3A8A]'
+                    : 'bg-emerald-50 text-emerald-700';
 
                   return (
-                    <div className={`w-full py-2.5 px-3.5 sm:px-4 border rounded-2xl shadow-2xs transition-all ${cardBgClass}`}>
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
-                        {/* Sebelahan: Presensi Masuk & Lokasi */}
-                        <div className="min-w-0 text-left">
-                          <div className="flex items-center flex-wrap gap-1.5 sm:gap-2">
-                            <h4 className="font-bold text-xs sm:text-sm text-slate-900 tracking-tight">
-                              Presensi Masuk ({timeShort} WIB)
-                            </h4>
-                            <span className="text-slate-300 text-xs">•</span>
-                            <div className="flex items-center gap-1 text-[11px] sm:text-xs text-slate-600 font-medium">
-                              <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
-                              <span className="truncate">{locationText}</span>
-                            </div>
-                          </div>
+                    <div className="w-full text-left">
+                      <div className="grid grid-cols-3 gap-2">
+                        <div className="rounded-2xl bg-[#F5F7FB] px-3 py-2.5 min-w-0">
+                          <span className="block text-[10px] font-medium text-slate-500 mb-0.5">Jam masuk</span>
+                          <b className="block text-sm font-extrabold text-slate-900">{timeShort}</b>
                         </div>
-
-                        {/* Kolom Kanan / Bawah pada mobile: Badge Status Keterlambatan / Tepat Waktu (Lebar penuh di mobile tanpa space kosong) */}
-                        <div className="w-full sm:w-auto self-stretch sm:self-center shrink-0">
-                          <div className={`flex sm:inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-bold border shadow-2xs w-full sm:w-auto text-center ${badgeBg}`}>
-                            {badgeIcon}
-                            <span>{badgeText}</span>
-                          </div>
+                        <div className="rounded-2xl bg-[#F5F7FB] px-3 py-2.5 min-w-0">
+                          <span className="block text-[10px] font-medium text-slate-500 mb-0.5">Lokasi</span>
+                          <b className="block text-xs sm:text-sm font-extrabold text-slate-900 leading-snug break-words">{locationText}</b>
+                        </div>
+                        <div className={`rounded-2xl px-3 py-2.5 min-w-0 ${statusTile}`}>
+                          <span className="block text-[10px] font-medium opacity-70 mb-0.5">Status</span>
+                          <b className="block text-xs sm:text-sm font-extrabold leading-snug break-words">{badgeText}</b>
                         </div>
                       </div>
 
                       {/* Tampilkan Alasan / Catatan Presensi jika ada, atau tombol tulis alasan jika terlambat */}
                       {isEditingLateReason ? (
-                        <div className="mt-2.5 pt-2 border-t border-amber-200/60 space-y-2 text-left animate-in fade-in duration-200">
+                        <div className="mt-3 rounded-2xl bg-amber-50 p-3 space-y-2 text-left animate-in fade-in duration-200">
                           <div className="flex items-center justify-between">
                             <span className="text-[11px] font-semibold text-amber-950 flex items-center gap-1">
                               <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
@@ -751,7 +732,7 @@ export function NeoBrutalistDashboard({
                           </div>
                         </div>
                       ) : selectedRecord.notes ? (
-                        <div className="mt-2.5 pt-2 border-t border-slate-200/60 text-[11px] text-slate-600 flex items-start justify-between gap-2 text-left">
+                        <div className="mt-3 px-1 text-[11px] text-slate-600 flex items-start justify-between gap-2 text-left">
                           <div className="flex items-start gap-1.5 flex-1 min-w-0">
                             <span className="font-semibold text-slate-700 shrink-0">
                               {isLate ? 'Alasan Terlambat:' : 'Catatan Presensi:'}
@@ -774,7 +755,7 @@ export function NeoBrutalistDashboard({
                           )}
                         </div>
                       ) : isLate ? (
-                        <div className="mt-2.5 pt-2 border-t border-amber-200/60 flex items-center justify-between text-[11px] text-left">
+                        <div className="mt-3 rounded-2xl bg-amber-50 px-3 py-2 flex items-center justify-between text-[11px] text-left">
                           <span className="text-amber-800/90 italic text-[11px]">Belum ada alasan keterlambatan</span>
                           <button
                             type="button"
@@ -827,7 +808,7 @@ export function NeoBrutalistDashboard({
           </div>
 
           {/* Form Quick Logbook per Tanggal Terpilih */}
-          <div className="pt-5 mt-5 border-t border-slate-100">
+          <div className="pt-5 mt-5">
             <div className="flex items-center justify-between gap-3 mb-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-9 h-9 rounded-full bg-[#E3EBFB] text-[#1E3A8A] flex items-center justify-center shrink-0">
@@ -869,32 +850,29 @@ export function NeoBrutalistDashboard({
               </div>
             )}
 
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              <span className="text-[11px] text-slate-400">
-                {isOffSelectedDate ? 'Logbook dinonaktifkan' : `${logbookText.trim() ? logbookText.trim().split(/\s+/).length : 0} kata`}
-              </span>
-
+            <div className="mt-3">
               {isOffSelectedDate ? (
                 <Tooltip
                   content={`Status tanggal ini OFF (${selectedDateApprovedLeave?.category === 'SICK' ? 'Sakit' : 'Cuti / Izin'}). Pengisian logbook dinonaktifkan.`}
                   position="top"
+                  className="w-full"
                 >
                   <button
                     type="button"
                     disabled
-                    className="py-2 px-4 bg-slate-100 text-slate-400 text-xs font-bold rounded-full cursor-not-allowed select-none flex items-center justify-center gap-1.5 opacity-70"
+                    className="w-full py-3 px-4 bg-slate-100 text-slate-400 text-xs font-bold rounded-full cursor-not-allowed select-none flex items-center justify-center gap-1.5 opacity-70"
                   >
                     <Check className="w-4 h-4 shrink-0" />
-                    <span>Tidak Aktif (OFF)</span>
+                    <span>Logbook Tidak Aktif (OFF)</span>
                   </button>
                 </Tooltip>
               ) : (
-                <div className="flex items-center gap-2 ml-auto">
+                <div className="flex items-center gap-2">
                   {isExistingLog && (
                     <button
                       type="button"
                       onClick={handleDeleteLogbook}
-                      className="py-2 px-3.5 text-rose-600 hover:bg-rose-50 active:scale-[0.98] text-xs font-bold rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="py-3 px-5 bg-rose-50 hover:bg-rose-100 active:scale-[0.98] text-rose-600 text-xs font-bold rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
                     >
                       <Trash2 className="w-3.5 h-3.5 shrink-0" />
                       <span>Hapus</span>
@@ -903,7 +881,7 @@ export function NeoBrutalistDashboard({
                   <button
                     type="button"
                     onClick={handleSaveLogbook}
-                    className="py-2 px-5 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.98] text-white text-xs font-bold rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="flex-1 py-3 px-4 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.99] text-white text-xs font-bold rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Check className="w-4 h-4 shrink-0" />
                     <span>{isExistingLog ? 'Simpan Perubahan' : 'Simpan Logbook'}</span>
