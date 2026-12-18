@@ -827,12 +827,25 @@ export function NeoBrutalistDashboard({
           </div>
 
           {/* Form Quick Logbook per Tanggal Terpilih */}
-          <div className="pt-4 mt-4 border-t border-slate-100">
-            <div className="flex items-center justify-between mb-2">
-              <label htmlFor="logbook-textarea" className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                <ClipboardList className="w-3.5 h-3.5 text-[#1E3A8A]" />
-                <span>Input Logbook ({formatIndonesianDate(selectedDate)})</span>
-              </label>
+          <div className="pt-5 mt-5 border-t border-slate-100">
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-full bg-[#E3EBFB] text-[#1E3A8A] flex items-center justify-center shrink-0">
+                  <ClipboardList className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <label htmlFor="logbook-textarea" className="block text-sm font-bold text-slate-900 leading-tight">
+                    Logbook Harian
+                  </label>
+                  <p className="text-[11px] text-slate-500 truncate">{formatIndonesianDate(selectedDate)}</p>
+                </div>
+              </div>
+              {isExistingLog && !isOffSelectedDate && (
+                <span className="inline-flex items-center gap-1 shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+                  <Check className="w-3 h-3" />
+                  Tersimpan
+                </span>
+              )}
             </div>
 
             <textarea
@@ -845,61 +858,57 @@ export function NeoBrutalistDashboard({
                   ? `Status tanggal ini OFF (${selectedDateApprovedLeave?.category === 'SICK' ? 'Sakit' : 'Cuti / Izin'}) — Tidak perlu mengisi logbook.`
                   : "Tulis ringkasan aktivitas / tugas pekerjaan Anda untuk tanggal terpilih..."
               }
-              className={`w-full h-24 p-3 text-xs bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-[#1E3A8A] focus:border-transparent resize-none transition-all outline-none ${
+              className={`w-full h-28 p-3.5 text-xs bg-slate-50 rounded-2xl focus:ring-2 focus:ring-[#1E3A8A] resize-none transition-all outline-none ${
                 isOffSelectedDate ? 'opacity-60 cursor-not-allowed bg-slate-100 text-slate-500' : ''
               }`}
             />
 
-            <div className="space-y-2 mt-3">
-              {savedSuccessMessage && (
-                <div className="text-xs font-bold text-emerald-600 animate-fadeIn">
-                  {savedSuccessMessage}
-                </div>
-              )}
+            {savedSuccessMessage && (
+              <div className="mt-2 text-xs font-bold text-emerald-600 animate-fadeIn">
+                {savedSuccessMessage}
+              </div>
+            )}
+
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <span className="text-[11px] text-slate-400">
+                {isOffSelectedDate ? 'Logbook dinonaktifkan' : `${logbookText.trim() ? logbookText.trim().split(/\s+/).length : 0} kata`}
+              </span>
 
               {isOffSelectedDate ? (
                 <Tooltip
                   content={`Status tanggal ini OFF (${selectedDateApprovedLeave?.category === 'SICK' ? 'Sakit' : 'Cuti / Izin'}). Pengisian logbook dinonaktifkan.`}
                   position="top"
-                  className="w-full"
                 >
                   <button
                     type="button"
                     disabled
-                    className="w-full py-2.5 px-4 bg-slate-100 text-slate-400 text-xs font-bold rounded-xl border border-slate-200 cursor-not-allowed select-none flex items-center justify-center gap-1.5 opacity-70"
+                    className="py-2 px-4 bg-slate-100 text-slate-400 text-xs font-bold rounded-full cursor-not-allowed select-none flex items-center justify-center gap-1.5 opacity-70"
                   >
-                    <Check className="w-4 h-4 text-slate-400 shrink-0" />
-                    <span>Simpan Logbook Tidak Aktif (OFF)</span>
+                    <Check className="w-4 h-4 shrink-0" />
+                    <span>Tidak Aktif (OFF)</span>
                   </button>
                 </Tooltip>
-              ) : isExistingLog ? (
-                <div className="grid grid-cols-2 gap-2.5 w-full">
-                  <button
-                    type="button"
-                    onClick={handleDeleteLogbook}
-                    className="w-full py-2.5 px-3 bg-rose-50 hover:bg-rose-100 active:scale-[0.98] text-rose-700 text-xs font-bold rounded-xl border border-rose-200 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
-                  >
-                    <Trash2 className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                    <span className="truncate">Hapus Logbook</span>
-                  </button>
+              ) : (
+                <div className="flex items-center gap-2 ml-auto">
+                  {isExistingLog && (
+                    <button
+                      type="button"
+                      onClick={handleDeleteLogbook}
+                      className="py-2 px-3.5 text-rose-600 hover:bg-rose-50 active:scale-[0.98] text-xs font-bold rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>Hapus</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={handleSaveLogbook}
-                    className="w-full py-2.5 px-3 bg-blue-50 hover:bg-blue-100 active:scale-[0.98] text-[#1E3A8A] text-xs font-bold rounded-xl border border-blue-200 shadow-2xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="py-2 px-5 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.98] text-white text-xs font-bold rounded-full transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <Check className="w-4 h-4 text-[#1E3A8A] shrink-0" />
-                    <span className="truncate">Simpan Perubahan</span>
+                    <Check className="w-4 h-4 shrink-0" />
+                    <span>{isExistingLog ? 'Simpan Perubahan' : 'Simpan Logbook'}</span>
                   </button>
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleSaveLogbook}
-                  className="w-full py-2.5 px-4 bg-blue-50 hover:bg-blue-100 active:scale-[0.98] text-[#1E3A8A] text-xs font-bold rounded-xl border border-blue-200 shadow-2xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Check className="w-4 h-4 text-[#1E3A8A] shrink-0" />
-                  <span>Simpan Logbook</span>
-                </button>
               )}
             </div>
           </div>
