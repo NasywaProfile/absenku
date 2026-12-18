@@ -196,7 +196,7 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
               <div className="mb-3 flex items-start justify-between gap-3">
                 <div>
                   <h3 className="text-base font-bold text-slate-900">Cara dapat poin</h3>
-                  <p className="text-xs text-slate-400">Poin dikumpulkan sepanjang bulan. Pemenang diumumkan tiap tanggal 1, lalu poin kembali ke 0.</p>
+                  <p className="text-xs text-slate-400">Kumpulkan poinmu bulan ini, pemenang diumumkan tiap tanggal 1!</p>
                 </div>
                 <button type="button" onClick={() => setShowRules(false)} aria-label="Tutup" className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 cursor-pointer">
                   <X className="h-4 w-4" />
