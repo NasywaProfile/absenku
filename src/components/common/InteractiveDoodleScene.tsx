@@ -1,13 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 
 /**
- * Ilustrasi doodle halaman login: 12 karakter warna-warni yang lucu.
- * - Mata mengikuti kursor, berkedip, pipi merona, dan karakter bergoyang pelan.
- * - Klik/hover membuat karakter melompat kecil.
- * - Saat isExiting aktif (login berhasil), karakter melompat lalu terbang keluar ke atas satu per satu.
+ * Ilustrasi doodle halaman login: 12 karakter warna-warni yang tenang & ramah.
+ * - Badan doodle tetap tenang (tidak loncat-loncat).
+ * - Mata bulat putih besar (Varian 1) dengan pupil hitam yang bergerak halus 60fps mengikuti kursor + berkedip alami.
+ * - Saat mengetik password tersembunyi (isLookingLeft), semua pupil melirik halus ke arah kiri.
  */
 
-type BlobEye = [number, number, number, number]; // cx, cy, radius, maxOffset
+type BlobEye = [number, number, number, number, number]; // cx, cy, scleraR, pupilR, maxOffset
 
 interface Blob {
   id: string;
@@ -15,64 +15,120 @@ interface Blob {
   fill: string;
   eyes: [BlobEye, BlobEye];
   mouth: string;
-  mouthWidth: number;
 }
 
 // Urutan dari belakang ke depan
 const BLOBS: Blob[] = [
-  { id: 'lime', path: 'M -40 680 C -40 430, 0 135, 100 135 C 200 135, 230 400, 225 680 Z', fill: '#9ACD75', eyes: [[70, 205, 7.5, 7], [130, 205, 7.5, 7]], mouth: 'M 88 238 Q 100 255 112 238', mouthWidth: 4 },
-  { id: 'mint', path: 'M 130 650 C 130 460, 160 210, 260 210 C 360 210, 390 420, 390 650 L 130 650 Z', fill: '#6CE5C8', eyes: [[218, 245, 7, 6.5], [262, 245, 7, 6.5]], mouth: 'M 230 275 Q 240 290 250 275', mouthWidth: 3.8 },
-  { id: 'slate', path: 'M 290 680 C 288 380, 318 170, 388 170 C 458 170, 488 380, 485 680 Z', fill: '#576C87', eyes: [[362, 235, 7, 6.5], [414, 235, 7, 6.5]], mouth: 'M 376 267 Q 388 282 400 267', mouthWidth: 3.8 },
-  { id: 'purple', path: 'M 380 650 C 380 480, 400 180, 495 180 C 580 180, 610 260, 610 400 C 610 470, 615 540, 595 650 L 380 650 Z', fill: '#756792', eyes: [[475, 220, 7, 6.5], [525, 220, 7, 6.5]], mouth: 'M 490 250 Q 500 264 510 250', mouthWidth: 3.8 },
-  { id: 'sky', path: 'M 520 680 C 520 400, 600 140, 715 140 C 830 140, 850 360, 850 680 Z', fill: '#53A2BD', eyes: [[675, 195, 7.5, 7], [735, 195, 7.5, 7]], mouth: 'M 693 225 Q 705 240 717 225', mouthWidth: 4 },
-  { id: 'peach', path: 'M -50 750 C -50 500, 30 310, 165 310 C 295 310, 335 480, 335 750 Z', fill: '#FFA573', eyes: [[130, 365, 7.5, 7], [195, 365, 7.5, 7]], mouth: 'M 148 402 Q 163 420 178 402', mouthWidth: 4 },
-  { id: 'coral', path: 'M 175 750 C 175 520, 240 370, 350 370 C 460 370, 510 500, 510 750 Z', fill: '#FA8065', eyes: [[320, 420, 6.5, 6.5], [375, 420, 6.5, 6.5]], mouth: 'M 338 450 Q 348 464 358 450', mouthWidth: 3.8 },
-  { id: 'yellow', path: 'M 430 750 C 430 540, 500 385, 605 385 C 705 385, 725 520, 725 750 Z', fill: '#FCE16B', eyes: [[545, 435, 6.5, 6.5], [595, 435, 6.5, 6.5]], mouth: 'M 560 465 Q 570 480 580 465', mouthWidth: 3.8 },
-  { id: 'lemon', path: 'M 620 750 C 620 540, 690 390, 775 390 C 830 390, 850 480, 850 750 Z', fill: '#D5FF57', eyes: [[720, 425, 6, 6], [765, 425, 6, 6]], mouth: 'M 735 450 Q 743 460 751 450', mouthWidth: 3.6 },
-  { id: 'pink', path: 'M -50 750 C -50 600, 30 460, 175 460 C 320 460, 345 610, 345 750 Z', fill: '#F677B2', eyes: [[145, 535, 7, 7], [205, 535, 7, 7]], mouth: 'M 160 575 Q 175 595 190 575', mouthWidth: 4.2 },
-  { id: 'salmon', path: 'M 290 750 C 290 620, 360 520, 460 520 C 560 520, 610 630, 610 750 Z', fill: '#FA6E92', eyes: [[430, 585, 6.5, 6.5], [485, 585, 6.5, 6.5]], mouth: 'M 445 615 Q 458 632 470 615', mouthWidth: 3.8 },
-  { id: 'red', path: 'M 530 750 C 530 610, 600 505, 705 505 C 810 505, 850 610, 850 750 Z', fill: '#F45F78', eyes: [[665, 575, 6.5, 6.5], [720, 575, 6.5, 6.5]], mouth: 'M 680 605 Q 693 622 705 605', mouthWidth: 3.8 },
+  { id: 'lime',   path: 'M -40 680 C -40 430, 0 135, 100 135 C 200 135, 230 400, 225 680 Z', fill: '#9ACD75', eyes: [[72, 205, 16, 10.5, 4.5], [128, 205, 16, 10.5, 4.5]], mouth: 'M 92 228 Q 100 240 108 228' },
+  { id: 'mint',   path: 'M 130 650 C 130 460, 160 210, 260 210 C 360 210, 390 420, 390 650 L 130 650 Z', fill: '#6CE5C8', eyes: [[220, 248, 15, 10, 4.2], [268, 248, 15, 10, 4.2]], mouth: 'M 237 268 Q 244 279 251 268' },
+  { id: 'slate',  path: 'M 290 680 C 288 380, 318 170, 388 170 C 458 170, 488 380, 485 680 Z', fill: '#576C87', eyes: [[364, 238, 15, 10, 4.2], [412, 238, 15, 10, 4.2]], mouth: 'M 381 258 Q 388 269 395 258' },
+  { id: 'purple', path: 'M 380 650 C 380 480, 400 180, 495 180 C 580 180, 610 260, 610 400 C 610 470, 615 540, 595 650 L 380 650 Z', fill: '#756792', eyes: [[474, 225, 15, 10, 4.2], [524, 225, 15, 10, 4.2]], mouth: 'M 492 246 Q 499 257 506 246' },
+  { id: 'sky',    path: 'M 520 680 C 520 400, 600 140, 715 140 C 830 140, 850 360, 850 680 Z', fill: '#53A2BD', eyes: [[676, 200, 16.5, 11, 4.5], [734, 200, 16.5, 11, 4.5]], mouth: 'M 697 222 Q 705 234 713 222' },
+  { id: 'peach',  path: 'M -50 750 C -50 500, 30 310, 165 310 C 295 310, 335 480, 335 750 Z', fill: '#FFA573', eyes: [[134, 370, 17, 11.2, 4.8], [192, 370, 17, 11.2, 4.8]], mouth: 'M 155 392 Q 163 404 171 392' },
+  { id: 'coral',  path: 'M 175 750 C 175 520, 240 370, 350 370 C 460 370, 510 500, 510 750 Z', fill: '#FA8065', eyes: [[322, 425, 15.5, 10.2, 4.4], [376, 425, 15.5, 10.2, 4.4]], mouth: 'M 341 446 Q 349 458 357 446' },
+  { id: 'yellow', path: 'M 430 750 C 430 540, 500 385, 605 385 C 705 385, 725 520, 725 750 Z', fill: '#FCE16B', eyes: [[548, 438, 15.5, 10.2, 4.4], [600, 438, 15.5, 10.2, 4.4]], mouth: 'M 566 458 Q 574 470 582 458' },
+  { id: 'lemon',  path: 'M 620 750 C 620 540, 690 390, 775 390 C 830 390, 850 480, 850 750 Z', fill: '#D5FF57', eyes: [[720, 430, 14, 9.2, 4.0], [766, 430, 14, 9.2, 4.0]], mouth: 'M 736 449 Q 743 459 750 449' },
+  { id: 'pink',   path: 'M -50 750 C -50 600, 30 460, 175 460 C 320 460, 345 610, 345 750 Z', fill: '#F677B2', eyes: [[146, 540, 17, 11.2, 4.8], [204, 540, 17, 11.2, 4.8]], mouth: 'M 167 562 Q 175 574 183 562' },
+  { id: 'salmon', path: 'M 290 750 C 290 620, 360 520, 460 520 C 560 520, 610 630, 610 750 Z', fill: '#FA6E92', eyes: [[432, 588, 15.5, 10.2, 4.4], [484, 588, 15.5, 10.2, 4.4]], mouth: 'M 450 608 Q 458 620 466 608' },
+  { id: 'red',    path: 'M 530 750 C 530 610, 600 505, 705 505 C 810 505, 850 610, 850 750 Z', fill: '#F45F78', eyes: [[666, 578, 15.5, 10.2, 4.4], [718, 578, 15.5, 10.2, 4.4]], mouth: 'M 684 598 Q 692 610 700 598' },
 ];
 
 export function InteractiveDoodleScene({
   className = 'w-full h-full',
-  viewBox = '0 0 800 750',
-  preserveAspectRatio = 'xMidYBottom slice',
+  viewBox = '0 40 800 710',
+  preserveAspectRatio = 'xMidYMax slice',
   isExiting = false,
+  isLookingLeft = false,
 }: {
   className?: string;
   viewBox?: string;
   preserveAspectRatio?: string;
   isExiting?: boolean;
+  isLookingLeft?: boolean;
 }) {
   const svgRef = useRef<SVGSVGElement>(null);
-  const [mousePos, setMousePos] = useState({ x: 400, y: 400 });
+  const pupilRefs = useRef<
+    Record<
+      string,
+      {
+        pupil: SVGCircleElement | null;
+        cx: number;
+        cy: number;
+        maxOffset: number;
+        curOx: number;
+        curOy: number;
+      }
+    >
+  >({});
+  const targetMouseRef = useRef({ x: 500, y: 360 });
+  const isLookingLeftRef = useRef(isLookingLeft);
 
   useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => setMousePos({ x: e.clientX, y: e.clientY });
-    window.addEventListener('mousemove', handleMouseMove);
-    return () => window.removeEventListener('mousemove', handleMouseMove);
+    isLookingLeftRef.current = isLookingLeft;
+  }, [isLookingLeft]);
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      targetMouseRef.current = { x: e.clientX, y: e.clientY };
+    };
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
+
+    let frameId = 0;
+    const animate = () => {
+      const svg = svgRef.current;
+      const ctm = svg?.getScreenCTM();
+      let localTarget: DOMPoint | null = null;
+
+      if (svg && ctm && !isLookingLeftRef.current) {
+        const point = svg.createSVGPoint();
+        point.x = targetMouseRef.current.x;
+        point.y = targetMouseRef.current.y;
+        localTarget = point.matrixTransform(ctm.inverse());
+      }
+
+      for (const key of Object.keys(pupilRefs.current)) {
+        const item = pupilRefs.current[key];
+        if (!item.pupil) continue;
+
+        let targetOx = 0;
+        let targetOy = 0;
+
+        if (isLookingLeftRef.current) {
+          // Melirik penuh ke arah kiri saat user mengetik password
+          targetOx = -item.maxOffset;
+          targetOy = 0;
+        } else if (localTarget) {
+          const dx = localTarget.x - item.cx;
+          const dy = localTarget.y - item.cy;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 0) {
+            const angle = Math.atan2(dy, dx);
+            const off = Math.min(item.maxOffset, dist * 0.035);
+            targetOx = Math.cos(angle) * off;
+            targetOy = Math.sin(angle) * off;
+          }
+        }
+
+        // Interpolasi halus 60fps
+        item.curOx += (targetOx - item.curOx) * 0.16;
+        item.curOy += (targetOy - item.curOy) * 0.16;
+
+        item.pupil.setAttribute('cx', String(item.cx + item.curOx));
+        item.pupil.setAttribute('cy', String(item.cy + item.curOy));
+      }
+
+      frameId = window.requestAnimationFrame(animate);
+    };
+
+    frameId = window.requestAnimationFrame(animate);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.cancelAnimationFrame(frameId);
+    };
   }, []);
 
-  const getEyeOffset = (cx: number, cy: number, maxOffset: number) => {
-    const svg = svgRef.current;
-    const ctm = svg?.getScreenCTM();
-    if (!svg || !ctm) return { dx: 0, dy: 0 };
-    const point = svg.createSVGPoint();
-    point.x = mousePos.x;
-    point.y = mousePos.y;
-    const target = point.matrixTransform(ctm.inverse());
-    const deltaX = target.x - cx;
-    const deltaY = target.y - cy;
-    const distance = Math.hypot(deltaX, deltaY);
-    if (distance === 0) return { dx: 0, dy: 0 };
-    const angle = Math.atan2(deltaY, deltaX);
-    const offset = Math.min(maxOffset, distance * 0.04);
-    return { dx: Math.cos(angle) * offset, dy: Math.sin(angle) * offset };
-  };
-
   return (
-    <div className={`w-full h-full flex items-end justify-center bg-white select-none overflow-hidden relative ${className}`}>
+    <div className={`w-full h-full flex items-end justify-center select-none overflow-hidden relative ${className}`}>
       <svg
         ref={svgRef}
         viewBox={viewBox}
@@ -80,26 +136,41 @@ export function InteractiveDoodleScene({
         preserveAspectRatio={preserveAspectRatio}
       >
         {BLOBS.map((blob, index) => (
-          <g key={blob.id} className="doodle-blob" style={{ ['--d' as string]: `${index * 0.06}s` }}>
+          <g key={blob.id} className="doodle-blob">
             <path d={blob.path} fill={blob.fill} />
-            {blob.eyes.map(([cx, cy], eyeIndex) => (
-              <ellipse
-                key={`blush-${eyeIndex}`}
-                cx={cx + (eyeIndex === 0 ? -12 : 12)}
-                cy={cy + 20}
-                rx={10}
-                ry={6}
-                fill="#FF5C8A"
-                opacity={0.35}
-              />
-            ))}
-            <path d={blob.mouth} stroke="#111827" strokeWidth={blob.mouthWidth} strokeLinecap="round" fill="none" />
-            {blob.eyes.map(([cx, cy, radius, maxOffset], eyeIndex) => {
-              const { dx, dy } = getEyeOffset(cx, cy, maxOffset);
+            <path
+              d={blob.mouth}
+              stroke="#111827"
+              strokeWidth={4.2}
+              strokeLinecap="round"
+              fill="none"
+            />
+            {blob.eyes.map(([cx, cy, scleraR, pupilR, maxOffset], eyeIndex) => {
+              const refKey = `${blob.id}-${eyeIndex}`;
               return (
-                <g key={`eye-${eyeIndex}`} className="doodle-eye" style={{ ['--b' as string]: `${(index * 0.37) % 4}s` }}>
-                  <circle cx={cx + dx} cy={cy + dy} r={radius} fill="#111827" />
-                  <circle cx={cx + dx - 1.4} cy={cy + dy - 1.8} r={radius * 0.28} fill="#FFFFFF" />
+                <g
+                  key={`eye-${eyeIndex}`}
+                  className="doodle-eye"
+                  style={{ ['--b' as string]: `${(index * 0.41) % 4.5}s` }}
+                >
+                  <circle cx={cx} cy={cy} r={scleraR} fill="#FFFFFF" />
+                  <circle
+                    ref={(el) => {
+                      const prev = pupilRefs.current[refKey];
+                      pupilRefs.current[refKey] = {
+                        pupil: el,
+                        cx,
+                        cy,
+                        maxOffset,
+                        curOx: prev?.curOx ?? 0,
+                        curOy: prev?.curOy ?? 0,
+                      };
+                    }}
+                    cx={cx}
+                    cy={cy}
+                    r={pupilR}
+                    fill="#0F172A"
+                  />
                 </g>
               );
             })}

@@ -3,6 +3,7 @@ import {
   Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   CheckCircle2,
   Trash2,
   Check,
@@ -24,6 +25,7 @@ import {
   getCurrentDateString,
   getCurrentTimeString,
   formatIndonesianDate,
+  formatIndonesianDateLong,
 } from '../../lib/time-utils.ts';
 import { AppStorage } from '../../lib/storage.ts';
 import { ApiClient } from '../../lib/api-client.ts';
@@ -35,6 +37,7 @@ import {
 } from '../../lib/attendance-status.ts';
 import { Tooltip } from '../ui/tooltip.tsx';
 import { ModernConfirmDialog } from '../common/ModernConfirmDialog.tsx';
+import { showAppToast } from '../leaderboard/PointNotifier.tsx';
 
 interface AttendanceClockTabProps {
   currentUser: User;
@@ -128,7 +131,6 @@ export function AttendanceClockTab({
   // Single Simple Text Box for Logbook
   const [logbookText, setLogbookText] = useState('');
   const [isExistingLog, setIsExistingLog] = useState(false);
-  const [savedSuccessMessage, setSavedSuccessMessage] = useState<string | null>(null);
 
   // Modern dialog confirmation state (no browser alert/confirm popup)
   const [confirmModal, setConfirmModal] = useState<{
@@ -213,7 +215,6 @@ export function AttendanceClockTab({
         setIsExistingLog(false);
       }
     }
-    setSavedSuccessMessage(null);
   }, [selectedDate, currentUser.id]);
 
   const handleLocationUpdate = (coords: Coordinates, dist: number, within: boolean) => {
@@ -500,10 +501,7 @@ export function AttendanceClockTab({
     setDataVersion((v) => v + 1);
     onRefreshData();
 
-    setSavedSuccessMessage(`Logbook tersimpan di tanggal ini!`);
-    setTimeout(() => {
-      setSavedSuccessMessage(null);
-    }, 3000);
+    showAppToast('Logbook tersimpan di tanggal ini!');
   };
 
   const handleDeleteLogbook = () => {
@@ -521,10 +519,7 @@ export function AttendanceClockTab({
         setIsExistingLog(false);
         setDataVersion((v) => v + 1);
         onRefreshData();
-        setSavedSuccessMessage('Catatan logbook berhasil dihapus.');
-        setTimeout(() => {
-          setSavedSuccessMessage(null);
-        }, 3000);
+        showAppToast('Catatan logbook berhasil dihapus.');
         setConfirmModal((prev) => ({ ...prev, isOpen: false }));
       },
     });
@@ -690,22 +685,16 @@ export function AttendanceClockTab({
                   position="top"
                   className="w-full"
                 >
-                  <button
-                    type="button"
-                    disabled
-                    className="w-full py-3 px-4 bg-slate-100 border border-slate-200 text-slate-400 text-xs font-bold rounded-2xl shadow-2xs flex items-center justify-center gap-2 cursor-not-allowed select-none opacity-80"
+                  <div
+                    className={`w-full rounded-2xl px-3 py-2.5 select-none ${
+                      selectedDateApprovedLeave?.category === 'SICK' ? 'bg-rose-50 text-rose-700' : 'bg-sky-50 text-sky-700'
+                    }`}
                   >
-                    {selectedDateApprovedLeave?.category === 'SICK' ? (
-                      <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
-                    ) : (
-                      <CalendarDays className="w-4 h-4 text-sky-500 shrink-0" />
-                    )}
-                    <span>
-                      {selectedDateApprovedLeave?.category === 'SICK'
-                        ? 'Izin Sakit Disetujui • Bebas Absen'
-                        : 'Izin / Cuti Disetujui • Bebas Absen'}
-                    </span>
-                  </button>
+                    <span className="block text-[10px] font-medium opacity-70 mb-0.5">Status</span>
+                    <b className="block text-sm font-extrabold leading-snug">
+                      OFF: {selectedDateApprovedLeave?.category === 'SICK' ? 'Sakit' : 'Cuti / Izin'}
+                    </b>
+                  </div>
                 </Tooltip>
               ) : selectedRecord?.clockInTime ? (
                 (() => {
@@ -733,182 +722,242 @@ export function AttendanceClockTab({
                   const timeParts = rawTime.split(':');
                   const timeShort = timeParts.length >= 2 ? `${timeParts[0]}:${timeParts[1]}` : rawTime;
 
-                  const locationText = isWfh
-                    ? 'Dari Rumah'
+                  const distanceLabel =
+                    selectedRecord.clockInDistanceMeter !== undefined && selectedRecord.clockInDistanceMeter !== null
+                      ? `${Math.round(selectedRecord.clockInDistanceMeter).toLocaleString('id-ID')}m`
+                      : null;
+
+                  const locationMain = isWfh
+                    ? 'WFH'
                     : isDinas
                     ? 'Dinas Luar'
                     : selectedRecord.clockInLocationStatus === 'OUT_OF_RANGE'
-                    ? 'Di Luar Kantor'
-                    : 'Area Kantor';
+                    ? 'Luar Kantor'
+                    : 'Di Kantor';
 
-                  let badgeIcon = <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />;
-                  let badgeBg = 'bg-emerald-100/90 text-emerald-800 border-emerald-300';
-                  let badgeText = 'Hadir WFO';
-
-                  if (isLate) {
-                    badgeIcon = <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />;
-                    badgeBg = 'bg-amber-100/90 text-amber-800 border-amber-300';
-                    if (isWfh) {
-                      badgeText = lateMin > 0 ? `WFH • Terlambat (${formattedLate})` : 'WFH • Terlambat';
-                    } else if (isDinas) {
-                      badgeText = lateMin > 0 ? `Dinas Luar • Terlambat (${formattedLate})` : 'Dinas Luar • Terlambat';
-                    } else {
-                      badgeText = lateMin > 0 ? `Terlambat (${formattedLate})` : 'Terlambat';
-                    }
-                  } else if (isWfh) {
-                    badgeIcon = <CheckCircle2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />;
-                    badgeBg = 'bg-indigo-100/90 text-indigo-800 border-indigo-300';
-                    badgeText = 'WFH';
-                  } else if (isDinas) {
-                    badgeIcon = <CheckCircle2 className="w-3.5 h-3.5 text-purple-600 shrink-0" />;
-                    badgeBg = 'bg-purple-100/90 text-purple-800 border-purple-300';
-                    badgeText = 'Dinas Luar';
-                  }
-
-                  const cardBgClass = isLate
-                    ? 'bg-amber-50/70 border-amber-200'
-                    : isWfh
-                    ? 'bg-indigo-50/70 border-indigo-200'
+                  const locationSub = isWfh
+                    ? 'Rumah'
                     : isDinas
-                    ? 'bg-purple-50/70 border-purple-200'
-                    : 'bg-emerald-50/70 border-emerald-200';
+                    ? 'Di Lokasi'
+                    : selectedRecord.clockInLocationStatus === 'OUT_OF_RANGE'
+                    ? distanceLabel || 'Luar Radius'
+                    : distanceLabel || 'Dalam Radius';
+
+                  const statusMain = isLate ? 'Terlambat' : 'Tepat Waktu';
+                  const statusSub = isLate
+                    ? lateMin > 0
+                      ? formattedLate
+                      : 'Lewat jam'
+                    : isWfh
+                    ? 'Mode WFH'
+                    : 'On-time';
+
+                  const statusBg = isLate
+                    ? 'bg-amber-50/60'
+                    : isWfh
+                    ? 'bg-[#E3EBFB]/55'
+                    : 'bg-emerald-50/60';
+                  const statusLabelClass = isLate
+                    ? 'text-amber-700/80'
+                    : isWfh
+                    ? 'text-[#1E3A8A]/80'
+                    : 'text-emerald-700/80';
+                  const statusDotClass = isLate
+                    ? 'bg-amber-500'
+                    : isWfh
+                    ? 'bg-[#1E3A8A]'
+                    : 'bg-emerald-500';
+                  const statusValueClass = isLate
+                    ? 'text-amber-900'
+                    : isWfh
+                    ? 'text-[#1E3A8A]'
+                    : 'text-emerald-900';
+                  const statusSubClass = isLate
+                    ? 'text-amber-700 font-bold'
+                    : isWfh
+                    ? 'text-[#1E3A8A]/80 font-semibold'
+                    : 'text-emerald-700 font-semibold';
 
                   return (
-                    <div className={`w-full py-2.5 px-3.5 sm:px-4 border rounded-2xl shadow-2xs transition-all ${cardBgClass}`}>
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
-                        {/* Sebelahan: Presensi Masuk & Lokasi */}
-                        <div className="min-w-0 text-left">
-                          <div className="flex items-center flex-wrap gap-1.5 sm:gap-2">
-                            <h4 className="font-bold text-xs sm:text-sm text-slate-900 tracking-tight">
-                              Presensi Masuk ({timeShort} WIB)
-                            </h4>
-                            <span className="text-slate-300 text-xs">•</span>
-                            <div className="flex items-center gap-1 text-[11px] sm:text-xs text-slate-600 font-medium">
-                              <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
-                              <span className="truncate">{locationText}</span>
+                    <div className="w-full text-left">
+                      <div className="rounded-2xl border border-slate-200/90 bg-white overflow-hidden">
+                        <div className="grid grid-cols-3 divide-x divide-slate-200/80">
+                          <div className="p-2.5 sm:p-3 min-w-0">
+                            <div className="flex items-center gap-1 text-[10px] sm:text-[11px] font-medium text-slate-400">
+                              <Clock className="w-3 h-3 shrink-0" />
+                              <span>Masuk</span>
                             </div>
+                            <p className="mt-1 text-sm sm:text-base font-extrabold tracking-tight text-slate-900 leading-none">
+                              {timeShort}
+                            </p>
+                            <p className="mt-1 text-[10px] sm:text-[11px] font-medium text-slate-400">WIB</p>
+                          </div>
+                          <div className="p-2.5 sm:p-3 min-w-0">
+                            <div className="flex items-center gap-1 text-[10px] sm:text-[11px] font-medium text-slate-400">
+                              <MapPin className="w-3 h-3 shrink-0" />
+                              <span>Lokasi</span>
+                            </div>
+                            <p className="mt-1 text-[11px] sm:text-xs font-extrabold text-slate-900 leading-tight truncate" title={locationMain}>
+                              {locationMain}
+                            </p>
+                            <p className="mt-1 text-[10px] sm:text-[11px] font-medium text-slate-400 truncate">
+                              {locationSub}
+                            </p>
+                          </div>
+                          <div className={`p-2.5 sm:p-3 min-w-0 ${statusBg}`}>
+                            <div className={`flex items-center gap-1 text-[10px] sm:text-[11px] font-medium ${statusLabelClass}`}>
+                              <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${statusDotClass}`} />
+                              <span>Status</span>
+                            </div>
+                            <p className={`mt-1 text-[11px] sm:text-xs font-extrabold leading-tight truncate ${statusValueClass}`}>
+                              {statusMain}
+                            </p>
+                            <p className={`mt-1 text-[10px] sm:text-[11px] truncate ${statusSubClass}`}>
+                              {statusSub}
+                            </p>
                           </div>
                         </div>
 
-                        {/* Kolom Kanan / Bawah pada mobile: Badge Status Keterlambatan / Tepat Waktu (Lebar penuh di mobile tanpa space kosong) */}
-                        <div className="w-full sm:w-auto self-stretch sm:self-center shrink-0">
-                          <div className={`flex sm:inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-bold border shadow-2xs w-full sm:w-auto text-center ${badgeBg}`}>
-                            {badgeIcon}
-                            <span>{badgeText}</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Tampilkan Alasan / Catatan Presensi jika ada, atau tombol tulis alasan jika terlambat */}
-                      {isEditingLateReason ? (
-                        <div className="mt-2.5 pt-2 border-t border-amber-200/60 space-y-2 text-left animate-in fade-in duration-200">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-semibold text-amber-950 flex items-center gap-1">
-                              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                              <span>Tulis Alasan Keterlambatan</span>
-                            </span>
-                            <span className="text-[10px] text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded font-medium border border-amber-200/80">
-                              Opsional
-                            </span>
-                          </div>
-                          <textarea
-                            value={editReasonText}
-                            onChange={(e) => setEditReasonText(e.target.value)}
-                            placeholder="Contoh: Terjebak macet di jalan, ban bocor, kendala teknis, dll..."
-                            rows={2}
-                            maxLength={300}
-                            className="w-full text-xs p-2.5 bg-white border border-amber-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-400 text-slate-800 resize-none leading-relaxed"
-                          />
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setIsEditingLateReason(false)}
-                              className="px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
-                            >
-                              Batal
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isSavingLateReason}
-                              onClick={async () => {
-                                setIsSavingLateReason(true);
-                                const trimmed = editReasonText.trim();
-                                const updated: AttendanceRecord = {
-                                  ...selectedRecord,
-                                  notes: trimmed || undefined,
-                                };
-                                AppStorage.saveAttendanceRecord(updated);
-                                try {
-                                  await ApiClient.clockIn({
-                                    id: updated.id,
-                                    user_id: updated.userId,
-                                    pengguna_id: updated.userId,
-                                    date: updated.date,
-                                    clock_in_time: updated.clockInTime,
-                                    clock_in_lat: updated.clockInLat,
-                                    clock_in_lng: updated.clockInLng,
-                                    clock_in_distance_meter: updated.clockInDistanceMeter,
-                                    clock_in_location_status: updated.clockInLocationStatus,
-                                    clock_in_status: updated.clockInStatus,
-                                    clock_in_late_minutes: updated.clockInLateMinutes,
-                                    work_mode: updated.workMode,
-                                    notes: trimmed,
-                                  });
-                                } catch (e) {
-                                  // Fallback offline
-                                } finally {
-                                  setIsSavingLateReason(false);
-                                  setIsEditingLateReason(false);
-                                  setDataVersion((v) => v + 1);
-                                  onRefreshData();
-                                }
-                              }}
-                              className="px-3 py-1 bg-[#1E3A8A] hover:bg-[#172554] text-white text-[11px] font-bold rounded-lg shadow-2xs transition-colors cursor-pointer disabled:opacity-60"
-                            >
-                              {isSavingLateReason ? 'Menyimpan...' : 'Simpan Alasan'}
-                            </button>
-                          </div>
-                        </div>
-                      ) : selectedRecord.notes ? (
-                        <div className="mt-2.5 pt-2 border-t border-slate-200/60 text-[11px] text-slate-600 flex items-start justify-between gap-2 text-left">
-                          <div className="flex items-start gap-1.5 flex-1 min-w-0">
-                            <span className="font-semibold text-slate-700 shrink-0">
-                              {isLate ? 'Alasan Terlambat:' : 'Catatan Presensi:'}
-                            </span>
-                            <span className="text-slate-800 break-words font-medium">{selectedRecord.notes}</span>
-                          </div>
-                          {isLate && (
+                        {/* Dropdown Alasan Keterlambatan Menyatu di Bawah Kartu (Opsi 3 + Opsional gaya Opsi 1) */}
+                        {isLate && (
+                          <>
                             <button
                               type="button"
                               onClick={() => {
-                                setEditReasonText(selectedRecord.notes || '');
-                                setIsEditingLateReason(true);
+                                if (isEditingLateReason) {
+                                  setIsEditingLateReason(false);
+                                } else {
+                                  setEditReasonText(selectedRecord.notes || '');
+                                  setIsEditingLateReason(true);
+                                }
                               }}
-                              className="text-[#1E3A8A] hover:text-[#172554] shrink-0 text-[10px] font-bold hover:underline inline-flex items-center gap-0.5 cursor-pointer ml-1"
-                              title="Ubah alasan keterlambatan"
+                              className="w-full border-t border-slate-200/80 bg-slate-50/60 hover:bg-slate-100/70 px-3.5 py-2.5 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
                             >
-                              <PenLine className="w-3 h-3" />
-                              <span>Ubah</span>
+                              <div className="min-w-0 flex-1">
+                                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
+                                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0" />
+                                  <span>Alasan keterlambatan</span>
+                                </span>
+                                {selectedRecord.notes && !isEditingLateReason && (
+                                  <p className="mt-0.5 pl-3 text-[11px] font-medium text-slate-500 truncate">
+                                    {selectedRecord.notes}
+                                  </p>
+                                )}
+                              </div>
+                              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400 shrink-0">
+                                <span>{selectedRecord.notes ? 'Ubah' : 'Opsional'}</span>
+                                <ChevronDown
+                                  className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${
+                                    isEditingLateReason ? 'rotate-180' : ''
+                                  }`}
+                                />
+                              </span>
                             </button>
-                          )}
-                        </div>
-                      ) : isLate ? (
-                        <div className="mt-2.5 pt-2 border-t border-amber-200/60 flex items-center justify-between text-[11px] text-left">
-                          <span className="text-amber-800/90 italic text-[11px]">Belum ada alasan keterlambatan</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditReasonText('');
-                              setIsEditingLateReason(true);
-                            }}
-                            className="text-[#1E3A8A] hover:text-[#172554] font-bold inline-flex items-center gap-1 hover:underline cursor-pointer"
-                          >
-                            <PenLine className="w-3 h-3" />
-                            <span>+ Tulis Alasan</span>
-                          </button>
-                        </div>
-                      ) : null}
 
+                            {isEditingLateReason && (
+                              <div className="border-t border-slate-100 bg-slate-50/40 p-3 space-y-2.5 text-left animate-in fade-in duration-150">
+                                <textarea
+                                  value={editReasonText}
+                                  onChange={(e) => setEditReasonText(e.target.value)}
+                                  placeholder="Contoh: Terjebak macet di jalan, kendala teknis..."
+                                  rows={2}
+                                  maxLength={300}
+                                  className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#1E3A8A] focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/10 resize-none leading-relaxed"
+                                />
+                                <div className="flex items-center justify-between gap-2">
+                                  <button
+                                    type="button"
+                                    disabled={isSavingLateReason || (!selectedRecord.notes && !editReasonText.trim())}
+                                    onClick={async () => {
+                                      if (!selectedRecord.notes) {
+                                        setEditReasonText('');
+                                        setIsEditingLateReason(false);
+                                        return;
+                                      }
+                                      setIsSavingLateReason(true);
+                                      const updated: AttendanceRecord = {
+                                        ...selectedRecord,
+                                        notes: undefined,
+                                      };
+                                      AppStorage.saveAttendanceRecord(updated);
+                                      try {
+                                        await ApiClient.clockIn({
+                                          id: updated.id,
+                                          user_id: updated.userId,
+                                          pengguna_id: updated.userId,
+                                          date: updated.date,
+                                          clock_in_time: updated.clockInTime,
+                                          clock_in_lat: updated.clockInLat,
+                                          clock_in_lng: updated.clockInLng,
+                                          clock_in_distance_meter: updated.clockInDistanceMeter,
+                                          clock_in_location_status: updated.clockInLocationStatus,
+                                          clock_in_status: updated.clockInStatus,
+                                          clock_in_late_minutes: updated.clockInLateMinutes,
+                                          work_mode: updated.workMode,
+                                          notes: '',
+                                        });
+                                      } catch (e) {
+                                        // Fallback offline
+                                      } finally {
+                                        setEditReasonText('');
+                                        setIsSavingLateReason(false);
+                                        setIsEditingLateReason(false);
+                                        setDataVersion((v) => v + 1);
+                                        onRefreshData();
+                                        showAppToast('Alasan keterlambatan dihapus.');
+                                      }
+                                    }}
+                                    className="px-2 py-1 text-xs font-semibold text-rose-500 hover:text-rose-700 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                  >
+                                    Hapus
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isSavingLateReason}
+                                    onClick={async () => {
+                                      setIsSavingLateReason(true);
+                                      const trimmed = editReasonText.trim();
+                                      const updated: AttendanceRecord = {
+                                        ...selectedRecord,
+                                        notes: trimmed || undefined,
+                                      };
+                                      AppStorage.saveAttendanceRecord(updated);
+                                      try {
+                                        await ApiClient.clockIn({
+                                          id: updated.id,
+                                          user_id: updated.userId,
+                                          pengguna_id: updated.userId,
+                                          date: updated.date,
+                                          clock_in_time: updated.clockInTime,
+                                          clock_in_lat: updated.clockInLat,
+                                          clock_in_lng: updated.clockInLng,
+                                          clock_in_distance_meter: updated.clockInDistanceMeter,
+                                          clock_in_location_status: updated.clockInLocationStatus,
+                                          clock_in_status: updated.clockInStatus,
+                                          clock_in_late_minutes: updated.clockInLateMinutes,
+                                          work_mode: updated.workMode,
+                                          notes: trimmed,
+                                        });
+                                      } catch (e) {
+                                        // Fallback offline
+                                      } finally {
+                                        setIsSavingLateReason(false);
+                                        setIsEditingLateReason(false);
+                                        setDataVersion((v) => v + 1);
+                                        onRefreshData();
+                                        showAppToast(trimmed ? 'Alasan keterlambatan tersimpan.' : 'Alasan keterlambatan dihapus.');
+                                      }
+                                    }}
+                                    className="rounded-full bg-[#1E3A8A] hover:bg-[#172554] px-3.5 py-1 text-xs font-bold text-white transition-colors cursor-pointer disabled:opacity-60"
+                                  >
+                                    {isSavingLateReason ? 'Menyimpan...' : 'Simpan'}
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </div>
                     </div>
                   );
                 })()
@@ -980,69 +1029,75 @@ export function AttendanceClockTab({
             </div>
           </div>
 
-          {/* BAGIAN LOGBOOK SIMPEL: 1 Text Box Saja dengan Tombol Simpan Perubahan (Indigo) & Hapus di Kanan */}
-          <div className="pt-4 mt-4 border-t border-slate-100 space-y-2.5">
-            {/* Header Tanggal Terpilih (Tanpa badge Hari Ini dan tanpa badge Hadir) */}
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-slate-800">
-                Logbook {formatIndonesianDate(selectedDate)}
-              </span>
-            </div>
-
-            {/* Satu Text Box Simpel Saja (Tersimpan Langsung di Sini Tanpa Makan Tempat) */}
-            <textarea
-              rows={3}
-              value={logbookText}
-              onChange={(e) => setLogbookText(e.target.value)}
-              placeholder="Tulis apa yang dikerjakan pada tanggal ini..."
-              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-400 focus:bg-white transition-all resize-none shadow-2xs placeholder:text-slate-400"
-            />
-
-            {/* Tombol Aksi Logbook: Sama Ukuran & Tanpa Space Kosong */}
-            <div className="pt-1 w-full">
-              {isExistingLog ? (
-                <div className="grid grid-cols-2 gap-2.5 w-full">
-                  <button
-                    type="button"
-                    onClick={handleDeleteLogbook}
-                    className="w-full py-2.5 px-3 bg-rose-50 hover:bg-rose-100 active:scale-[0.98] text-rose-700 text-xs font-bold rounded-xl border border-rose-200 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
-                  >
-                    <Trash2 className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                    <span className="truncate">Hapus Logbook</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSaveLogbook}
-                    className="w-full py-2.5 px-3 bg-blue-50 hover:bg-blue-100 active:scale-[0.98] text-[#1E3A8A] text-xs font-bold rounded-xl border border-blue-200 shadow-2xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Check className="w-4 h-4 text-[#1E3A8A] shrink-0" />
-                    <span className="truncate">Simpan Perubahan</span>
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleSaveLogbook}
-                  className="w-full py-2.5 px-4 bg-blue-50 hover:bg-blue-100 active:scale-[0.98] text-[#1E3A8A] text-xs font-bold rounded-xl border border-blue-200 shadow-2xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Check className="w-4 h-4 text-[#1E3A8A] shrink-0" />
-                  <span>Simpan Logbook</span>
-                </button>
-              )}
-            </div>
-
-            {/* Pesan Sukses Ringkas */}
-            {savedSuccessMessage && (
-              <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold flex items-center gap-1.5 animate-fadeIn">
-                <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                <span>{savedSuccessMessage}</span>
+          {/* BAGIAN LOGBOOK HARIAN (Sama dengan Beranda) */}
+          <div className="pt-5 mt-5">
+            <div className="rounded-3xl border border-slate-200 bg-slate-50/60 p-4">
+              <div className="flex items-center justify-between gap-3 mb-3">
+                <label htmlFor="clock-logbook-textarea" className="block text-base font-extrabold text-slate-900 leading-tight">
+                  Logbook Harian
+                </label>
+                <p className="text-xs font-semibold text-slate-500 text-right">{formatIndonesianDateLong(selectedDate)}</p>
               </div>
-            )}
+
+              <textarea
+                id="clock-logbook-textarea"
+                value={logbookText}
+                onChange={(e) => setLogbookText(e.target.value)}
+                disabled={isOffSelectedDate}
+                placeholder={
+                  isOffSelectedDate
+                    ? `Status tanggal ini OFF (${selectedDateApprovedLeave?.category === 'SICK' ? 'Sakit' : 'Cuti / Izin'}) — Tidak perlu mengisi logbook.`
+                    : "Tulis ringkasan aktivitas / tugas pekerjaan Anda untuk tanggal terpilih..."
+                }
+                className={`w-full h-28 p-3 text-sm leading-relaxed text-slate-800 bg-white rounded-2xl border border-slate-200 focus:ring-2 focus:ring-[#1E3A8A] resize-none outline-none placeholder:text-slate-400 ${
+                  isOffSelectedDate ? 'opacity-60 cursor-not-allowed text-slate-500 bg-slate-100' : ''
+                }`}
+              />
+
+              <div className="mt-3">
+                {isOffSelectedDate ? (
+                  <Tooltip
+                    content={`Status tanggal ini OFF (${selectedDateApprovedLeave?.category === 'SICK' ? 'Sakit' : 'Cuti / Izin'}). Pengisian logbook dinonaktifkan.`}
+                    position="top"
+                    className="w-full"
+                  >
+                    <button
+                      type="button"
+                      disabled
+                      className="w-full py-2.5 px-4 bg-slate-100 text-slate-400 text-xs font-bold rounded-full cursor-not-allowed select-none opacity-70"
+                    >
+                      Logbook Tidak Aktif (OFF)
+                    </button>
+                  </Tooltip>
+                ) : (
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 text-xs font-semibold">
+                      {isExistingLog && (
+                        <button
+                          type="button"
+                          onClick={handleDeleteLogbook}
+                          className="text-rose-500 hover:text-rose-700 transition-colors cursor-pointer"
+                        >
+                          Hapus
+                        </button>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleSaveLogbook}
+                      className="py-2.5 px-7 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.99] text-white text-xs font-bold rounded-full transition-all cursor-pointer"
+                    >
+                      Simpan
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
 
         {/* CARD KANAN: STATUS GEOFENCE RADAR (Mengisi 100% tinggi penuh sama dengan Kalender) */}
-        <div className="h-full flex flex-col min-h-[460px] sm:min-h-[500px] lg:min-h-0">
+        <div className="h-full flex flex-col min-h-[340px] sm:min-h-[440px] lg:min-h-0">
           <GeolocationWidget
             officeConfig={officeConfig}
             onLocationVerified={handleLocationUpdate}

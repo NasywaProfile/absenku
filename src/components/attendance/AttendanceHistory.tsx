@@ -524,7 +524,7 @@ export function AttendanceHistory({
           statusBadge: statusText,
           statusColor: statusColor as any,
           locationBadge: locBadgeText,
-          locationColor: isWfh ? 'indigo' : isBusinessTrip ? 'purple' : isOutOfRangeCol ? 'rose' : 'emerald',
+          locationColor: isWfh ? 'indigo' : isBusinessTrip ? 'purple' : isOutOfRangeCol ? 'amber' : 'emerald',
           logbookTasks: tasks,
           notes: notes,
           lateReason: lateReason,
@@ -1345,187 +1345,16 @@ export function AttendanceHistory({
     <div className={`space-y-4 font-sans antialiased ${isFullscreen ? 'fixed inset-0 z-50 bg-[#F8FAFC] p-4 sm:p-8 overflow-y-auto' : ''}`}>
       
       {/* TOOLBAR FILTERS */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs relative z-10 p-2.5 sm:p-3.5">
-        {/* TAMPILAN DESKTOP & TABLET (1 Baris Horisontal sesuai Referensi) */}
-        <div className="hidden md:flex md:items-center md:gap-3 w-full">
-          {/* 1. Fullscreen / Zoom Toggle */}
-          <Tooltip content={isFullscreen ? 'Keluar dari layar penuh' : 'Buka tampilan layar penuh'} position="bottom">
-            <button
-              type="button"
-              onClick={() => setIsFullscreen(!isFullscreen)}
-              className="h-10 w-10 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-full transition-colors cursor-pointer shrink-0 border border-slate-200 bg-slate-50 flex items-center justify-center"
-              aria-label={isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}
-            >
-              {isFullscreen ? <Minimize2 className="w-4.5 h-4.5" /> : <Maximize2 className="w-4.5 h-4.5" />}
-            </button>
-          </Tooltip>
-
-          {/* 2. Pilih Tanggal Dropdown */}
-          <div className="relative shrink-0">
-            <Tooltip content="Pilih atau cari berdasarkan tanggal spesifik" position="bottom" disabled={dateFilterOpen}>
-              <button
-                type="button"
-                onClick={() => setDateFilterOpen(!dateFilterOpen)}
-                className={`h-9 px-3 flex items-center justify-center gap-1.5 font-bold text-xs rounded-xl transition-all cursor-pointer shadow-2xs whitespace-nowrap shrink-0 border ${
-                  specificDateFilter || filterType !== 'ALL'
-                    ? 'bg-blue-50 border-blue-300 text-[#1E3A8A] ring-1 ring-blue-300/40'
-                    : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
-                }`}
-              >
-                <Calendar className="w-3.5 h-3.5 text-[#1E3A8A] shrink-0" />
-                <span>
-                  {specificDateFilter
-                    ? `Tanggal: ${specificDateFilter.split('-').reverse().join('/')}`
-                    : 'Pilih Tanggal'}
-                </span>
-                <ChevronDown
-                  className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 shrink-0 ${
-                    dateFilterOpen ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
-            </Tooltip>
-
-            {/* Dropdown menu */}
-            {dateFilterOpen && (
-              <>
-                <div
-                  className="fixed inset-0 z-30"
-                  onClick={() => setDateFilterOpen(false)}
-                />
-                <div className="absolute left-0 mt-2 w-64 bg-white rounded-2xl border border-slate-200  p-3 z-40 text-xs animate-in fade-in zoom-in-95 duration-150 space-y-2.5">
-                  <div>
-                    <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                      Cari Berdasarkan Tanggal
-                    </label>
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="date"
-                        value={specificDateFilter}
-                        onChange={(e) => {
-                          setSpecificDateFilter(e.target.value);
-                        }}
-                        className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-50 font-medium cursor-pointer"
-                      />
-                      {specificDateFilter && (
-                        <button
-                          type="button"
-                          onClick={() => setSpecificDateFilter('')}
-                          className="px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer whitespace-nowrap"
-                          title="Hapus Tanggal"
-                        >
-                          Reset
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="border-t border-slate-100 pt-1" />
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                    Urutan Tanggal
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSortOrder('DESC');
-                      setDateFilterOpen(false);
-                    }}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
-                      sortOrder === 'DESC' ? 'bg-slate-100 text-slate-900 font-bold' : 'text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    Terbaru ke Terlama
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSortOrder('ASC');
-                      setDateFilterOpen(false);
-                    }}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
-                      sortOrder === 'ASC' ? 'bg-slate-100 text-slate-900 font-bold' : 'text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    Terlama ke Terbaru
-                  </button>
-
-                  <div className="border-t border-slate-100 pt-1" />
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                    Filter Hari
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFilterType('ALL');
-                      setSpecificDateFilter('');
-                      setDateFilterOpen(false);
-                    }}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
-                      filterType === 'ALL' && !specificDateFilter ? 'bg-slate-100 text-slate-900 font-bold' : 'text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    Semua Tanggal
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFilterType('WORKDAY');
-                      setDateFilterOpen(false);
-                    }}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
-                      filterType === 'WORKDAY' ? 'bg-slate-100 text-slate-900 font-bold' : 'text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    Hanya Hari Kerja (Senin - Jumat)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFilterType('HOLIDAY');
-                      setDateFilterOpen(false);
-                    }}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
-                      filterType === 'HOLIDAY' ? 'bg-slate-100 text-slate-900 font-bold' : 'text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    Hanya Hari Libur (Sabtu - Minggu)
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-
-          {/* 3. Search Bar (Tengah, Flex-1) */}
-          <Tooltip content="Cari riwayat presensi berdasarkan nama, status, lokasi, atau tanggal" position="bottom" className="flex-1">
-            <div className="relative flex items-center w-full">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari riwayat presensi..."
-                className="h-10 pl-10 pr-8 w-full bg-[#F8FAFC] hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-800 placeholder-slate-400 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all font-medium"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 text-slate-400 hover:text-slate-600 cursor-pointer p-0.5"
-                  title="Hapus pencarian"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          </Tooltip>
-
-          {/* 4. Tab Switcher Presensi Tim & Presensi Saya */}
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs relative z-20 p-3 sm:p-3.5">
+        {/* TAMPILAN DESKTOP & TABLET (Opsi 2: Scope Kiri + Search & Tanggal Menyatu + Aksi Kanan) */}
+        <div className="hidden md:flex md:items-center md:justify-between md:gap-3 w-full">
+          {/* 1. Tab Switcher Presensi Tim & Presensi Saya (Kiri) */}
           {currentUser.role !== 'SUPER_ADMIN' && (
-            <div className="inline-flex items-center p-0.5 bg-slate-100/90 rounded-xl border border-slate-200/90 h-9 text-xs font-semibold shrink-0">
+            <div className="inline-flex items-center p-1 bg-slate-100 rounded-full h-10 text-xs font-bold shrink-0">
               <button
                 type="button"
                 onClick={() => setViewMode('matrix')}
-                className={`h-8 px-3 rounded-lg transition-all cursor-pointer whitespace-nowrap flex items-center justify-center text-center font-bold text-xs ${
+                className={`h-8 px-3.5 rounded-full transition-all cursor-pointer whitespace-nowrap flex items-center justify-center ${
                   viewMode === 'matrix'
                     ? 'bg-[#1E3A8A] text-white shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -1536,7 +1365,7 @@ export function AttendanceHistory({
               <button
                 type="button"
                 onClick={() => setViewMode('classic')}
-                className={`h-8 px-3 rounded-lg transition-all cursor-pointer whitespace-nowrap flex items-center justify-center text-center font-bold text-xs ${
+                className={`h-8 px-3.5 rounded-full transition-all cursor-pointer whitespace-nowrap flex items-center justify-center ${
                   viewMode === 'classic'
                     ? 'bg-[#1E3A8A] text-white shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -1547,17 +1376,192 @@ export function AttendanceHistory({
             </div>
           )}
 
-          {/* 5. Icon Export Spreadsheet */}
-          <Tooltip content="Ekspor seluruh rekap presensi tim ke dokumen spreadsheet (.CSV)" position="bottom">
-            <button
-              type="button"
-              onClick={handleExport}
-              aria-label="Ekspor Rekap Spreadsheet"
-              className="h-10 w-10 bg-[#1E3A8A] hover:bg-[#172554] text-white rounded-xl transition-all shadow-2xs cursor-pointer shrink-0 flex items-center justify-center active:scale-95 border border-[#1E3A8A]"
-            >
-              <FileSpreadsheet className="w-4 h-4" />
-            </button>
-          </Tooltip>
+          {/* 2. Search Bar & Pilih Tanggal Menyatu (Tengah, Flex-1) */}
+          <div className="flex-1 min-w-0 flex items-center h-10 bg-[#F8FAFC] hover:bg-white focus-within:bg-white border border-slate-200 focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100 rounded-full pl-3.5 pr-1.5 transition-all">
+            <div className="relative flex items-center flex-1 min-w-0">
+              <Search className="w-4 h-4 text-slate-400 shrink-0 mr-2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari riwayat presensi..."
+                className="w-full bg-transparent text-xs sm:text-sm text-slate-800 placeholder-slate-400 outline-none font-medium pr-6"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-1 text-slate-400 hover:text-slate-600 cursor-pointer p-0.5"
+                  title="Hapus pencarian"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <span className="w-px h-5 bg-slate-200 mx-2 shrink-0" />
+
+            {/* Pilih Tanggal Dropdown di dalam kapsul */}
+            <div className="relative shrink-0">
+              <Tooltip content="Pilih atau filter berdasarkan tanggal" position="bottom" disabled={dateFilterOpen}>
+                <button
+                  type="button"
+                  onClick={() => setDateFilterOpen(!dateFilterOpen)}
+                  className={`h-7 px-2.5 flex items-center justify-center gap-1.5 font-bold text-xs rounded-full transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                    specificDateFilter || filterType !== 'ALL'
+                      ? 'bg-blue-50 text-[#1E3A8A]'
+                      : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <Calendar className="w-3.5 h-3.5 text-[#1E3A8A] shrink-0" />
+                  <span>
+                    {specificDateFilter
+                      ? specificDateFilter.split('-').reverse().join('/')
+                      : 'Tanggal'}
+                  </span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 shrink-0 ${
+                      dateFilterOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+              </Tooltip>
+
+              {/* Dropdown menu */}
+              {dateFilterOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-30"
+                    onClick={() => setDateFilterOpen(false)}
+                  />
+                  <div className="absolute right-0 mt-2.5 w-64 bg-white rounded-2xl border border-slate-200 shadow-lg p-3 z-40 text-xs animate-in fade-in zoom-in-95 duration-150 space-y-2.5">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                        Cari Berdasarkan Tanggal
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="date"
+                          value={specificDateFilter}
+                          onChange={(e) => {
+                            setSpecificDateFilter(e.target.value);
+                          }}
+                          className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-50 font-medium cursor-pointer"
+                        />
+                        {specificDateFilter && (
+                          <button
+                            type="button"
+                            onClick={() => setSpecificDateFilter('')}
+                            className="px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer whitespace-nowrap"
+                            title="Hapus Tanggal"
+                          >
+                            Reset
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="border-t border-slate-100 pt-1" />
+                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                      Urutan Tanggal
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSortOrder('DESC');
+                        setDateFilterOpen(false);
+                      }}
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
+                        sortOrder === 'DESC' ? 'bg-slate-100 text-slate-900 font-bold' : 'text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      Terbaru ke Terlama
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSortOrder('ASC');
+                        setDateFilterOpen(false);
+                      }}
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
+                        sortOrder === 'ASC' ? 'bg-slate-100 text-slate-900 font-bold' : 'text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      Terlama ke Terbaru
+                    </button>
+
+                    <div className="border-t border-slate-100 pt-1" />
+                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                      Filter Hari
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFilterType('ALL');
+                        setSpecificDateFilter('');
+                        setDateFilterOpen(false);
+                      }}
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
+                        filterType === 'ALL' && !specificDateFilter ? 'bg-slate-100 text-slate-900 font-bold' : 'text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      Semua Tanggal
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFilterType('WORKDAY');
+                        setDateFilterOpen(false);
+                      }}
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
+                        filterType === 'WORKDAY' ? 'bg-slate-100 text-slate-900 font-bold' : 'text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      Hanya Hari Kerja (Senin - Jumat)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFilterType('HOLIDAY');
+                        setDateFilterOpen(false);
+                      }}
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
+                        filterType === 'HOLIDAY' ? 'bg-slate-100 text-slate-900 font-bold' : 'text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      Hanya Hari Libur (Sabtu - Minggu)
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* 3. Aksi Kanan: Export Pill + Layar Penuh */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Tooltip content="Ekspor seluruh rekap presensi tim ke dokumen spreadsheet (.CSV)" position="bottom">
+              <button
+                type="button"
+                onClick={handleExport}
+                aria-label="Ekspor Rekap Spreadsheet"
+                className="h-10 px-4 bg-[#1E3A8A] hover:bg-[#172554] text-white text-xs font-bold rounded-full transition-all shadow-2xs cursor-pointer shrink-0 inline-flex items-center justify-center gap-1.5 active:scale-95"
+              >
+                <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                <span>Export</span>
+              </button>
+            </Tooltip>
+
+            <Tooltip content={isFullscreen ? 'Keluar dari layar penuh' : 'Buka tampilan layar penuh'} position="bottom">
+              <button
+                type="button"
+                onClick={() => setIsFullscreen(!isFullscreen)}
+                className="h-10 w-10 text-slate-600 hover:text-slate-900 hover:bg-slate-200/80 rounded-full transition-colors cursor-pointer shrink-0 bg-slate-100 flex items-center justify-center"
+                aria-label={isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}
+              >
+                {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+              </button>
+            </Tooltip>
+          </div>
         </div>
 
         {/* TAMPILAN MOBILE (Tetap seperti sebelumnya) */}
@@ -1792,23 +1796,23 @@ export function AttendanceHistory({
 
       {/* VIEW UTAMA 1: TAMPILAN KEHADIRAN TIM */}
       {viewMode === 'matrix' ? (
-        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden select-none">
+        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden select-none">
           <div className="overflow-x-auto custom-scrollbar">
             <table className="w-full border-collapse text-left text-xs min-w-max">
               {/* TABLE HEADER */}
               <thead>
-                <tr className="border-b border-slate-200/80 bg-white text-slate-600 font-semibold text-xs">
+                <tr className="border-b border-slate-200 bg-slate-50/80 text-slate-700 font-bold text-xs">
                   {/* Kolom Tanggal (Bahasa Indonesia) */}
-                  <th className="py-3.5 px-4 font-semibold text-slate-600 whitespace-nowrap min-w-[130px]">Tanggal</th>
+                  <th className="py-3 px-4 font-bold text-slate-700 whitespace-nowrap min-w-[130px]">Tanggal</th>
 
                   {/* Kolom Presensi Masuk (Summary pill) */}
-                  <th className="py-3.5 px-4 font-semibold text-slate-600 whitespace-nowrap min-w-[160px]">Presensi Masuk</th>
+                  <th className="py-3 px-4 font-bold text-slate-700 whitespace-nowrap min-w-[160px]">Presensi Masuk</th>
 
                   {/* Kolom Keterangan Lokasi */}
-                  <th className="py-3.5 px-4 font-semibold text-slate-600 whitespace-nowrap min-w-[170px]">Keterangan Lokasi</th>
+                  <th className="py-3 px-4 font-bold text-slate-700 whitespace-nowrap min-w-[170px]">Keterangan Lokasi</th>
 
                   {/* Kolom Cuti / Sakit / Izin */}
-                  <th className="py-3.5 px-4 font-semibold text-slate-600 whitespace-nowrap min-w-[180px]">Cuti / Sakit / Izin</th>
+                  <th className="py-3 px-4 font-bold text-slate-700 whitespace-nowrap min-w-[180px]">Cuti / Sakit / Izin</th>
 
                   {/* Kolom Tiap Karyawan (Dinamis dari Karyawan Terdaftar) */}
                   {employeeColumns.length === 0 ? (
@@ -2181,21 +2185,21 @@ export function AttendanceHistory({
       ) : (
         /* VIEW UTAMA 2: TAMPILAN PRESENSI PRIBADI (Desain Biru Navy & 10 Data Teratas) */
         <div className="space-y-4">
-          {/* Header Ringkasan Profil Karyawan & KPI Personal */}
-          <div className="bg-white rounded-3xl p-4 sm:p-5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-4">
-            {/* Profil Karyawan (Avatar, Nama + Button Spreadsheet di sebelah Nama, Divisi) */}
-            <div className="flex items-center gap-3.5 shrink-0">
+          {/* Header Ringkasan Profil Karyawan & Filter Kategori (Opsi 1: Segmented Capsule Bar) */}
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs px-4 py-3 sm:px-5 sm:py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+            {/* Profil Karyawan */}
+            <div className="flex items-center gap-3 shrink-0">
               <img
                 src={currentUser.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=120&q=80'}
                 alt={currentUser.name}
                 onClick={() => setSimpleProfilePopup({ name: currentUser.name, avatar: currentUser.avatar })}
-                className="w-12 h-12 rounded-2xl object-cover ring-2 ring-slate-100 shadow-2xs shrink-0 cursor-pointer hover:ring-2 hover:ring-blue-300 transition-all"
+                className="w-11 h-11 rounded-2xl object-cover ring-2 ring-slate-100 shadow-2xs shrink-0 cursor-pointer hover:ring-2 hover:ring-blue-300 transition-all"
                 title="Lihat Foto Profil"
               />
               <div>
                 <h3
                   onClick={() => setSimpleProfilePopup({ name: currentUser.name, avatar: currentUser.avatar })}
-                  className="font-extrabold text-slate-900 hover:text-[#1E3A8A] transition-colors text-sm sm:text-base leading-snug cursor-pointer"
+                  className="font-extrabold text-slate-900 hover:text-[#1E3A8A] transition-colors text-sm sm:text-[15px] leading-tight cursor-pointer"
                 >
                   {currentUser.name}
                 </h3>
@@ -2205,102 +2209,93 @@ export function AttendanceHistory({
               </div>
             </div>
 
-            {/* Category Filter Pills (dengan jumlah total angka riwayat per kategori) */}
-            <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto max-w-full pb-1 sm:pb-0 scrollbar-none">
-              <Tooltip content="Tampilkan semua riwayat presensi pribadi" position="top">
-                <button
-                  type="button"
-                  onClick={() => setPersonalCategoryFilter('ALL')}
-                  className={`px-3 py-1.5 rounded-full text-xs whitespace-nowrap transition-all cursor-pointer shrink-0 ${
-                    personalCategoryFilter === 'ALL'
-                      ? 'bg-[#1E3A8A] text-white font-bold shadow-2xs'
-                      : 'bg-blue-50/80 text-[#1E3A8A] hover:bg-blue-100 border border-blue-200/60 font-semibold'
-                  }`}
-                >
-                  Semua ({personalCategoryCounts.all})
-                </button>
-              </Tooltip>
-
-              <Tooltip content="Filter riwayat permohonan izin dan cuti kerja" position="top">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPersonalCategoryFilter(personalCategoryFilter === 'LEAVE' ? 'ALL' : 'LEAVE')
-                  }
-                  className={`px-3 py-1.5 rounded-full text-xs whitespace-nowrap transition-all cursor-pointer shrink-0 ${
-                    personalCategoryFilter === 'LEAVE'
-                      ? 'bg-[#1E3A8A] text-white font-bold shadow-2xs'
-                      : 'bg-blue-50/80 text-[#1E3A8A] hover:bg-blue-100 border border-blue-200/60 font-semibold'
-                  }`}
-                >
-                  Izin / Cuti ({personalCategoryCounts.leave})
-                </button>
-              </Tooltip>
-
-              <Tooltip content="Filter riwayat Work From Home (WFH)" position="top">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPersonalCategoryFilter(personalCategoryFilter === 'WFH' ? 'ALL' : 'WFH')
-                  }
-                  className={`px-3 py-1.5 rounded-full text-xs whitespace-nowrap transition-all cursor-pointer shrink-0 ${
-                    personalCategoryFilter === 'WFH'
-                      ? 'bg-[#1E3A8A] text-white font-bold shadow-2xs'
-                      : 'bg-blue-50/80 text-[#1E3A8A] hover:bg-blue-100 border border-blue-200/60 font-semibold'
-                  }`}
-                >
-                  WFH ({personalCategoryCounts.wfh})
-                </button>
-              </Tooltip>
-
-              <Tooltip content="Filter riwayat presensi karena sakit" position="top">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPersonalCategoryFilter(personalCategoryFilter === 'SICK' ? 'ALL' : 'SICK')
-                  }
-                  className={`px-3 py-1.5 rounded-full text-xs whitespace-nowrap transition-all cursor-pointer shrink-0 ${
-                    personalCategoryFilter === 'SICK'
-                      ? 'bg-[#1E3A8A] text-white font-bold shadow-2xs'
-                      : 'bg-blue-50/80 text-[#1E3A8A] hover:bg-blue-100 border border-blue-200/60 font-semibold'
-                  }`}
-                >
-                  Sakit ({personalCategoryCounts.sick})
-                </button>
-              </Tooltip>
-
-              <Tooltip content="Filter riwayat tugas dinas luar kantor" position="top">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPersonalCategoryFilter(
-                      personalCategoryFilter === 'BUSINESS_TRIP' ? 'ALL' : 'BUSINESS_TRIP'
-                    )
-                  }
-                  className={`px-3 py-1.5 rounded-full text-xs whitespace-nowrap transition-all cursor-pointer shrink-0 ${
-                    personalCategoryFilter === 'BUSINESS_TRIP'
-                      ? 'bg-[#1E3A8A] text-white font-bold shadow-2xs'
-                      : 'bg-blue-50/80 text-[#1E3A8A] hover:bg-blue-100 border border-blue-200/60 font-semibold'
-                  }`}
-                >
-                  Dinas Luar ({personalCategoryCounts.businessTrip})
-                </button>
-              </Tooltip>
+            {/* Segmented Capsule Filter Kategori */}
+            <div className="flex w-full lg:w-auto lg:inline-flex items-center gap-1 rounded-full bg-slate-100/90 p-1 overflow-x-auto max-w-full scrollbar-none">
+              {(
+                [
+                  {
+                    key: 'ALL',
+                    label: 'Semua',
+                    count: personalCategoryCounts.all,
+                    tooltip: 'Tampilkan semua riwayat presensi pribadi',
+                  },
+                  {
+                    key: 'LEAVE',
+                    label: 'Izin / Cuti',
+                    count: personalCategoryCounts.leave,
+                    tooltip: 'Filter riwayat permohonan izin dan cuti kerja',
+                  },
+                  {
+                    key: 'WFH',
+                    label: 'WFH',
+                    count: personalCategoryCounts.wfh,
+                    tooltip: 'Filter riwayat Work From Home (WFH)',
+                  },
+                  {
+                    key: 'SICK',
+                    label: 'Sakit',
+                    count: personalCategoryCounts.sick,
+                    tooltip: 'Filter riwayat presensi karena sakit',
+                  },
+                  {
+                    key: 'BUSINESS_TRIP',
+                    label: 'Dinas Luar',
+                    count: personalCategoryCounts.businessTrip,
+                    tooltip: 'Filter riwayat tugas dinas luar kantor',
+                  },
+                ] as const
+              ).map((tab) => {
+                const isActive = personalCategoryFilter === tab.key;
+                return (
+                  <Tooltip key={tab.key} content={tab.tooltip} position="top">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPersonalCategoryFilter(
+                          tab.key === 'ALL'
+                            ? 'ALL'
+                            : personalCategoryFilter === tab.key
+                            ? 'ALL'
+                            : tab.key
+                        )
+                      }
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs whitespace-nowrap transition-all cursor-pointer shrink-0 ${
+                        isActive
+                          ? 'bg-[#1E3A8A] text-white font-bold shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900 font-semibold'
+                      }`}
+                    >
+                      <span>{tab.label}</span>
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                          isActive
+                            ? 'bg-white/20 text-white'
+                            : tab.count === 0
+                            ? 'bg-slate-200/70 text-slate-400'
+                            : 'bg-white text-slate-700'
+                        }`}
+                      >
+                        {tab.count}
+                      </span>
+                    </button>
+                  </Tooltip>
+                );
+              })}
             </div>
           </div>
 
-          {/* TABLE ABSENSI PRIBADI (Desain Sesuai Kehadiran Tim, Jam Pulang & Lokasi Dihapus) */}
-          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden select-none">
+          {/* TABLE ABSENSI PRIBADI (Desain Seragam Semua Tabel) */}
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden select-none">
             <div className="overflow-x-auto custom-scrollbar">
               <table className="w-full border-collapse text-left text-xs min-w-[640px]">
                 {/* TABLE HEADER */}
                 <thead>
-                  <tr className="border-b border-slate-200/80 bg-white text-slate-600 font-semibold text-xs">
-                    <th className="py-3 px-4 font-semibold text-slate-600 w-28">Tanggal</th>
-                    <th className="py-3 px-4 font-semibold text-slate-600 w-36">Presensi Masuk</th>
-                    <th className="py-3 px-4 font-semibold text-slate-600 w-36">Keterangan Lokasi</th>
-                    <th className="py-3 px-4 font-semibold text-slate-600 text-center w-32">Status Kehadiran</th>
-                    <th className="py-3 px-4 font-semibold text-slate-600 min-w-[200px]">Catatan / Tugas</th>
+                  <tr className="border-b border-slate-200 bg-slate-50/80 text-slate-700 font-bold text-xs">
+                    <th className="py-3 px-4 font-bold whitespace-nowrap w-28">Tanggal</th>
+                    <th className="py-3 px-4 font-bold whitespace-nowrap w-36">Presensi Masuk</th>
+                    <th className="py-3 px-4 font-bold whitespace-nowrap w-36">Keterangan Lokasi</th>
+                    <th className="py-3 px-4 font-bold whitespace-nowrap text-center w-36">Status Kehadiran</th>
+                    <th className="py-3 px-4 font-bold whitespace-nowrap min-w-[200px]">Catatan / Tugas</th>
                   </tr>
                 </thead>
 
@@ -2525,7 +2520,7 @@ export function AttendanceHistory({
             className={`relative z-10 bg-white shadow-2xl flex flex-col min-h-0 overflow-hidden transition-all duration-300 font-sans ${
               isCellInfoModalFullScreen
                 ? 'w-full h-full max-w-none max-h-none rounded-none border-0'
-                : 'w-full max-w-sm sm:max-w-md h-full max-h-[calc(100vh-1.25rem)] sm:max-h-[calc(100vh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
+                : 'w-full max-w-md sm:max-w-lg h-full max-h-[calc(100vh-1.25rem)] sm:max-h-[calc(100vh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
             }`}
           >
             <div className="px-6 py-5 border-b border-slate-100 bg-white flex items-center justify-between gap-3 shrink-0">
@@ -2607,7 +2602,7 @@ export function AttendanceHistory({
                 return (
                   <div className="space-y-2.5 pt-1">
                     {/* Alasan Keterlambatan / Catatan Presensi Masuk (Jika Ada) */}
-                    {existingRec?.notes ? (
+                    {existingRec?.notes && (existingRec.clockInStatus === 'LATE' || selectedCellInfo.status.includes('Terlambat')) ? (
                       <div className={`p-3.5 rounded-xl border flex flex-col gap-1 text-left ${
                         existingRec.clockInStatus === 'LATE' || selectedCellInfo.status.includes('Terlambat')
                           ? 'bg-amber-50/80 border-amber-200/90 text-amber-950'

@@ -939,7 +939,7 @@ export const AppStorage = {
       clock_in_status: newRecord.clockInStatus,
       clock_in_late_minutes: newRecord.clockInLateMinutes,
       work_mode: newRecord.workMode,
-      notes: newRecord.notes,
+      notes: newRecord.notes ?? '',
     })
       .then((res: any) => {
         const srv = res?.record;
@@ -947,6 +947,10 @@ export const AppStorage = {
         const currentRecords = this.getAttendanceRecords();
         const synced = currentRecords.map((r) => {
           if ((r.userId === newRecord.userId || (r.userName && r.userName === newRecord.userName)) && r.date === newRecord.date) {
+            const hasServerNotes = 'catatan' in srv || 'notes' in srv;
+            const resolvedNotes = hasServerNotes
+              ? (srv.catatan ?? srv.notes ?? undefined) || undefined
+              : newRecord.notes;
             return {
               ...r,
               id: srv.id || r.id,
@@ -958,7 +962,7 @@ export const AppStorage = {
               clockInStatus: (srv.status_kehadiran || srv.clock_in_status || r.clockInStatus) as any,
               clockInLateMinutes: srv.menit_keterlambatan ?? srv.clock_in_late_minutes ?? r.clockInLateMinutes,
               workMode: (srv.mode_kerja || srv.work_mode || r.workMode) as any,
-              notes: srv.catatan ?? srv.notes ?? newRecord.notes ?? r.notes,
+              notes: resolvedNotes,
               syncStatus: 'SYNCED' as const,
             };
           }
@@ -1288,6 +1292,9 @@ export const AppStorage = {
     const filtered = all.filter((item) => !(item.userId === userId && item.date === date));
     this.saveDailyTasks(filtered);
 
+    // Hapus juga logbook di backend MySQL agar sinkron dan poin dihitung ulang dengan akurat
+    ApiClient.deleteDailyLog(date).catch(() => {});
+
     // Bersihkan juga ringkasan tugas di catatan absensi tanggal tersebut jika ada
     const records = this.getAttendanceRecords();
     const attRecord = records.find((r) => r.userId === userId && r.date === date);
@@ -1350,14 +1357,12 @@ export const AppStorage = {
             };
           });
 
-        // Pastikan task.attachments hanya berisi lampiran awal dari PIC saat penugasan dibuat
-        const initialTaskAttachments = (t.attachments || []).filter(
-          (a) => a.stage === 'TODO' || !a.stage || a.uploadedBy === t.createdBy
-        );
+        // Pertahankan seluruh lampiran (baik lampiran pemberi tugas stage TODO maupun hasil pengumpulan staf stage DONE)
+        const preservedAttachments = Array.isArray(t.attachments) ? t.attachments : [];
 
         return {
           ...t,
-          attachments: initialTaskAttachments,
+          attachments: preservedAttachments,
           activities: filteredActivities,
           ...(matched
             ? {
@@ -1913,8 +1918,8 @@ export const AppStorage = {
         actorUser = user;
 
         const now = new Date();
-        const dateStr = now.toISOString().substring(0, 10);
-        const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+        const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
         const timestampStr = `${dateStr} ${timeStr}`;
 
         let activityType: TaskActivity['type'] = 'COMMENT_ADDED';
@@ -1937,9 +1942,9 @@ export const AppStorage = {
           activityNotes = (details?.reviewNotes || '').trim();
         }
 
-        // HANYA buat pesan activity chat jika pengguna benar-benar mengetikkan pesan atau mengunggah lampiran!
+        // Selalu catat REVISION_REQUESTED agar riwayat timeline versi tetap terjaga meski catatan opsional kosong
         const newActivities = [...currentActivities];
-        if (activityNotes || newAttachments.length > 0) {
+        if (activityType === 'REVISION_REQUESTED' || activityNotes || newAttachments.length > 0) {
           const newActivity: TaskActivity = {
             id: `act_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
             type: activityType,

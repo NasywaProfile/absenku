@@ -29,6 +29,7 @@ import { calculateHaversineDistance } from './lib/geo-utils.ts';
 import { saveAttendanceWithOfflineSupport } from './lib/offline-sync.ts';
 import { shouldKeepLocalTaskMissingFromServer } from './lib/task-sync.ts';
 import { PointNotifier } from './components/leaderboard/PointNotifier.tsx';
+import { WinnerCelebrationModal } from './components/leaderboard/WinnerCelebrationModal.tsx';
 import { mergeServerChatTopics } from './lib/chat-visibility.ts';
 import { User, OfficeConfig, AttendanceRecord, LeaveRequest, TaskItem, DailyTaskLog, UserRole } from './types/index.ts';
 
@@ -1149,6 +1150,11 @@ export default function App() {
   return (
     <>
       <PointNotifier currentUser={currentUser} />
+      <WinnerCelebrationModal
+        currentUser={currentUser}
+        users={users}
+        onOpenLeaderboard={() => setActiveTab('leaderboard')}
+      />
       <AppShell
         currentUser={currentUser}
         users={users}

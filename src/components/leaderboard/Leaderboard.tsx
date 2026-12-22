@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Crown,
+  Coins,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
@@ -49,14 +49,26 @@ function periodLabel(period: string): string {
 const AVATAR_TONES = ['bg-[#DCE7FB]', 'bg-[#E8EEFC]'];
 const tone = (name: string) => [...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % AVATAR_TONES.length;
 
-export function Avatar({ name, photo, className }: { name: string; photo: string | null; className: string }) {
+export function Avatar({
+  name,
+  photo,
+  className,
+  shapeClass = 'rounded-full',
+  toneClass,
+}: {
+  name: string;
+  photo: string | null;
+  className: string;
+  shapeClass?: string;
+  toneClass?: string;
+}) {
   const [hasError, setHasError] = useState(false);
   if (photo && !hasError) {
-    return <img src={photo} alt={name} onError={() => setHasError(true)} className={`${className} rounded-full object-cover bg-slate-100`} />;
+    return <img src={photo} alt={name} onError={() => setHasError(true)} className={`${className} ${shapeClass} object-cover bg-slate-100`} />;
   }
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('');
   return (
-    <div className={`${className} rounded-full ${AVATAR_TONES[tone(name)]} text-[#1E3A8A] font-bold flex items-center justify-center`}>
+    <div className={`${className} ${shapeClass} ${toneClass || `${AVATAR_TONES[tone(name)]} text-[#1E3A8A]`} font-bold flex items-center justify-center`}>
       {initials || '?'}
     </div>
   );
@@ -92,24 +104,68 @@ function RuleRow({ activity, points }: { activity: string; points: string }) {
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-lg font-bold text-slate-900">{title}</h3>
-          <button type="button" onClick={onClose} aria-label="Tutup" className="p-1.5 rounded-full hover:bg-slate-100 cursor-pointer">
-            <X className="w-4 h-4 text-slate-500" />
+    <div
+      className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-xs flex justify-end items-center p-2.5 sm:p-4 md:p-5 animate-in fade-in duration-200"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md sm:max-w-lg h-full max-h-[calc(100vh-1.25rem)] sm:max-h-[calc(100vh-2rem)] rounded-3xl bg-white border border-slate-200/80 shadow-2xl flex flex-col min-h-0 overflow-hidden animate-in slide-in-from-right duration-300 ease-out"
+      >
+        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+          <h3 className="text-base font-extrabold text-slate-900 tracking-tight">{title}</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup"
+            className="w-8 h-8 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <X className="w-4 h-4" />
           </button>
         </div>
-        {children}
+        <div className="flex-1 min-h-0 overflow-y-auto p-5 custom-scrollbar">
+          {children}
+        </div>
       </div>
     </div>
   );
 }
 
-const PODIUM: Record<number, { block: string; height: string; avatar: string }> = {
-  1: { block: 'bg-[#1E3A8A] text-white', height: 'h-28 sm:h-36', avatar: 'w-20 h-20 sm:w-24 sm:h-24 text-2xl' },
-  2: { block: 'bg-[#93B1EE] text-[#1E3A8A]', height: 'h-20 sm:h-28', avatar: 'w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] text-lg' },
-  3: { block: 'bg-[#BFD2F7] text-[#1E3A8A]', height: 'h-14 sm:h-20', avatar: 'w-16 h-16 sm:w-[4.5rem] sm:h-[4.5rem] text-lg' },
+const PODIUM: Record<
+  number,
+  {
+    topGradient: string;
+    frontGradient: string;
+    height: string;
+    avatarSize: string;
+    avatarTone: string;
+    pinClass: string;
+  }
+> = {
+  1: {
+    topGradient: 'linear-gradient(180deg, #fef08a 0%, #facc15 100%)',
+    frontGradient: 'linear-gradient(180deg, #facc15 0%, #f59e0b 55%, #fef3c7 100%)',
+    height: 'h-32 sm:h-40',
+    avatarSize: 'w-16 h-16 sm:w-20 sm:h-20 text-lg sm:text-xl',
+    avatarTone: 'bg-amber-100 text-amber-800',
+    pinClass: 'border-amber-500 bg-amber-100',
+  },
+  2: {
+    topGradient: 'linear-gradient(180deg, #bae6fd 0%, #7dd3fc 100%)',
+    frontGradient: 'linear-gradient(180deg, #38bdf8 0%, #7dd3fc 58%, #e0f2fe 100%)',
+    height: 'h-24 sm:h-32',
+    avatarSize: 'w-14 h-14 sm:w-16 sm:h-16 text-base sm:text-lg',
+    avatarTone: 'bg-sky-100 text-sky-700',
+    pinClass: 'border-sky-300 bg-white',
+  },
+  3: {
+    topGradient: 'linear-gradient(180deg, #ede9fe 0%, #ddd6fe 100%)',
+    frontGradient: 'linear-gradient(180deg, #a78bfa 0%, #c4b5fd 58%, #f5f3ff 100%)',
+    height: 'h-20 sm:h-28',
+    avatarSize: 'w-14 h-14 sm:w-16 sm:h-16 text-base sm:text-lg',
+    avatarTone: 'bg-violet-100 text-violet-700',
+    pinClass: 'border-violet-300 bg-white',
+  },
 };
 
 export function Leaderboard({ currentUser }: LeaderboardProps) {
@@ -144,137 +200,190 @@ export function Leaderboard({ currentUser }: LeaderboardProps) {
 
   return (
     <div className="w-full pb-8">
-      <div className="relative overflow-hidden rounded-[2rem] bg-[#DCE7FB]">
-        {/* Bar atas */}
-        <div className="grid grid-cols-2 items-start gap-y-2 px-4 pt-4 sm:grid-cols-[1fr_auto_1fr] sm:px-5 sm:pt-5">
-          <button
-            type="button"
-            onClick={() => setShowRules((open) => !open)}
-            aria-expanded={showRules}
-            className="col-start-1 row-start-1 flex h-9 w-fit items-center gap-1.5 rounded-full bg-white/80 px-3 text-sm font-semibold text-[#1E3A8A] hover:bg-white cursor-pointer sm:h-10 sm:px-3.5"
-          >
-            <Info className="h-4 w-4" />
-            Poin
-            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showRules ? 'rotate-180' : ''}`} />
-          </button>
-          <div className="col-span-2 row-start-2 text-center sm:col-span-1 sm:col-start-2 sm:row-start-1">
-            <h2 className="text-lg font-extrabold text-slate-900">Leaderboard</h2>
-            <div className="mt-0.5 flex items-center justify-center gap-1 text-sm font-medium text-slate-500">
-              <button type="button" onClick={() => setPeriod((p) => shiftPeriod(p, -1))} aria-label="Bulan sebelumnya" className="p-1 rounded-full hover:bg-white/80 cursor-pointer">
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="min-w-[7.5rem] sm:min-w-[8.5rem]">{periodLabel(period)}</span>
-              <button
-                type="button"
-                onClick={() => setPeriod((p) => shiftPeriod(p, 1))}
-                disabled={period >= thisPeriod}
-                aria-label="Bulan berikutnya"
-                className="p-1 rounded-full hover:bg-white/80 disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-          {isAdmin ? (
+      <div className="relative overflow-hidden rounded-[2rem] bg-white border border-slate-200/80 shadow-xs">
+        {/* Panggung Atas + Sunburst Rays */}
+        <div className="relative overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute left-1/2 top-36 h-[560px] w-[560px] -translate-x-1/2 -translate-y-1/2"
+            style={{
+              background:
+                'repeating-conic-gradient(from 0deg, rgba(250, 204, 21, 0.11) 0deg 10deg, transparent 10deg 20deg)',
+              maskImage: 'radial-gradient(circle, rgba(0,0,0,1) 15%, rgba(0,0,0,0) 68%)',
+              WebkitMaskImage: 'radial-gradient(circle, rgba(0,0,0,1) 15%, rgba(0,0,0,0) 68%)',
+            }}
+          />
+
+          {/* Bar atas */}
+          <div className="relative z-10 grid grid-cols-2 items-start gap-y-2 px-4 pt-4 sm:grid-cols-[1fr_auto_1fr] sm:px-6 sm:pt-5">
             <button
               type="button"
-              onClick={() => setModal('adjust')}
-              aria-label="Koreksi poin"
-              className="col-start-2 row-start-1 h-9 w-9 justify-self-end rounded-full bg-[#1E3A8A] text-white shadow-sm flex items-center justify-center hover:bg-[#172b6b] cursor-pointer sm:col-start-3 sm:h-10 sm:w-10"
+              onClick={() => setShowRules((open) => !open)}
+              aria-expanded={showRules}
+              className="col-start-1 row-start-1 flex h-9 w-fit items-center gap-1.5 rounded-full bg-white border border-slate-200/90 px-3 text-sm font-semibold text-slate-700 hover:text-[#1E3A8A] hover:border-slate-300 shadow-2xs cursor-pointer sm:h-10 sm:px-3.5"
             >
-              <Plus className="w-5 h-5" />
+              <Info className="h-4 w-4 text-[#1E3A8A]" />
+              Poin
+              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showRules ? 'rotate-180' : ''}`} />
             </button>
-          ) : (
-            <span className="hidden" />
-          )}
-        </div>
-
-        {showRules && (
-          <>
-            <div aria-hidden="true" onClick={() => setShowRules(false)} className="fixed inset-0 z-30 bg-slate-900/25 sm:z-10 sm:bg-transparent" />
-            <div className="fixed inset-x-3 bottom-20 z-30 max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-2xl border border-slate-100 bg-white px-4 py-4 shadow-xl sm:absolute sm:inset-x-6 sm:bottom-auto sm:top-[5.75rem] sm:z-20 sm:max-h-none sm:overflow-visible sm:px-6 sm:py-5 sm:shadow-none">
-              <div className="mb-3 flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">Cara dapat poin</h3>
-                  <p className="text-xs text-slate-400">Kumpulkan poinmu bulan ini, pemenang diumumkan tiap tanggal 1!</p>
-                </div>
-                <button type="button" onClick={() => setShowRules(false)} aria-label="Tutup" className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 cursor-pointer">
-                  <X className="h-4 w-4" />
+            <div className="col-span-2 row-start-2 text-center sm:col-span-1 sm:col-start-2 sm:row-start-1">
+              <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Leaderboard</h2>
+              <div className="mt-0.5 flex items-center justify-center gap-1 text-sm font-medium text-slate-400">
+                <button type="button" onClick={() => setPeriod((p) => shiftPeriod(p, -1))} aria-label="Bulan sebelumnya" className="p-1 rounded-full hover:bg-slate-100 text-slate-500 cursor-pointer">
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="min-w-[7.5rem] sm:min-w-[8.5rem] text-slate-600 font-semibold">{periodLabel(period)}</span>
+                <button
+                  type="button"
+                  onClick={() => setPeriod((p) => shiftPeriod(p, 1))}
+                  disabled={period >= thisPeriod}
+                  aria-label="Bulan berikutnya"
+                  className="p-1 rounded-full hover:bg-slate-100 text-slate-500 disabled:opacity-30 disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
-
-              <ul className="grid border-t border-slate-100 md:grid-cols-2 md:gap-x-10">
-                {(board?.aturan_poin ?? []).map((rule) => (
-                  <RuleRow key={rule.aktivitas} activity={rule.aktivitas} points={rule.poin} />
-                ))}
-              </ul>
             </div>
-          </>
-        )}
+            {isAdmin ? (
+              <button
+                type="button"
+                onClick={() => setModal('adjust')}
+                aria-label="Koreksi poin"
+                className="col-start-2 row-start-1 h-9 w-9 justify-self-end rounded-full bg-white border border-slate-200/90 text-[#1E3A8A] shadow-2xs flex items-center justify-center hover:bg-blue-50 hover:border-blue-200 cursor-pointer sm:col-start-3 sm:h-10 sm:w-10"
+              >
+                <Plus className="w-5 h-5" />
+              </button>
+            ) : (
+              <span className="hidden" />
+            )}
+          </div>
 
-        {isLoading ? (
-          <div className="flex items-center justify-center gap-2 bg-white mt-10 py-20 text-sm text-slate-500 rounded-t-[2rem]">
-            <Loader2 className="w-5 h-5 animate-spin text-[#1E3A8A]" />
-            Memuat...
-          </div>
-        ) : errorMessage ? (
-          <div className="flex flex-col items-center gap-3 bg-white mt-10 py-16 text-center rounded-t-[2rem]">
-            <AlertCircle className="w-7 h-7 text-rose-500" />
-            <p className="text-sm font-medium text-slate-600">{errorMessage}</p>
-            <button type="button" onClick={loadBoard} className="h-9 px-4 rounded-full border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
-              Coba lagi
-            </button>
-          </div>
-        ) : (
-          <>
-            {/* Podium */}
-            <div className="flex items-end px-3 pt-10 sm:px-12 sm:pt-12">
-              {[2, 1, 3].map((place) => {
-                const row = podiumRows[place - 1];
-                const style = PODIUM[place];
-                return (
-                  <div key={place} className="flex min-w-0 flex-1 flex-col items-center">
-                    <div className="relative">
-                      {place === 1 && <Crown className="absolute -top-7 left-1/2 h-7 w-7 -translate-x-1/2 fill-white text-white" />}
-                      {row ? (
-                        <Avatar name={row.nama} photo={row.foto} className={`${style.avatar} ring-4 ring-white shadow-md`} />
-                      ) : (
-                        <div className={`${style.avatar} rounded-full border-2 border-dashed border-slate-200 bg-white/60`} />
-                      )}
-                    </div>
-                    <p className="mt-2 w-full truncate text-center text-xs sm:text-sm font-bold text-slate-900">{row ? row.nama : '—'}</p>
-                    <span className="mt-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-slate-500 shadow-sm">
-                      {row ? row.total_poin.toLocaleString('id-ID') : 0} poin
-                    </span>
-                    <div className={`mt-3 flex w-full items-start justify-center rounded-t-2xl pt-2 ${style.block} ${style.height}`}>
-                      <span className="text-4xl font-extrabold">{place}</span>
-                    </div>
+          {showRules && (
+            <>
+              <div aria-hidden="true" onClick={() => setShowRules(false)} className="fixed inset-0 z-30 bg-slate-900/25 sm:z-10 sm:bg-transparent" />
+              <div className="fixed inset-x-3 bottom-20 z-30 max-h-[calc(100dvh-8rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-xl sm:absolute sm:inset-x-6 sm:bottom-auto sm:top-[5.75rem] sm:z-20 sm:max-h-none sm:overflow-visible sm:px-6 sm:py-5">
+                <div className="mb-3 flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">Cara dapat poin</h3>
+                    <p className="text-xs text-slate-400">Kumpulkan poinmu bulan ini, pemenang diumumkan tiap tanggal 1!</p>
                   </div>
-                );
-              })}
-            </div>
+                  <button type="button" onClick={() => setShowRules(false)} aria-label="Tutup" className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 cursor-pointer">
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
 
-            {/* Daftar */}
-            <div className="relative -mt-4 rounded-t-[2rem] bg-[#F5F7FB] px-3 pb-3 pt-4">
-              {ranking.length === 0 ? (
-                <p className="py-12 text-center text-sm text-slate-400">Belum ada karyawan aktif.</p>
-              ) : (
-                <ul className="space-y-1.5">
-                  {ranking.map((row) => (
-                    <LeaderboardItem key={row.user_id} row={row} isMe={row.user_id === currentUser.id} />
+                <ul className="grid border-t border-slate-100 md:grid-cols-2 md:gap-x-10">
+                  {(board?.aturan_poin ?? []).map((rule) => (
+                    <RuleRow key={rule.aktivitas} activity={rule.aktivitas} points={rule.poin} />
                   ))}
                 </ul>
-              )}
-              <p className="px-3 pb-1 pt-3 text-center text-[11px] text-slate-400">
+              </div>
+            </>
+          )}
+
+          {isLoading ? (
+            <div className="relative z-10 flex items-center justify-center gap-2 py-24 text-sm text-slate-500">
+              <Loader2 className="w-5 h-5 animate-spin text-[#1E3A8A]" />
+              Memuat...
+            </div>
+          ) : errorMessage ? (
+            <div className="relative z-10 flex flex-col items-center gap-3 py-20 text-center">
+              <AlertCircle className="w-7 h-7 text-rose-500" />
+              <p className="text-sm font-medium text-slate-600">{errorMessage}</p>
+              <button type="button" onClick={loadBoard} className="h-9 px-4 rounded-full border border-slate-200 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+                Coba lagi
+              </button>
+            </div>
+          ) : (
+            <>
+              {/* Podium 3D Perspektif (Variasi D: Soft Sky, Warm Gold & Lavender — tanpa bintang/piala/daun) */}
+              <div className="relative z-10 mx-auto grid max-w-2xl grid-cols-[1fr_1.12fr_1fr] items-end px-3 pt-8 sm:px-10 sm:pt-10">
+                {[2, 1, 3].map((place) => {
+                  const row = podiumRows[place - 1];
+                  const style = PODIUM[place];
+                  return (
+                    <div key={place} className="flex min-w-0 flex-col items-center">
+                      <div className="relative mb-2">
+                        <span
+                          aria-hidden="true"
+                          className={`absolute -top-1.5 left-1/2 z-10 h-2.5 w-2.5 -translate-x-1/2 rounded-full border-2 ${style.pinClass}`}
+                        />
+                        {row ? (
+                          <Avatar
+                            name={row.nama}
+                            photo={row.foto}
+                            shapeClass="rounded-2xl"
+                            toneClass={style.avatarTone}
+                            className={`${style.avatarSize} border-[3px] border-white shadow-md`}
+                          />
+                        ) : (
+                          <div className={`${style.avatarSize} rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50`} />
+                        )}
+                      </div>
+
+                      <p className="w-full truncate px-1 text-center text-xs sm:text-sm font-bold text-slate-900">
+                        {row ? row.nama : '—'}
+                      </p>
+                      <span className="mt-0.5 mb-2.5 inline-flex items-center gap-1 text-xs font-bold tabular-nums text-slate-500">
+                        <Coins className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                        <span>{row ? row.total_poin.toLocaleString('id-ID') : 0}</span>
+                      </span>
+
+                      <div className="flex w-full flex-col items-stretch">
+                        {/* Tutup atas 3D perspektif */}
+                        <div
+                          className="h-3.5 sm:h-4 w-full"
+                          style={{
+                            background: style.topGradient,
+                            clipPath: 'polygon(10% 0%, 90% 0%, 100% 100%, 0% 100%)',
+                          }}
+                        />
+                        {/* Sisi depan blok podium dengan fade lembut ke putih */}
+                        <div
+                          className={`relative flex w-full items-start justify-center pt-3 sm:pt-4 text-white ${style.height}`}
+                          style={{ background: style.frontGradient }}
+                        >
+                          <span className="text-4xl sm:text-5xl font-black leading-none drop-shadow-xs">
+                            {place}
+                          </span>
+                          <div
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-x-0 bottom-0 h-12"
+                            style={{
+                              background: 'linear-gradient(180deg, rgba(255,255,255,0) 0%, #ffffff 100%)',
+                            }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Status periode */}
+              <p className="relative z-10 px-4 pb-3 pt-1 text-center text-[11px] font-semibold text-slate-400">
                 {board?.pemenang.length
                   ? 'Pemenang bulan ini sudah dikunci.'
                   : board?.periode_berjalan
-                  ? 'Peringkat sementara. Pemenang dikunci otomatis tiap tanggal 1.'
+                  ? 'Peringkat sementara hingga pemenang ditetapkan tiap tanggal 1.'
                   : 'Pemenang belum dikunci untuk bulan ini.'}
               </p>
-            </div>
-          </>
-        )}
+
+              {/* Daftar Peringkat */}
+              <div className="relative z-10 px-3 pb-5 pt-1 sm:px-6">
+                {ranking.length === 0 ? (
+                  <p className="py-12 text-center text-sm text-slate-400">Belum ada karyawan aktif.</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {ranking.map((row) => (
+                      <LeaderboardItem key={row.user_id} row={row} isMe={row.user_id === currentUser.id} />
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       {modal === 'adjust' && (
@@ -296,16 +405,25 @@ export function LeaderboardItem({ row, isMe }: { row: LeaderboardRow; isMe: bool
   const change = row.perubahan;
   return (
     <li
-      className={`flex items-center gap-3 rounded-full px-3 py-2 ${
-        isMe ? 'bg-[#D3E2FC] text-[#10224F]' : 'bg-white text-slate-900'
+      className={`flex items-center gap-3 rounded-2xl px-3.5 py-2.5 transition-colors ${
+        isMe
+          ? 'bg-sky-50/90 border border-sky-200 text-slate-900'
+          : 'bg-slate-50/80 hover:bg-slate-100/70 border border-transparent text-slate-900'
       }`}
     >
-      <span className={`w-5 text-center text-sm font-bold ${isMe ? 'text-[#1E3A8A]/70' : 'text-slate-400'}`}>{row.rank}</span>
-      <Avatar name={row.nama} photo={row.foto} className="h-11 w-11 shrink-0 text-sm" />
-      <p className="min-w-0 flex-1 truncate text-[15px] font-bold">{row.nama}</p>
+      <span className={`w-6 text-center text-sm font-extrabold tabular-nums ${isMe ? 'text-[#1E3A8A]' : 'text-slate-400'}`}>
+        {row.rank}
+      </span>
+      <Avatar
+        name={row.nama}
+        photo={row.foto}
+        shapeClass="rounded-xl"
+        className="h-10 w-10 shrink-0 text-xs border border-white shadow-2xs"
+      />
+      <p className="min-w-0 flex-1 truncate text-sm font-bold text-slate-900">{row.nama}</p>
       <span
         className={`inline-flex w-9 shrink-0 items-center justify-end gap-0.5 text-xs font-bold ${
-          change === null || change === 0 ? (isMe ? 'text-[#1E3A8A]/40' : 'text-slate-300') : change > 0 ? ('text-emerald-600') : ('text-rose-500')
+          change === null || change === 0 ? 'text-slate-300' : change > 0 ? 'text-emerald-600' : 'text-rose-500'
         }`}
         title="Perubahan peringkat dibanding minggu lalu"
       >
@@ -313,8 +431,9 @@ export function LeaderboardItem({ row, isMe }: { row: LeaderboardRow; isMe: bool
         {change !== null && change < 0 && <ChevronDown className="h-3.5 w-3.5" />}
         {change === null || change === 0 ? '–' : Math.abs(change)}
       </span>
-      <p className="w-20 shrink-0 pr-2 text-right text-base font-bold">
-        {row.total_poin.toLocaleString('id-ID')} <span className={`text-xs font-medium ${isMe ? 'text-[#1E3A8A]/70' : 'text-slate-400'}`}>poin</span>
+      <p className="inline-flex min-w-[4.5rem] shrink-0 items-center justify-end gap-1.5 pr-1 text-right text-sm font-extrabold tabular-nums text-slate-900">
+        <Coins className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+        <span>{row.total_poin.toLocaleString('id-ID')}</span>
       </p>
     </li>
   );

@@ -331,7 +331,7 @@ export function LocationGeofencePage({
       <form onSubmit={handleSubmit} className="space-y-6">
         
         {/* CARD 1: TOGGLE STATUS GEOFENCE RADAR */}
-        <div className="bg-white rounded-3xl p-6 sm:p-7 space-y-4">
+        <div className="bg-white rounded-3xl p-4 sm:p-6 lg:p-7 space-y-4">
           <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-100">
             <div>
               <div className="flex items-center gap-2">
@@ -420,7 +420,7 @@ export function LocationGeofencePage({
         </div>
 
         {/* CARD 2: KOORDINAT GPS & NAMA LOKASI KANTOR */}
-        <div className="bg-white rounded-3xl p-6 sm:p-7 space-y-5">
+        <div className="bg-white rounded-3xl p-4 sm:p-6 lg:p-7 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
             <div>
               <div className="flex items-center gap-2">

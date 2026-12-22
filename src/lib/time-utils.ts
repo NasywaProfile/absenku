@@ -117,6 +117,30 @@ export function formatIndonesianDate(dateString: string): string {
 }
 
 /**
+ * Format tanggal lengkap (bulan tidak disingkat)
+ * Contoh: "Jumat, 18 Desember 2026"
+ */
+export function formatIndonesianDateLong(dateString: string): string {
+  if (!dateString) return '';
+  try {
+    const parts = dateString.split('-');
+    const date =
+      parts.length === 3
+        ? new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10))
+        : new Date(dateString);
+    const formatted = new Intl.DateTimeFormat('id-ID', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(date);
+    return formatted.replace(/[\u202f\u00a0\s]+/g, ' ').replace(/\s*,\s*/g, ', ').trim();
+  } catch {
+    return dateString;
+  }
+}
+
+/**
  * Format tanggal ringkas tanpa nama hari
  * Contoh: "26 Okt 2026"
  */
@@ -157,4 +181,37 @@ export function getCurrentDateString(): string {
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/**
+ * Hitung label singkat tanggal deadline ("17 Des") dan status melewati deadline
+ */
+export function getDeadlineMeta(
+  dueDate?: string,
+  isCompleted = false
+): { label: string; isOverdue: boolean; overdueDays: number } {
+  if (!dueDate) return { label: '-', isOverdue: false, overdueDays: 0 };
+  const dateOnly = dueDate.slice(0, 10);
+  const parts = dateOnly.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) {
+    return { label: dueDate, isOverdue: false, overdueDays: 0 };
+  }
+  const target = new Date(parts[0], parts[1] - 1, parts[2]);
+  const label = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' })
+    .format(target)
+    .replace(/[\u202f\u00a0\s]+/g, ' ')
+    .trim();
+
+  if (isCompleted) {
+    return { label, isOverdue: false, overdueDays: 0 };
+  }
+
+  const todayParts = getCurrentDateString().split('-').map(Number);
+  const today = new Date(todayParts[0], todayParts[1] - 1, todayParts[2]);
+  const diffDays = Math.floor((today.getTime() - target.getTime()) / (1000 * 60 * 60 * 24));
+  return {
+    label,
+    isOverdue: diffDays > 0,
+    overdueDays: diffDays > 0 ? diffDays : 0,
+  };
 }

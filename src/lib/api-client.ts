@@ -388,6 +388,15 @@ export const ApiClient = {
     return result;
   },
 
+  async deleteDailyLog(date: string) {
+    const params = new URLSearchParams({ date }).toString();
+    const result = await this.request(`/daily-logs?${params}`, {
+      method: 'DELETE',
+    });
+    notifyPointsMayHaveChanged();
+    return result;
+  },
+
   async getKanbanTasks() {
     return this.request<any[]>('/kanban-tasks');
   },
@@ -400,10 +409,12 @@ export const ApiClient = {
   },
 
   async updateKanbanTask(id: string, data: any) {
-    return this.request(`/kanban-tasks/${id}`, {
+    const result = await this.request(`/kanban-tasks/${id}`, {
       method: 'PUT',
       body: JSON.stringify(data),
     });
+    notifyPointsMayHaveChanged();
+    return result;
   },
 
   async deleteKanbanTask(id: string) {

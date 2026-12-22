@@ -778,7 +778,7 @@ export function AppShell({
           {/* MAIN SCROLLABLE CONTENT AREA WITH COLORLESS CLEAR GLASS CANVAS */}
           <main
             ref={mainContentRef}
-            className="flex-1 min-w-0 overflow-y-auto p-3 sm:p-5 lg:p-8 pb-20 md:pb-8 min-h-0 glass-page-bg relative"
+            className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-3 sm:p-5 lg:p-8 pb-24 md:pb-8 min-h-0 glass-page-bg relative"
           >
             <div>
               {children}

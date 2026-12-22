@@ -4,6 +4,7 @@ import {
   Maximize2,
   Minimize2,
   Search,
+  Filter,
   Plus,
   Calendar,
   User as UserIcon,
@@ -141,6 +142,13 @@ export function ChatRoom({ currentUser, users, userRole, onRefresh }: ChatRoomPr
   const [createdDateCustom, setCreatedDateCustom] = useState<string>('');
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState<boolean>(false);
+  const [isDesktopFilterOpen, setIsDesktopFilterOpen] = useState<boolean>(false);
+
+  const activePopoverFilterCount =
+    (statusFilter !== 'ALL' ? 1 : 0) +
+    (teammateFilter !== 'ALL' ? 1 : 0) +
+    (createdByFilter !== 'ALL' ? 1 : 0) +
+    (createdDateCustom !== '' ? 1 : 0);
 
   const handleResetFilters = () => {
     setStatusFilter('ALL');
@@ -765,8 +773,8 @@ export function ChatRoom({ currentUser, users, userRole, onRefresh }: ChatRoomPr
 
   return (
     <div className="space-y-4 font-sans antialiased">
-      {/* 1. TOP BAR NAV, SEARCH & FILTERS */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-3 sm:p-3.5 space-y-2.5 sm:space-y-3">
+      {/* 1. TOP BAR NAV, SEARCH & FILTERS (Desktop: 1 Baris Ringkas + Filter Popover) */}
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs relative z-20 p-3 sm:p-3.5 space-y-2.5 sm:space-y-0">
         {/* ROW 1A: TAMPILAN KHUSUS MOBILE (< sm) */}
         <div className="flex sm:hidden flex-col gap-2.5 pb-2.5 border-b border-slate-100">
           {/* 1. Tombol Buat Topik Baru (Switch Posisi ke Atas / Dulu) */}
@@ -821,42 +829,186 @@ export function ChatRoom({ currentUser, users, userRole, onRefresh }: ChatRoomPr
           </div>
         </div>
 
-        {/* ROW 1B: TAMPILAN DESKTOP & TABLET (>= sm) - Tetap Normal */}
-        <div className="hidden sm:flex sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-          {/* Search Bar Input (Kiri) */}
-          <div className="relative w-full flex-1 min-w-0">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              placeholder="Cari topik, pesan..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="h-10 w-full pl-9 pr-8 bg-white hover:bg-slate-50 focus:bg-white border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-[#1E3A8A] text-slate-900 text-xs transition-colors shadow-2xs font-medium"
-            />
-            {searchTerm && (
+        {/* ROW 1B: TAMPILAN DESKTOP & TABLET (>= sm) — Opsi 1: 1 Baris Ringkas + Filter Popover */}
+        <div className="hidden sm:flex sm:items-center justify-between gap-3 w-full">
+          {/* Search Bar & Filter Popover Menyatu */}
+          <div className="flex-1 min-w-0 flex items-center h-10 bg-[#F8FAFC] hover:bg-white focus-within:bg-white border border-slate-200 focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100 rounded-full pl-3.5 pr-1.5 transition-all">
+            <div className="relative flex items-center flex-1 min-w-0">
+              <Search className="w-4 h-4 text-slate-400 shrink-0 mr-2 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Cari topik, pesan..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full bg-transparent text-xs sm:text-sm text-slate-900 placeholder-slate-400 outline-none font-medium pr-6"
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm('')}
+                  className="absolute right-1 text-slate-400 hover:text-slate-600 cursor-pointer p-0.5"
+                  title="Hapus pencarian"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <span className="w-px h-5 bg-slate-200 mx-2 shrink-0" />
+
+            {/* Filter Popover Trigger */}
+            <div className="relative shrink-0">
               <button
                 type="button"
-                onClick={() => setSearchTerm('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer p-0.5"
+                onClick={() => setIsDesktopFilterOpen(!isDesktopFilterOpen)}
+                className={`h-7 px-3 inline-flex items-center gap-1.5 rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  isDesktopFilterOpen || activePopoverFilterCount > 0
+                    ? 'bg-blue-50 text-[#1E3A8A]'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
               >
-                <X className="w-3.5 h-3.5" />
+                <Filter className="w-3.5 h-3.5 shrink-0" />
+                <span>Filter</span>
+                {activePopoverFilterCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#1E3A8A] text-white text-[10px] leading-none font-bold">
+                    {activePopoverFilterCount}
+                  </span>
+                )}
               </button>
-            )}
+
+              {isDesktopFilterOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-30"
+                    onClick={() => setIsDesktopFilterOpen(false)}
+                  />
+                  <div className="absolute right-0 mt-2.5 w-80 max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-slate-200 shadow-lg p-4 z-40 text-xs space-y-3 animate-in fade-in zoom-in-95 duration-150">
+                    <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                      <span className="font-bold text-slate-900 text-xs">Filter Topik Obrolan</span>
+                      {activePopoverFilterCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStatusFilter('ALL');
+                            setTeammateFilter('ALL');
+                            setCreatedByFilter('ALL');
+                            setCreatedDateCustom('');
+                          }}
+                          className="text-[11px] font-bold text-rose-600 hover:text-rose-700 cursor-pointer"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Filter 1: Tahapan */}
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-bold text-slate-500">Tahapan</label>
+                      <div className="relative">
+                        <select
+                          value={statusFilter}
+                          onChange={(e) => setStatusFilter(e.target.value)}
+                          className="w-full h-9 appearance-none pl-3 pr-8 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-900 text-xs focus:outline-hidden focus:border-[#1E3A8A] focus:bg-white cursor-pointer"
+                        >
+                          <option value="ALL">Semua Tahapan</option>
+                          <option value="NEED_COMMENTS">Perlu Tanggapan</option>
+                          <option value="IN_PROGRESS">Sedang Berjalan</option>
+                          <option value="CLOSED">Selesai / Ditutup</option>
+                        </select>
+                        <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
+                    </div>
+
+                    {/* Filter 2: Pelaksana */}
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-bold text-slate-500">Pelaksana</label>
+                      <div className="relative">
+                        <select
+                          value={teammateFilter}
+                          onChange={(e) => setTeammateFilter(e.target.value)}
+                          className="w-full h-9 appearance-none pl-3 pr-8 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-900 text-xs focus:outline-hidden focus:border-[#1E3A8A] focus:bg-white cursor-pointer"
+                        >
+                          <option value="ALL">Semua Rekan</option>
+                          {users.map((u) => (
+                            <option key={u.id} value={u.id}>
+                              {u.name}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
+                    </div>
+
+                    {/* Filter 3: Dibuat Oleh */}
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-bold text-slate-500">Dibuat Oleh</label>
+                      <div className="relative">
+                        <select
+                          value={createdByFilter}
+                          onChange={(e) => setCreatedByFilter(e.target.value)}
+                          className="w-full h-9 appearance-none pl-3 pr-8 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-900 text-xs focus:outline-hidden focus:border-[#1E3A8A] focus:bg-white cursor-pointer"
+                        >
+                          <option value="ALL">Semua Pembuat</option>
+                          {users.map((u) => (
+                            <option key={u.id} value={u.id}>
+                              {u.name}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
+                    </div>
+
+                    {/* Filter 4: Tanggal Dibuat */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <label className="block text-[11px] font-bold text-slate-500">Tanggal Dibuat</label>
+                        {createdDateCustom && (
+                          <button
+                            type="button"
+                            onClick={() => setCreatedDateCustom('')}
+                            className="text-[10px] font-bold text-rose-600 hover:underline cursor-pointer"
+                          >
+                            Hapus
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        type="date"
+                        value={createdDateCustom}
+                        onChange={(e) => setCreatedDateCustom(e.target.value)}
+                        className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 font-semibold focus:outline-hidden focus:border-[#1E3A8A] focus:bg-white cursor-pointer"
+                      />
+                    </div>
+
+                    <div className="pt-1 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => setIsDesktopFilterOpen(false)}
+                        className="px-4 py-1.5 bg-[#1E3A8A] hover:bg-[#172554] text-white text-xs font-bold rounded-full cursor-pointer transition-colors"
+                      >
+                        Selesai
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
 
           {/* Tombol Buat Topik Baru (Kanan) */}
           <button
             type="button"
             onClick={() => setShowCreateModal(true)}
-            className="h-10 inline-flex items-center justify-center gap-2 px-5 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.98] text-white rounded-xl text-xs font-semibold shadow-xs transition-all cursor-pointer shrink-0 whitespace-nowrap"
+            className="h-10 inline-flex items-center justify-center gap-2 px-5 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.98] text-white rounded-full text-xs font-bold shadow-xs transition-all cursor-pointer shrink-0 whitespace-nowrap"
           >
             <Plus className="w-4 h-4 text-white stroke-[2.5]" />
             <span>Buat Topik Baru</span>
           </button>
         </div>
 
-        {/* Row 2: Dedicated Filter Strip (Desktop selalu tampil, Mobile hanya tampil jika panah filter diklik) */}
-        <div className={`${isMobileFilterOpen ? 'flex' : 'hidden'} sm:flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5 sm:gap-3 bg-slate-50/90 p-3 sm:p-2.5 md:p-3 rounded-2xl border border-slate-200/80 text-xs w-full animate-in fade-in slide-in-from-top-1 duration-150`}>
+        {/* Row 2: Dedicated Filter Strip (Khusus Mobile: hanya tampil jika panah filter diklik) */}
+        <div className={`${isMobileFilterOpen ? 'flex' : 'hidden'} sm:hidden flex-col items-stretch gap-2.5 bg-slate-50/90 p-3 rounded-2xl border border-slate-200/80 text-xs w-full animate-in fade-in slide-in-from-top-1 duration-150`}>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 flex-1 min-w-0">
             {/* Filter 1: Tahapan Topik */}
             <div
@@ -980,14 +1132,14 @@ export function ChatRoom({ currentUser, users, userRole, onRefresh }: ChatRoomPr
       {/* 2. TOPICS TABLE LIST VIEW (Matching image_ec656e6c.png) */}
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto custom-scrollbar">
-          <table className="w-full text-left text-xs min-w-[580px]">
-            <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-400 font-bold uppercase tracking-wider text-[10px]">
-              <tr>
-                <th className="py-3 px-4 w-1/2">Topik</th>
-                <th className="py-3 px-3">Status</th>
-                <th className="py-3 px-3">Tag teammates</th>
-                <th className="py-3 px-3 text-center">Comments</th>
-                <th className="py-3 px-3 text-center w-16">Aksi</th>
+          <table className="w-full text-left text-xs border-collapse min-w-[580px]">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50/80 text-slate-700 font-bold text-xs">
+                <th className="py-3 px-4 font-bold whitespace-nowrap w-1/2">Topik</th>
+                <th className="py-3 px-3.5 font-bold whitespace-nowrap">Status</th>
+                <th className="py-3 px-3.5 font-bold whitespace-nowrap">Peserta</th>
+                <th className="py-3 px-3.5 font-bold whitespace-nowrap text-center">Komentar</th>
+                <th className="py-3 px-3.5 font-bold whitespace-nowrap text-center w-16">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
@@ -1150,29 +1302,16 @@ export function ChatRoom({ currentUser, users, userRole, onRefresh }: ChatRoomPr
             {/* Header Drawer */}
             <div className="px-5 py-4 border-b border-slate-100 bg-white shrink-0">
               <div className="flex items-start justify-between gap-3">
-                {/* Zoom Button di pojok kiri atas */}
-                <div className="w-9 shrink-0 flex items-start">
-                  <button
-                    type="button"
-                    onClick={() => setIsCreateTopicFullScreen(!isCreateTopicFullScreen)}
-                    className="p-1.5 sm:p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl border border-slate-200/80 transition-colors cursor-pointer shrink-0 mt-0.5"
-                    title={isCreateTopicFullScreen ? "Perkecil Tampilan" : "Perbesar Layar Penuh"}
-                  >
-                    {isCreateTopicFullScreen ? (
-                      <Minimize2 className="w-4 h-4 text-slate-600" />
-                    ) : (
-                      <Maximize2 className="w-4 h-4 text-slate-600" />
-                    )}
-                  </button>
-                </div>
+                {/* Spacer kiri agar judul tetap rata tengah */}
+                <div className="w-9 shrink-0" />
 
-                {/* Judul & Subjudul diposisikan di tengah persis seperti di pop up card tugas */}
+                {/* Judul & Subjudul */}
                 <div className="flex-1 min-w-0 text-center px-1 sm:px-3 space-y-1 flex flex-col items-center justify-center pt-1.5 sm:pt-2">
                   <h2 className="text-sm sm:text-[15px] font-bold text-slate-900 tracking-tight leading-snug max-w-2xl">
                     Buat Topik Obrolan Baru
                   </h2>
                   <p className="text-slate-500 text-[11px] sm:text-xs leading-relaxed font-normal whitespace-pre-wrap max-w-2xl">
-                    Lengkapi formulir di bawah ini untuk memulai ruang diskusi bersama tim.
+                    Mulai ruang diskusi baru bersama tim.
                   </p>
                 </div>
 
@@ -1195,7 +1334,7 @@ export function ChatRoom({ currentUser, users, userRole, onRefresh }: ChatRoomPr
               <div className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Judul Topik Diskusi *
+                    Judul Topik Diskusi
                   </label>
                   <input
                     type="text"
@@ -1222,11 +1361,24 @@ export function ChatRoom({ currentUser, users, userRole, onRefresh }: ChatRoomPr
                   </select>
                 </div>
 
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                    Catatan Ringkas / Deskripsi Topik
+                  </label>
+                  <textarea
+                    rows={3}
+                    placeholder="Ringkasan konteks diskusi atau instruksi untuk rekan tim..."
+                    value={newShortNotes}
+                    onChange={(e) => setNewShortNotes(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 outline-none focus:border-purple-500 focus:bg-white font-medium resize-none transition-all"
+                  />
+                </div>
+
                 {/* Tag Anggota Tim */}
                 <div className="space-y-2 pt-1">
                   <div className="flex items-center justify-between">
                     <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-                      Tag Anggota Tim *
+                      Tag Anggota Tim
                     </label>
                     {uniqueTeammates.length > 0 && (
                       <button
@@ -1355,45 +1507,32 @@ export function ChatRoom({ currentUser, users, userRole, onRefresh }: ChatRoomPr
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                    Catatan Ringkas / Deskripsi Topik
-                  </label>
-                  <textarea
-                    rows={3}
-                    placeholder="Ringkasan konteks diskusi atau instruksi untuk rekan tim..."
-                    value={newShortNotes}
-                    onChange={(e) => setNewShortNotes(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 outline-none focus:border-purple-500 focus:bg-white font-medium resize-none transition-all"
-                  />
-                </div>
-
-                {/* Upload File & Link Section */}
+                {/* Upload File & Link Section (Desain seragam dengan Buat Tugas Baru) */}
                 <div className="space-y-2 pt-1">
-                  <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-                    Upload Berkas &amp; Tautan Dokumen (Lampiran)
-                  </label>
-                  
-                  <div className="flex flex-wrap items-center gap-2">
-                    <label className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold rounded-xl text-xs cursor-pointer transition-colors border border-purple-200">
-                      <Paperclip className="w-3.5 h-3.5 text-purple-600" />
-                      <span>+ Upload File</span>
-                      <input
-                        type="file"
-                        multiple
-                        className="hidden"
-                        onChange={handleTopicFileUpload}
-                      />
-                    </label>
-
-                    <button
-                      type="button"
-                      onClick={() => setShowAddLinkInput(!showAddLinkInput)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold rounded-xl text-xs transition-colors border border-blue-200 cursor-pointer"
-                    >
-                      <Globe className="w-3.5 h-3.5 text-blue-600" />
-                      <span>+ Tambah Link</span>
-                    </button>
+                  <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2">
+                    <span className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                      Lampiran Berkas &amp; Tautan Referensi (Opsional)
+                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <label className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl font-bold text-[11px] cursor-pointer shadow-2xs transition-colors">
+                        <Paperclip className="w-3 h-3 text-indigo-600 shrink-0" />
+                        <span>+ File</span>
+                        <input
+                          type="file"
+                          multiple
+                          className="hidden"
+                          onChange={handleTopicFileUpload}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setShowAddLinkInput(!showAddLinkInput)}
+                        className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl font-bold text-[11px] cursor-pointer shadow-2xs transition-colors"
+                      >
+                        <Globe className="w-3 h-3 text-indigo-600 shrink-0" />
+                        <span>+ Link</span>
+                      </button>
+                    </div>
                   </div>
 
                   {/* Input Tautan Link */}

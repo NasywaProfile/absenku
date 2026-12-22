@@ -143,7 +143,7 @@
   h1,
   h2,
   .font-display {
-    font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     letter-spacing: -0.02em;
   }
 
@@ -168,6 +168,12 @@
     background-color: #1e3a8a;
     color: #ffffff;
   }
+}
+
+/* Soft modern elevation untuk semua kartu utama & toolbar di setiap halaman */
+.glass-page-bg :is(div, section).bg-white:is(.rounded-3xl, .rounded-\[2rem\]):not(.shadow-xl):not(.shadow-2xl):not(.shadow-lg),
+.glass-page-bg div.bg-white.rounded-2xl.shadow-2xs {
+  box-shadow: 0 6px 24px -6px rgba(15, 23, 42, 0.08), 0 2px 6px -2px rgba(15, 23, 42, 0.04);
 }
 
 /* Custom sleek soft scrollbar */
@@ -231,49 +237,30 @@
   animation: progress-scanner 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
-/* Doodle login: gerak santai, kedip, dan keluar saat berhasil masuk */
+/* Doodle login: tenang tanpa loncat, mata mengikuti kursor halus & berkedip alami */
 .doodle-blob {
   transform-box: fill-box;
   transform-origin: 50% 100%;
-  animation: doodle-bob 3.4s ease-in-out var(--d, 0s) infinite;
-  cursor: pointer;
-}
-.doodle-blob:hover {
-  animation: doodle-hop 0.55s ease-out;
 }
 .doodle-eye {
   transform-box: fill-box;
   transform-origin: 50% 50%;
-  animation: doodle-blink 5s ease-in-out var(--b, 0s) infinite;
+  animation: doodle-blink 5.2s ease-in-out var(--b, 0s) infinite;
 }
-.doodle-exit .doodle-blob {
-  animation: doodle-leave 1s cubic-bezier(0.5, 0, 0.7, 0.4) var(--d, 0s) forwards;
-  pointer-events: none;
-}
-@keyframes doodle-bob {
-  0%, 100% { transform: translateY(0) scaleY(1); }
-  50% { transform: translateY(-5px) scaleY(1.015); }
-}
-@keyframes doodle-hop {
-  0% { transform: translateY(0) scale(1, 1); }
-  35% { transform: translateY(-22px) scale(0.97, 1.05); }
-  70% { transform: translateY(0) scale(1.03, 0.96); }
-  100% { transform: translateY(0) scale(1, 1); }
+.doodle-exit {
+  transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+  opacity: 0;
+  transform: scale(0.98);
 }
 @keyframes doodle-blink {
   0%, 94%, 100% { transform: scaleY(1); }
   97% { transform: scaleY(0.1); }
 }
-@keyframes doodle-leave {
-  0% { transform: translateY(0) scale(1, 1); }
-  30% { transform: translateY(-30px) scale(0.97, 1.05); }
-  50% { transform: translateY(4px) scale(1.04, 0.95); }
-  100% { transform: translateY(-120vh) scale(1, 1.1); }
-}
 @media (prefers-reduced-motion: reduce) {
   .doodle-blob,
   .doodle-eye,
-  .doodle-exit .doodle-blob {
+  .doodle-exit {
     animation: none;
+    transition: none;
   }
 }

@@ -539,7 +539,7 @@ export function EmployeeBiodata({ currentUser, onUserUpdated }: EmployeeBiodataP
                   </button>
                   <span
                     onClick={() => setActiveTab(step.id as BiodataTabKey)}
-                    className={`mt-2 text-xs font-semibold text-center cursor-pointer transition-colors max-w-[80px] sm:max-w-none leading-tight ${
+                    className={`mt-1.5 sm:mt-2 text-[10px] sm:text-xs font-semibold text-center cursor-pointer transition-colors max-w-[64px] sm:max-w-none leading-tight ${
                       isActive
                         ? 'text-[#1E3A8A] font-bold'
                         : isCompleted
