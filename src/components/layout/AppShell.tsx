@@ -786,7 +786,7 @@ export function AppShell({
           {/* MAIN SCROLLABLE CONTENT AREA WITH COLORLESS CLEAR GLASS CANVAS */}
           <main
             ref={mainContentRef}
-            className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-3 sm:p-5 lg:p-6 xl:p-8 pb-24 sm:pb-24 lg:pb-8 xl:pb-8 min-h-0 glass-page-bg relative"
+            className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-3 sm:p-5 lg:p-6 xl:p-8 pb-28 sm:pb-28 lg:pb-8 xl:pb-8 min-h-0 glass-page-bg relative"
           >
             <div>
               {children}
@@ -794,36 +794,100 @@ export function AppShell({
           </main>
         </div>
 
-      {/* 3. MOBILE BOTTOM NAVIGATION BAR (Thumb-friendly for Smartphones with Safe Area) */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-200/90 z-40 px-1 xs:px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around shadow-lg">
-        {mobileBottomItems.map((item) => {
-          const isActive = isTabActive(item.id, activeTab);
+      {/* 3. MOBILE BOTTOM NAVIGATION BAR (Curved-Notch + Floating Center Navy Button) */}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 pointer-events-none">
+        <div className="relative w-full max-w-lg mx-auto pointer-events-auto">
+          {/* Latar Putih Melengkung dengan Cekungan Tengah (Notch) */}
+          <div className="absolute inset-x-0 bottom-0 top-0 pointer-events-none flex flex-col drop-shadow-[0_-6px_18px_rgba(15,23,42,0.08)]">
+            <svg
+              viewBox="0 0 375 72"
+              preserveAspectRatio="none"
+              className="w-full h-[68px] shrink-0 block"
+              aria-hidden="true"
+            >
+              <path
+                d="M 0 24 Q 0 0 24 0 L 130 0 C 146 0, 148 38, 187.5 38 C 227 38, 229 0, 245 0 L 351 0 Q 375 0 375 24 L 375 72 L 0 72 Z"
+                fill="#FFFFFF"
+              />
+            </svg>
+            <div className="flex-1 bg-white" />
+          </div>
 
-          return (
-            <Tooltip key={item.id} content={item.label} position="top" className="flex-1 min-w-0">
-              <button
-                type="button"
-                onClick={() => handleMobileNavClick(item.id)}
-                title={item.label}
-                className={`relative flex flex-col items-center justify-center w-full py-1 px-0.5 rounded-xl transition-colors cursor-pointer ${
-                  isActive ? 'text-[#1E3A8A] font-bold' : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                <div className="relative">
-                  <NavIcon tabId={item.id} isActive={isActive} className="w-6.5 h-6.5 xs:w-7 xs:h-7" />
-                  {item.badge && item.badge > 0 ? (
-                    <span className="absolute -top-1 -right-2 px-1 py-0.5 rounded-full text-[10px] font-bold bg-[#1E3A8A] text-white min-w-[14px] text-center leading-none">
-                      {item.badge}
+          {/* 5 Item Navigasi: 2 Kiri + 1 Lingkaran Tengah Melayang + 2 Kanan */}
+          <div className="relative z-10 grid grid-cols-5 items-end px-1.5 xs:px-2.5 pt-2 pb-[max(0.65rem,env(safe-area-inset-bottom))]">
+            {mobileBottomItems.map((item, index) => {
+              const isActive = isTabActive(item.id, activeTab);
+              const isCenter = index === 2;
+
+              if (isCenter) {
+                const CenterIcon = item.id === 'tasks_team' ? Kanban : CheckSquare;
+                const shortCenterLabel =
+                  item.id === 'tasks_team'
+                    ? 'Tugas Tim'
+                    : item.id === 'tasks_my'
+                      ? 'Tugas'
+                      : item.label;
+
+                return (
+                  <div key={item.id} className="flex flex-col items-center justify-end">
+                    <Tooltip content={item.label} position="top">
+                      <button
+                        type="button"
+                        onClick={() => handleMobileNavClick(item.id)}
+                        title={item.label}
+                        aria-label={item.label}
+                        className={`relative -mt-8 mb-1 w-[62px] h-[62px] rounded-full flex flex-col items-center justify-center gap-0.5 transition-all duration-200 cursor-pointer active:scale-95 ${
+                          isActive
+                            ? 'bg-[#1E3A8A] text-white shadow-[0_10px_24px_-4px_rgba(30,58,138,0.55)] ring-4 ring-blue-100'
+                            : 'bg-[#1E3A8A] hover:bg-[#172554] text-white shadow-[0_8px_20px_-4px_rgba(30,58,138,0.45)]'
+                        }`}
+                      >
+                        <CenterIcon className="w-5 h-5 text-white stroke-[2.2]" />
+                        <span className="text-[9.5px] font-bold tracking-tight leading-none text-white/95 max-w-[54px] truncate">
+                          {shortCenterLabel}
+                        </span>
+                        {item.badge && item.badge > 0 ? (
+                          <span className="absolute -top-0.5 -right-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500 text-white min-w-[18px] text-center leading-none border-2 border-white shadow-xs">
+                            {item.badge}
+                          </span>
+                        ) : null}
+                      </button>
+                    </Tooltip>
+                  </div>
+                );
+              }
+
+              return (
+                <Tooltip key={item.id} content={item.label} position="top" className="min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => handleMobileNavClick(item.id)}
+                    title={item.label}
+                    className={`relative flex flex-col items-center justify-center w-full py-1 px-0.5 rounded-xl transition-colors cursor-pointer ${
+                      isActive ? 'text-[#1E3A8A] font-bold' : 'text-slate-500 hover:text-slate-900'
+                    }`}
+                  >
+                    <div className="relative">
+                      <NavIcon tabId={item.id} isActive={isActive} className="w-6 h-6 xs:w-6.5 xs:h-6.5" />
+                      {item.badge && item.badge > 0 ? (
+                        <span className="absolute -top-1 -right-2 px-1 py-0.5 rounded-full text-[10px] font-bold bg-[#1E3A8A] text-white min-w-[14px] text-center leading-none">
+                          {item.badge}
+                        </span>
+                      ) : null}
+                    </div>
+                    <span
+                      className={`text-[10px] xs:text-[11px] mt-0.5 tracking-tight truncate max-w-full text-center ${
+                        isActive ? 'font-bold text-[#1E3A8A]' : 'font-medium text-slate-500'
+                      }`}
+                    >
+                      {item.label}
                     </span>
-                  ) : null}
-                </div>
-                <span className={`text-[10px] xs:text-[11px] mt-0.5 tracking-tight truncate max-w-full text-center ${isActive ? 'font-bold text-slate-900' : 'font-medium text-slate-500'}`}>
-                  {item.label}
-                </span>
-              </button>
-            </Tooltip>
-          );
-        })}
+                  </button>
+                </Tooltip>
+              );
+            })}
+          </div>
+        </div>
       </nav>
 
       {/* 4. MOBILE SLIDE-OVER DRAWER (Muncul dari Sisi Kiri dengan Animasi Slide In & Out Halus) */}
