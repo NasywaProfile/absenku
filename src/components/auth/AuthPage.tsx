@@ -446,11 +446,11 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
 
         {/* Kanan (Desktop) / Full Card (Mobile & Tablet) */}
         <div className="lg:col-span-6 bg-white rounded-[28px] border border-slate-200/80 shadow-sm lg:shadow-xs overflow-hidden flex flex-col min-h-0">
-          {/* Top Doodle Stage khusus Mobile & Tablet */}
-          <div className="lg:hidden h-40 sm:h-48 w-full bg-gradient-to-b from-[#EAF1FF] to-white border-b border-slate-100 relative overflow-hidden shrink-0">
+          {/* Top Doodle Stage khusus Mobile & Tablet: rasio sama dengan viewBox supaya semua karakter tampil utuh */}
+          <div className="lg:hidden aspect-[900/555] w-full bg-gradient-to-b from-[#EAF1FF] to-white border-b border-slate-100 relative overflow-hidden shrink-0">
             <InteractiveDoodleScene
               className="w-full h-full"
-              viewBox="0 80 800 520"
+              viewBox="-50 115 900 555"
               preserveAspectRatio="xMidYMax slice"
               isExiting={isExiting}
               isLookingLeft={shouldLookLeft}

@@ -234,7 +234,6 @@ export function KanbanBoard({
   const [createdDateCustom, setCreatedDateCustom] = useState<string>('');
   const [deadlineCustom, setDeadlineCustom] = useState<string>('');
   const [mobileColumnFilter, setMobileColumnFilter] = useState<string>('ALL');
-  const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const [isDesktopFilterOpen, setIsDesktopFilterOpen] = useState(false);
 
   const activePopoverFilterCount =
@@ -242,20 +241,8 @@ export function KanbanBoard({
     (createdDateCustom ? 1 : 0) +
     (deadlineCustom ? 1 : 0);
 
-  const handleResetFilters = () => {
-    setSearchTerm('');
-    setAssigneeFilter('ALL');
-    setCreatedDateCustom('');
-    setDeadlineCustom('');
-    setMobileColumnFilter('ALL');
-  };
-
-  const hasActiveFilters =
-    Boolean(searchTerm) ||
-    assigneeFilter !== 'ALL' ||
-    Boolean(createdDateCustom) ||
-    Boolean(deadlineCustom) ||
-    mobileColumnFilter !== 'ALL';
+  // "Proses Tugas" hanya berlaku di ponsel (desktop selalu menampilkan keempat kolom)
+  const mobileFilterCount = activePopoverFilterCount + (mobileColumnFilter !== 'ALL' ? 1 : 0);
 
   const handleToggleTodays = (taskId: string) => {
     AppStorage.toggleTaskTodays(taskId);
@@ -767,98 +754,16 @@ export function KanbanBoard({
     <div className="space-y-6 font-sans">
       
       {/* 1. FILTER & SEARCH TOOLBAR (Desktop: Opsi 1 — 1 Baris Ringkas + Filter Popover | Mobile: Collapsible) */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs relative z-20 p-3 sm:p-3.5 space-y-2.5 sm:space-y-0">
-        {/* BARIS 1A: TAMPILAN KHUSUS MOBILE (< sm) */}
-        <div className="flex sm:hidden flex-col gap-2.5 pb-2.5 border-b border-slate-100">
-          {/* 1. View Toggle: Papan Tugas | Detail Tugas */}
-          <div className="grid grid-cols-2 p-1 bg-slate-100/90 rounded-full border border-slate-200/80 h-10 text-xs font-bold w-full">
-            <button
-              type="button"
-              onClick={() => setTaskViewMode('BOARD')}
-              className={`w-full h-8 rounded-full transition-all cursor-pointer flex items-center justify-center text-center ${
-                taskViewMode === 'BOARD'
-                  ? 'bg-[#1E3A8A] text-white shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Papan Tugas
-            </button>
-            <button
-              type="button"
-              onClick={() => setTaskViewMode('TABLE')}
-              className={`w-full h-8 rounded-full transition-all cursor-pointer flex items-center justify-center text-center ${
-                taskViewMode === 'TABLE'
-                  ? 'bg-[#1E3A8A] text-white shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Detail Tugas
-            </button>
-          </div>
-
-          {/* 2. Button Tambah Tugas Baru Dulu (Full Width — Hanya di Memberikan Tugas Tim) */}
-          {isAdmin && !isMyTasks && (
-            <button
-              type="button"
-              onClick={openCreateTaskModal}
-              className="w-full h-11 inline-flex items-center justify-center gap-2 px-4 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.98] text-white rounded-2xl text-xs font-bold shadow-xs transition-all cursor-pointer"
-            >
-              <Plus className="w-4 h-4 text-white stroke-[2.5]" />
-              <span>Tambah Tugas Baru</span>
-            </button>
-          )}
-
-          {/* 3. Kolom Search dengan Panah ke Bawah untuk Buka/Tutup Filter */}
-          <div className="relative w-full flex items-center">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Cari tugas atau deskripsi..."
-              className="h-11 w-full pl-10 pr-12 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-2xl focus:outline-hidden focus:ring-2 focus:ring-[#1E3A8A] text-slate-900 text-xs transition-colors font-medium shadow-2xs"
-            />
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={() => setSearchTerm('')}
-                className="absolute right-10 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
-                title="Hapus pencarian"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setIsMobileFilterOpen(!isMobileFilterOpen)}
-              className={`absolute right-1.5 top-1/2 -translate-y-1/2 h-8 px-2 rounded-xl flex items-center justify-center transition-all cursor-pointer ${
-                isMobileFilterOpen
-                  ? 'bg-[#1E3A8A] text-white shadow-2xs'
-                  : hasActiveFilters
-                  ? 'bg-blue-100 text-[#1E3A8A] font-bold'
-                  : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/60'
-              }`}
-              title={isMobileFilterOpen ? "Sembunyikan filter" : "Tampilkan filter"}
-              aria-label="Toggle Filter"
-            >
-              <ChevronDown
-                className={`w-4 h-4 transition-transform duration-200 ${
-                  isMobileFilterOpen ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
-          </div>
-        </div>
-
-        {/* BARIS 1B: TAMPILAN DESKTOP & TABLET (>= sm) — Opsi 1: 1 Baris Ringkas + Filter Popover */}
-        <div className="hidden sm:flex sm:items-center justify-between gap-3 w-full">
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs relative z-20 p-3 sm:p-3.5">
+        {/* Satu toolbar untuk semua layar. Ponsel: search + filter + tambah sebaris, tab tampilan di bawahnya */}
+        <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-3 w-full">
           {/* Sisi Kiri: Tab toggle view (Papan Tugas | Detail Tugas) */}
-          <div className="p-1 bg-slate-100 rounded-full h-10 text-xs font-bold inline-flex shrink-0">
-            <Tooltip content="Tampilkan tata letak kartu visual kanban alur pengerjaan" position="bottom">
+          <div className="order-last sm:order-none w-full sm:w-auto p-1 bg-slate-100 rounded-full h-10 text-xs font-bold flex sm:inline-flex shrink-0">
+            <Tooltip content="Tampilkan tata letak kartu visual kanban alur pengerjaan" position="bottom" className="flex-1 sm:flex-none">
               <button
                 type="button"
                 onClick={() => setTaskViewMode('BOARD')}
-                className={`h-8 px-4 rounded-full transition-all cursor-pointer flex items-center justify-center whitespace-nowrap ${
+                className={`w-full sm:w-auto h-8 px-4 rounded-full transition-all cursor-pointer flex items-center justify-center whitespace-nowrap ${
                   taskViewMode === 'BOARD'
                     ? 'bg-[#1E3A8A] text-white shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -867,11 +772,11 @@ export function KanbanBoard({
                 Papan Tugas
               </button>
             </Tooltip>
-            <Tooltip content="Tampilkan daftar seluruh tugas dalam tabel detail terstruktur" position="bottom">
+            <Tooltip content="Tampilkan daftar seluruh tugas dalam tabel detail terstruktur" position="bottom" className="flex-1 sm:flex-none">
               <button
                 type="button"
                 onClick={() => setTaskViewMode('TABLE')}
-                className={`h-8 px-4 rounded-full transition-all cursor-pointer flex items-center justify-center whitespace-nowrap ${
+                className={`w-full sm:w-auto h-8 px-4 rounded-full transition-all cursor-pointer flex items-center justify-center whitespace-nowrap ${
                   taskViewMode === 'TABLE'
                     ? 'bg-[#1E3A8A] text-white shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -891,7 +796,7 @@ export function KanbanBoard({
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Cari tugas atau deskripsi..."
-                className="w-full bg-transparent text-xs sm:text-sm text-slate-900 placeholder-slate-400 outline-none font-medium pr-6"
+                className="w-full bg-transparent text-xs sm:text-sm text-slate-900 placeholder-slate-400 outline-none font-medium"
               />
               {searchTerm && (
                 <button
@@ -905,23 +810,31 @@ export function KanbanBoard({
               )}
             </div>
 
-            <span className="w-px h-5 bg-slate-200 mx-2 shrink-0" />
+            <span className="w-px h-5 bg-slate-200 mx-1 sm:mx-2 shrink-0" />
 
-            {/* Filter Popover Trigger */}
-            <div className="relative shrink-0">
+            {/* Filter Popover Trigger (di ponsel popover mengikuti lebar kartu, bukan tombolnya) */}
+            <div className="sm:relative shrink-0">
               <button
                 type="button"
                 onClick={() => setIsDesktopFilterOpen(!isDesktopFilterOpen)}
-                className={`h-7 px-3 inline-flex items-center gap-1.5 rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                aria-label="Filter"
+                className={`h-7 px-2 sm:px-3 inline-flex items-center gap-1.5 rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                   isDesktopFilterOpen || activePopoverFilterCount > 0
                     ? 'bg-blue-50 text-[#1E3A8A]'
+                    : mobileFilterCount > 0
+                    ? 'max-sm:bg-blue-50 max-sm:text-[#1E3A8A] sm:text-slate-600 sm:hover:bg-slate-100 sm:hover:text-slate-900'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 }`}
               >
                 <Filter className="w-3.5 h-3.5 shrink-0" />
-                <span>Filter</span>
+                <span className="hidden sm:inline">Filter</span>
+                {mobileFilterCount > 0 && (
+                  <span className="sm:hidden px-1.5 py-0.5 rounded-full bg-[#1E3A8A] text-white text-[10px] leading-none font-bold">
+                    {mobileFilterCount}
+                  </span>
+                )}
                 {activePopoverFilterCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-[#1E3A8A] text-white text-[10px] leading-none font-bold">
+                  <span className="hidden sm:inline px-1.5 py-0.5 rounded-full bg-[#1E3A8A] text-white text-[10px] leading-none font-bold">
                     {activePopoverFilterCount}
                   </span>
                 )}
@@ -933,16 +846,17 @@ export function KanbanBoard({
                     className="fixed inset-0 z-30"
                     onClick={() => setIsDesktopFilterOpen(false)}
                   />
-                  <div className="absolute right-0 mt-2.5 w-80 max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-slate-200 shadow-lg p-4 z-40 text-xs space-y-3.5 animate-in fade-in zoom-in-95 duration-150">
+                  <div className="absolute inset-x-3 top-[52px] sm:left-auto sm:right-0 sm:top-auto mt-2.5 sm:w-80 bg-white rounded-2xl border border-slate-200 shadow-lg p-4 z-40 text-xs space-y-3.5 animate-in fade-in zoom-in-95 duration-150">
                     <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                       <span className="font-bold text-slate-900 text-xs">Filter Tugas</span>
-                      {activePopoverFilterCount > 0 && (
+                      {mobileFilterCount > 0 && (
                         <button
                           type="button"
                           onClick={() => {
                             setAssigneeFilter('ALL');
                             setCreatedDateCustom('');
                             setDeadlineCustom('');
+                            setMobileColumnFilter('ALL');
                           }}
                           className="text-[11px] font-bold text-rose-600 hover:text-rose-700 cursor-pointer"
                         >
@@ -966,6 +880,26 @@ export function KanbanBoard({
                           {(isMyTasks ? creatorUsers : users).map((u) => (
                             <option key={u.id} value={u.id}>
                               {u.name}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
+                    </div>
+
+                    {/* Filter Proses Tugas (khusus ponsel) */}
+                    <div className="space-y-1 sm:hidden">
+                      <label className="block text-[11px] font-bold text-slate-500">Proses Tugas</label>
+                      <div className="relative">
+                        <select
+                          value={mobileColumnFilter}
+                          onChange={(e) => setMobileColumnFilter(e.target.value)}
+                          className="w-full h-9 appearance-none pl-3 pr-8 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-900 text-xs focus:outline-hidden focus:border-[#1E3A8A] focus:bg-white cursor-pointer"
+                        >
+                          <option value="ALL">Semua ({filteredTasks.length})</option>
+                          {COLUMNS.map((col) => (
+                            <option key={col.id} value={col.id}>
+                              {col.label} ({filteredTasks.filter((t) => t.status === col.id).length})
                             </option>
                           ))}
                         </select>
@@ -1038,141 +972,13 @@ export function KanbanBoard({
               <button
                 type="button"
                 onClick={openCreateTaskModal}
-                className="h-10 inline-flex items-center justify-center gap-2 px-4 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.98] text-white rounded-full text-xs font-bold shadow-xs transition-all cursor-pointer shrink-0"
+                aria-label="Tambah Tugas"
+                className="h-10 w-10 sm:w-auto inline-flex items-center justify-center gap-2 sm:px-4 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.98] text-white rounded-full text-xs font-bold shadow-xs transition-all cursor-pointer shrink-0"
               >
                 <Plus className="w-4 h-4 text-white" />
-                <span>Tambah Tugas</span>
+                <span className="hidden sm:inline">Tambah Tugas</span>
               </button>
             </Tooltip>
-          )}
-        </div>
-
-        {/* BARIS 2: Dedicated Filter Strip (Khusus Mobile: hanya tampil jika panah filter diklik) */}
-        <div className={`${isMobileFilterOpen ? 'flex' : 'hidden'} sm:hidden flex-col items-stretch gap-2.5 bg-slate-50/90 p-3 rounded-2xl border border-slate-200/80 text-xs w-full animate-in fade-in slide-in-from-top-1 duration-150`}>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 flex-1 min-w-0">
-            {/* Filter 1: Pelaksana Tugas (Assignee) / Dibuat oleh (Creator pada Tugas Saya) */}
-            <div
-              className={`flex items-center gap-2.5 h-12 sm:h-10 px-4 sm:px-3 rounded-xl border transition-all shadow-2xs min-w-0 ${
-                assigneeFilter !== 'ALL'
-                  ? 'bg-blue-50 border-blue-300 text-[#1E3A8A] font-bold ring-1 ring-blue-300/40'
-                  : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
-              }`}
-            >
-              <span className="text-xs font-semibold text-slate-500 whitespace-nowrap shrink-0">
-                {isMyTasks ? 'Dibuat oleh:' : 'Pelaksana:'}
-              </span>
-              <div className="relative flex items-center flex-1 min-w-0">
-                <select
-                  value={assigneeFilter}
-                  onChange={(e) => setAssigneeFilter(e.target.value)}
-                  className="w-full appearance-none pr-6 bg-transparent font-semibold text-slate-900 text-xs focus:outline-hidden cursor-pointer truncate py-1.5"
-                >
-                  <option value="ALL">{isMyTasks ? 'Semua Pembuat' : 'Semua Rekan'}</option>
-                  {(isMyTasks ? creatorUsers : users).map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-0 pointer-events-none shrink-0" />
-              </div>
-            </div>
-
-            {/* Filter Khusus Mobile: Proses Tugas (Diletakkan persis di bawah Pelaksana pada tampilan Mobile) */}
-            <div
-              className={`sm:hidden flex items-center gap-2.5 h-12 px-4 rounded-xl border transition-all shadow-2xs min-w-0 ${
-                mobileColumnFilter !== 'ALL'
-                  ? 'bg-blue-50 border-blue-300 text-[#1E3A8A] font-bold ring-1 ring-blue-300/40'
-                  : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
-              }`}
-            >
-              <span className="text-xs font-semibold text-slate-500 whitespace-nowrap shrink-0">Proses Tugas:</span>
-              <div className="relative flex items-center flex-1 min-w-0">
-                <select
-                  value={mobileColumnFilter}
-                  onChange={(e) => setMobileColumnFilter(e.target.value)}
-                  className="w-full appearance-none pr-6 bg-transparent font-semibold text-slate-900 text-xs focus:outline-hidden cursor-pointer truncate py-1.5"
-                >
-                  <option value="ALL">Semua ({filteredTasks.length})</option>
-                  {COLUMNS.map((col) => {
-                    const count = filteredTasks.filter((t) => t.status === col.id).length;
-                    return (
-                      <option key={col.id} value={col.id}>
-                        {col.label} ({count})
-                      </option>
-                    );
-                  })}
-                </select>
-                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-0 pointer-events-none shrink-0" />
-              </div>
-            </div>
-
-            {/* Filter 2: Tanggal Dibuat */}
-            <div
-              className={`flex items-center gap-2.5 h-12 sm:h-10 px-4 sm:px-3 rounded-xl border transition-all shadow-2xs min-w-0 ${
-                createdDateCustom
-                  ? 'bg-blue-50 border-blue-300 text-[#1E3A8A] font-bold ring-1 ring-blue-300/40'
-                  : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
-              }`}
-            >
-              <span className="text-xs font-semibold text-slate-500 whitespace-nowrap shrink-0">Tanggal Dibuat:</span>
-              <input
-                type="date"
-                value={createdDateCustom}
-                onChange={(e) => setCreatedDateCustom(e.target.value)}
-                className="w-full bg-transparent text-xs text-slate-900 font-semibold focus:outline-hidden cursor-pointer min-w-0 py-1.5"
-              />
-              {createdDateCustom && (
-                <button
-                  type="button"
-                  onClick={() => setCreatedDateCustom('')}
-                  className="text-[#1E3A8A] hover:text-[#172554] cursor-pointer p-0.5 ml-0.5 shrink-0"
-                  title="Hapus filter Tanggal Dibuat"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-
-            {/* Filter 3: Tanggal Tenggat */}
-            <div
-              className={`flex items-center gap-2.5 h-12 sm:h-10 px-4 sm:px-3 rounded-xl border transition-all shadow-2xs min-w-0 ${
-                deadlineCustom
-                  ? 'bg-blue-50 border-blue-300 text-[#1E3A8A] font-bold ring-1 ring-blue-300/40'
-                  : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
-              }`}
-            >
-              <span className="text-xs font-semibold text-slate-500 whitespace-nowrap shrink-0">Tanggal Tenggat:</span>
-              <input
-                type="date"
-                value={deadlineCustom}
-                onChange={(e) => setDeadlineCustom(e.target.value)}
-                className="w-full bg-transparent text-xs text-slate-900 font-semibold focus:outline-hidden cursor-pointer min-w-0 py-1.5"
-              />
-              {deadlineCustom && (
-                <button
-                  type="button"
-                  onClick={() => setDeadlineCustom('')}
-                  className="text-[#1E3A8A] hover:text-[#172554] cursor-pointer p-0.5 ml-0.5 shrink-0"
-                  title="Hapus filter Tanggal Tenggat"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Tombol Reset Filter */}
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="h-11 sm:h-9.5 md:h-10 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold border border-rose-200 text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 shadow-2xs shrink-0 whitespace-nowrap"
-              title="Hapus Semua Filter"
-            >
-              <X className="w-3.5 h-3.5" />
-              <span>Reset Filter</span>
-            </button>
           )}
         </div>
       </div>
@@ -1181,7 +987,7 @@ export function KanbanBoard({
       {taskViewMode === 'BOARD' ? (
         <>
           {/* FOUR KANBAN COLUMNS */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 items-start">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-3 xl:gap-5 items-start">
             {COLUMNS.map((column) => {
               const columnTasks = filteredTasks.filter((t) => t.status === column.id);
               const isVisibleOnMobile = mobileColumnFilter === 'ALL' || column.id === mobileColumnFilter;
@@ -1191,7 +997,7 @@ export function KanbanBoard({
                   key={column.id}
                   className={`${
                     isVisibleOnMobile ? 'flex' : 'hidden sm:flex'
-                  } flex-col space-y-3 max-h-[540px] md:h-[640px] lg:h-[680px]`}
+                  } flex-col space-y-3 max-h-[540px] lg:h-[680px]`}
                 >
                   {/* Column Header: Judul Proses & Angka Bersatu dalam 1 Container Ber-BG & Beradius */}
                   <div className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border shadow-2xs shrink-0 font-bold text-xs tracking-tight ${column.headerStyle}`}>
@@ -1202,7 +1008,7 @@ export function KanbanBoard({
                   </div>
 
                   {/* Tasks List */}
-                  <div className="space-y-4 flex-1 overflow-y-auto px-1.5 py-2.5 custom-scrollbar">
+                  <div className="space-y-4 flex-1 overflow-y-auto px-0.5 sm:px-1.5 py-2.5 custom-scrollbar">
                     {columnTasks.length === 0 ? (
                       <div className="py-10 px-4 text-center text-slate-400 text-xs border border-dashed border-slate-200/90 rounded-2xl bg-slate-50/50 flex flex-col items-center justify-center gap-2">
                         <EmptyStateTaskIllustration className="w-16 h-16 opacity-75" />
@@ -1282,7 +1088,7 @@ export function KanbanBoard({
                               if (task.status === 'TODO') return;
                               openTaskDetail(task);
                             }}
-                            className={`rounded-2xl p-4 sm:p-5 border ${cardProcessBorder} shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)] hover:shadow-[0_10px_24px_-6px_rgba(15,23,42,0.12)] transition-all duration-200 ${
+                            className={`rounded-2xl p-4 sm:p-5 lg:p-3 xl:p-5 border ${cardProcessBorder} shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)] hover:shadow-[0_10px_24px_-6px_rgba(15,23,42,0.12)] transition-all duration-200 ${
                               task.status === 'TODO' ? 'cursor-default' : 'cursor-pointer'
                             } space-y-3 group`}
                           >
@@ -1512,7 +1318,7 @@ export function KanbanBoard({
         /* TAMPILAN 2: TABEL DETAIL (Bahasa Indonesia, Tanpa OKR & Tanpa Aksi) */
         <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse min-w-[650px]">
+            <table className="w-full text-left text-xs border-collapse min-w-[650px] table-cards">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/80 text-slate-700 font-bold text-xs">
                   <th className="py-3 px-4 font-bold whitespace-nowrap">Tugas</th>
@@ -1565,7 +1371,7 @@ export function KanbanBoard({
                           task.status === 'TODO' ? 'cursor-default' : 'cursor-pointer'
                         } group`}
                       >
-                        <td className="py-3.5 px-4 max-w-[280px]">
+                        <td className="cell-full py-3.5 px-4 max-w-[280px]">
                           <div className="font-bold text-slate-900 leading-snug group-hover:text-indigo-600 transition-colors">
                             {task.title}
                           </div>
@@ -1597,12 +1403,12 @@ export function KanbanBoard({
                             </span>
                           </div>
                         </td>
-                        <td className="py-3 px-3.5 whitespace-nowrap">
+                        <td className="cell-end py-3 px-3.5 whitespace-nowrap">
                           <span className={`inline-flex items-center justify-center text-[11px] font-bold px-3 py-1 rounded-full whitespace-nowrap shadow-2xs ${stageBadgeColor}`}>
                             {stageLabel}
                           </span>
                         </td>
-                        <td className="py-3 px-3.5 text-slate-700 text-xs whitespace-nowrap">
+                        <td className="cell-full cell-label py-3 px-3.5 text-slate-700 text-xs whitespace-nowrap" data-label="Tenggat Waktu">
                           {task.dueDate || '-'}
                         </td>
                       </tr>
@@ -1646,7 +1452,7 @@ export function KanbanBoard({
             className={`relative z-10 bg-white shadow-2xl flex flex-col min-h-0 overflow-hidden transition-all duration-300 font-sans ${
               isCreateModalFullScreen
                 ? 'w-full h-full max-w-none max-h-none rounded-none border-0'
-                : 'w-full max-w-md sm:max-w-lg h-full max-h-[calc(100vh-1.25rem)] sm:max-h-[calc(100vh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
+                : 'w-full max-w-md sm:max-w-lg h-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
             }`}
           >
             {/* Header Drawer */}

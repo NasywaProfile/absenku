@@ -110,7 +110,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md sm:max-w-lg h-full max-h-[calc(100vh-1.25rem)] sm:max-h-[calc(100vh-2rem)] rounded-3xl bg-white border border-slate-200/80 shadow-2xl flex flex-col min-h-0 overflow-hidden animate-in slide-in-from-right duration-300 ease-out"
+        className="w-full max-w-md sm:max-w-lg h-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] rounded-3xl bg-white border border-slate-200/80 shadow-2xl flex flex-col min-h-0 overflow-hidden animate-in slide-in-from-right duration-300 ease-out"
       >
         <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
           <h3 className="text-base font-extrabold text-slate-900 tracking-tight">{title}</h3>
@@ -405,7 +405,7 @@ export function LeaderboardItem({ row, isMe }: { row: LeaderboardRow; isMe: bool
   const change = row.perubahan;
   return (
     <li
-      className={`flex items-center gap-3 rounded-2xl px-3.5 py-2.5 transition-colors ${
+      className={`flex items-center gap-2 sm:gap-3 rounded-2xl px-2.5 sm:px-3.5 py-2.5 transition-colors ${
         isMe
           ? 'bg-sky-50/90 border border-sky-200 text-slate-900'
           : 'bg-slate-50/80 hover:bg-slate-100/70 border border-transparent text-slate-900'
@@ -420,9 +420,9 @@ export function LeaderboardItem({ row, isMe }: { row: LeaderboardRow; isMe: bool
         shapeClass="rounded-xl"
         className="h-10 w-10 shrink-0 text-xs border border-white shadow-2xs"
       />
-      <p className="min-w-0 flex-1 truncate text-sm font-bold text-slate-900">{row.nama}</p>
+      <p className="min-w-0 flex-1 line-clamp-2 break-words leading-snug text-sm font-bold text-slate-900">{row.nama}</p>
       <span
-        className={`inline-flex w-9 shrink-0 items-center justify-end gap-0.5 text-xs font-bold ${
+        className={`hidden xs:inline-flex w-6 sm:w-9 shrink-0 items-center justify-end gap-0.5 text-xs font-bold ${
           change === null || change === 0 ? 'text-slate-300' : change > 0 ? 'text-emerald-600' : 'text-rose-500'
         }`}
         title="Perubahan peringkat dibanding minggu lalu"
@@ -431,7 +431,7 @@ export function LeaderboardItem({ row, isMe }: { row: LeaderboardRow; isMe: bool
         {change !== null && change < 0 && <ChevronDown className="h-3.5 w-3.5" />}
         {change === null || change === 0 ? '–' : Math.abs(change)}
       </span>
-      <p className="inline-flex min-w-[4.5rem] shrink-0 items-center justify-end gap-1.5 pr-1 text-right text-sm font-extrabold tabular-nums text-slate-900">
+      <p className="inline-flex min-w-[3.5rem] sm:min-w-[4.5rem] shrink-0 items-center justify-end gap-1.5 pr-1 text-right text-sm font-extrabold tabular-nums text-slate-900">
         <Coins className="h-3.5 w-3.5 text-amber-500 shrink-0" />
         <span>{row.total_poin.toLocaleString('id-ID')}</span>
       </p>

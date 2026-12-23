@@ -493,7 +493,7 @@ export function GeolocationWidget({
             <Compass className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-slate-900 tracking-tight leading-tight">
+            <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight leading-tight">
               Status Geofence Radar
             </h2>
           </div>

@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { User, EmploymentType, UserRole } from '../../types/index.ts';
 import { EMPLOYMENT_TYPE_LABELS } from '../../lib/whatsapp-recap.ts';
+import { PillSelect } from '../common/PillSelect.tsx';
 import { EmployeeDetailDrawer } from './EmployeeDetailDrawer.tsx';
 import { AppStorage } from '../../lib/storage.ts';
 import { ApiClient } from '../../lib/api-client.ts';
@@ -556,24 +557,24 @@ export function AdminEmployeeManagement({
       {activeSubTab === 'APPROVALS' && (
         <div className="bg-white rounded-3xl border border-slate-200/80 shadow-[0_8px_28px_-8px_rgba(15,23,42,0.08)] overflow-hidden">
           {/* Header */}
-          <div className="px-5 py-4 border-b border-slate-100 bg-white flex flex-wrap items-center justify-between gap-3">
+          <div className="px-4 sm:px-5 py-4 border-b border-slate-100 bg-white flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
                 <UserCheck className="w-4 h-4" />
               </div>
-              <h3 className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight truncate">
+              <h3 className="text-sm xs:text-base sm:text-lg font-extrabold text-slate-900 tracking-tight truncate">
                 Persetujuan Akun Baru
               </h3>
             </div>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200/80 text-xs font-bold whitespace-nowrap shrink-0">
               <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-              <span>{pendingUsers.length} Menunggu</span>
+              <span>{pendingUsers.length}<span className="hidden sm:inline"> Menunggu</span></span>
             </span>
           </div>
 
           {/* Table */}
           <div className="overflow-x-auto custom-scrollbar">
-            <table className="w-full text-left text-xs border-collapse min-w-[640px]">
+            <table className="w-full text-left text-xs border-collapse min-w-[640px] table-cards table-cards-detail">
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50/50 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
                   <th className="py-3 px-5">Pendaftar</th>
@@ -611,7 +612,7 @@ export function AdminEmployeeManagement({
                         className="hover:bg-blue-50/25 transition-colors"
                       >
                         {/* 1. Pendaftar */}
-                        <td className="py-3.5 px-5 whitespace-nowrap">
+                        <td className="cell-full py-3.5 px-5 xl:whitespace-nowrap">
                           <div className="flex items-center gap-3">
                             {hasAvatar ? (
                               <img
@@ -626,41 +627,51 @@ export function AdminEmployeeManagement({
                             )}
                             <div className="min-w-0">
                               <p className="font-bold text-slate-900 text-xs">{user.name}</p>
-                              <p className="text-[11px] text-slate-400">{user.email}</p>
+                              <p className="text-[11px] text-slate-400 [overflow-wrap:anywhere]">{user.email}</p>
                             </div>
                           </div>
                         </td>
 
                         {/* 2. Divisi & Tipe */}
-                        <td className="py-3.5 px-4 whitespace-nowrap">
+                        <td data-label="Divisi" className="cell-row py-3.5 px-4 whitespace-nowrap">
                           <p className="font-semibold text-slate-800 text-xs">
                             {user.department || 'Operasional'}
                           </p>
-                          <p className="text-[11px] text-slate-400">
+                          <p className="max-md:hidden text-[11px] text-slate-400">
                             {EMPLOYMENT_TYPE_LABELS[user.employmentType] || user.employmentType}
                           </p>
                         </td>
 
+                        {/* Khusus ponsel: tipe karyawan punya baris sendiri (di desktop menyatu dengan divisi) */}
+                        <td data-label="Tipe karyawan" className="cell-row md:hidden font-semibold text-slate-800">
+                          {EMPLOYMENT_TYPE_LABELS[user.employmentType] || user.employmentType}
+                        </td>
+
                         {/* 3. Peran */}
-                        <td className="py-3.5 px-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                          <select
+                        <td data-label="Jadikan sebagai" className="cell-row py-3.5 px-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                          <PillSelect<UserRole>
                             value={currentChosenRole}
-                            onChange={(e) => handleApprovalRoleChange(user.id, e.target.value as UserRole)}
-                            className="px-3 py-1.5 rounded-full bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 text-xs font-bold text-slate-700 outline-none focus:border-[#1E3A8A] cursor-pointer transition-colors"
-                          >
-                            <option value="EMPLOYEE">Karyawan</option>
-                            {isSuperAdmin && <option value="ADMIN">Admin</option>}
-                            {isSuperAdmin && <option value="SUPER_ADMIN">Superadmin</option>}
-                          </select>
+                            onChange={(role) => handleApprovalRoleChange(user.id, role)}
+                            label="Pilih peran akun"
+                            options={[
+                              { value: 'EMPLOYEE', label: 'Karyawan' },
+                              ...(isSuperAdmin
+                                ? [
+                                    { value: 'ADMIN' as UserRole, label: 'Admin' },
+                                    { value: 'SUPER_ADMIN' as UserRole, label: 'Superadmin' },
+                                  ]
+                                : []),
+                            ]}
+                          />
                         </td>
 
                         {/* 4. Aksi */}
-                        <td className="py-3.5 px-5 text-left whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                          <div className="inline-flex items-center gap-1.5">
+                        <td className="cell-actions py-3.5 px-5 text-left whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex md:inline-flex items-center justify-end gap-2 md:gap-1.5">
                             <button
                               type="button"
                               onClick={() => handleReject(user.id)}
-                              className="px-3.5 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/80 text-xs font-bold transition-colors cursor-pointer active:scale-95"
+                              className="flex-1 md:flex-none px-4 md:px-3.5 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/80 text-xs font-bold transition-colors cursor-pointer active:scale-95"
                               title="Tolak pendaftaran akun"
                             >
                               Tolak
@@ -668,7 +679,7 @@ export function AdminEmployeeManagement({
                             <button
                               type="button"
                               onClick={() => handleApprove(user.id)}
-                              className="px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer shadow-2xs active:scale-95"
+                              className="flex-1 md:flex-none px-4 md:px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer shadow-2xs active:scale-95"
                               title={`Setujui akun sebagai ${currentChosenRole === 'SUPER_ADMIN' ? 'Superadmin' : currentChosenRole === 'ADMIN' ? 'Admin' : 'Karyawan'}`}
                             >
                               Setujui
@@ -752,7 +763,7 @@ export function AdminEmployeeManagement({
             className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs transition-opacity cursor-pointer"
             onClick={() => setShowAddModal(false)}
           />
-          <div className="relative z-10 bg-white shadow-2xl flex flex-col min-h-0 overflow-hidden transition-all duration-300 font-sans w-full max-w-md sm:max-w-lg h-full max-h-[calc(100vh-1.25rem)] sm:max-h-[calc(100vh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out">
+          <div className="relative z-10 bg-white shadow-2xl flex flex-col min-h-0 overflow-hidden transition-all duration-300 font-sans w-full max-w-md sm:max-w-lg h-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out">
             <div className="px-6 py-5 border-b border-slate-100 bg-white flex items-center justify-between gap-3 shrink-0">
               <div className="min-w-0">
                 <h3 className="font-extrabold text-base text-slate-900 tracking-tight">

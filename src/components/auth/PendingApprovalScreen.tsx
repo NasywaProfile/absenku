@@ -79,7 +79,7 @@ export function PendingApprovalScreen({
   }, [currentUser, onApproved, onLogout, isVerifiedSuccess]);
 
   return (
-    <div className="fixed inset-0 w-screen h-screen overflow-hidden bg-white flex flex-col justify-between p-6 sm:p-10 select-none z-50">
+    <div className="fixed inset-0 w-full h-dvh overflow-y-auto bg-white flex flex-col justify-between gap-6 p-6 sm:p-10 select-none z-50">
       {/* Top Header: Brand in-Time di kiri, tombol Logout di kanan */}
       <header className="flex items-center justify-between w-full shrink-0">
         <div className="flex items-center gap-2">

@@ -132,7 +132,7 @@ export function PointNotifier({ currentUser }: { currentUser: User }) {
   if (pointToasts.length === 0 && statusToasts.length === 0) return null;
 
   return (
-    <div className="pointer-events-none fixed bottom-20 md:bottom-5 right-4 sm:right-5 z-[60] flex max-w-[calc(100vw-2rem)] sm:max-w-sm flex-col items-end gap-2.5">
+    <div className="pointer-events-none fixed bottom-20 lg:bottom-5 right-4 sm:right-5 z-[60] flex max-w-[calc(100vw-2rem)] sm:max-w-sm flex-col items-end gap-2.5">
       {pointToasts.map((toast) => {
         const isPositive = toast.total >= 0;
         const isSingle = toast.lines.length === 1;

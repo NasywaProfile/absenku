@@ -336,11 +336,17 @@ export function AdminDashboard({
     }
   }, [propTasks]);
 
-  // Hanya menampilkan tugas yang mana admin/super admin ini bertindak sebagai PIC (createdBy)
-  const myCreatedTasks = useMemo(() => {
+  // Admin: hanya tugas yang ditugaskan kepadanya (sama dengan halaman Tugas Saya).
+  // Super Admin tidak menerima tugas pribadi, jadi melihat tugas tim yang dibuatnya.
+  const dashboardTasks = useMemo(() => {
     if (!Array.isArray(tasksState)) return [];
-    return tasksState.filter((t) => isTaskCreatedByUser(t, currentUser));
-  }, [tasksState, currentUser]);
+    if (isSuperAdmin) return tasksState.filter((t) => isTaskCreatedByUser(t, currentUser));
+    return tasksState.filter(
+      (t) =>
+        t.assignedTo === currentUser.id ||
+        Boolean(t.assignees?.some((a) => a.id === currentUser.id))
+    );
+  }, [tasksState, currentUser, isSuperAdmin]);
 
   const handleToggleTodays = (taskId: string) => {
     AppStorage.toggleTaskTodays(taskId);
@@ -587,13 +593,9 @@ export function AdminDashboard({
       {/* 1. TOP HEADER HERO (SESUAI FORMAT SAMBUTAN & TOOLBAR HARI INI) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="font-sans whitespace-nowrap text-2xl sm:text-4xl font-medium text-slate-500 tracking-tight">
+          <h1 className="font-sans break-words text-2xl sm:text-4xl font-medium text-slate-500 tracking-tight">
             {getTimeGreeting()}, <span className="font-extrabold text-[#1E3A8A]">{firstName}</span>
           </h1>
-        </div>
-
-        {/* Quick Action Toolbar */}
-        <div className="flex items-center gap-2.5 flex-wrap">
         </div>
       </div>
 
@@ -606,25 +608,26 @@ export function AdminDashboard({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
         
         {/* CARD 1: SEKILAS RUANG OBROLAN (Menggantikan To Do List) */}
-        <div className="bg-white rounded-3xl p-4 sm:p-6 flex flex-col justify-between h-full md:min-h-[480px] md:order-2">
+        <div className={`bg-white rounded-3xl p-4 sm:p-6 flex flex-col justify-between h-full md:min-h-[480px] ${isSuperAdmin ? 'order-2' : 'md:order-2'}`}>
           <div>
             {/* Header Ruang Obrolan */}
-            <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-slate-100 min-h-[44px]">
-              <div className="flex items-center gap-2.5">
+            <div className="flex items-center justify-between gap-2 pb-3.5 mb-4 border-b border-slate-100 min-h-[44px]">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
                   <MessageSquare className="w-4 h-4" />
                 </div>
-                <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
+                <h2 className="text-lg xl:text-xl font-extrabold text-slate-900 tracking-tight whitespace-nowrap">
                   Ruang Obrolan
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigateTab('chat')}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E3A8A] hover:text-[#172554] bg-blue-50/80 hover:bg-blue-100/80 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E3A8A] hover:text-[#172554] bg-blue-50/80 hover:bg-blue-100/80 px-2.5 py-1 rounded-lg transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                 title="Buka Ruang Obrolan Lengkap"
+                aria-label="Lihat semua Ruang Obrolan"
               >
-                <span>Lihat Semua</span>
+                <span className="hidden xs:inline">Lihat Semua</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -750,10 +753,11 @@ export function AdminDashboard({
         </div>
 
         {/* CARD 2: KALENDER PRESENSI DENGAN LOGBOOK INTEGRASI (Sama Persis dengan Presensi Sekarang) / KALENDER KERJA (SUPER ADMIN) */}
-        <div className="bg-white rounded-3xl p-4 sm:p-6 flex flex-col justify-between h-full md:order-1">
+        <div className={`bg-white rounded-3xl p-4 sm:p-6 flex flex-col justify-between h-full ${isSuperAdmin ? 'order-1' : 'md:order-1'}`}>
           <div>
             {/* Header Kalender */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-2 pb-3.5 mb-4 border-b border-slate-100 min-h-[44px]">
+            <div className="@container pb-3.5 mb-4 border-b border-slate-100">
+            <div className="flex flex-col @sm:flex-row @sm:items-center justify-between gap-2.5 @sm:gap-2 min-h-[44px]">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
                   <Calendar className="w-4 h-4" />
@@ -762,7 +766,7 @@ export function AdminDashboard({
                   {isSuperAdmin ? 'Kalender Kerja' : 'Kalender Presensi'}
                 </h2>
               </div>
-              <div className="flex items-center justify-between sm:justify-end gap-1 w-full sm:w-auto bg-slate-50/90 sm:bg-transparent border border-slate-200/70 sm:border-0 rounded-xl sm:rounded-none px-2 py-1 sm:p-0 shrink-0">
+              <div className="flex items-center justify-between @sm:justify-end gap-1 w-full @sm:w-auto bg-slate-50/90 @sm:bg-transparent border border-slate-200/70 @sm:border-0 rounded-xl @sm:rounded-none px-2 py-1 @sm:p-0 shrink-0">
                 <button
                   type="button"
                   onClick={handlePrevMonth}
@@ -783,6 +787,7 @@ export function AdminDashboard({
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
+            </div>
             </div>
 
             {/* Minimalist Grid Calendar */}
@@ -1228,7 +1233,7 @@ export function AdminDashboard({
           ) : (
             <div className="mt-4 rounded-3xl border border-slate-200 bg-slate-50/60 p-4 space-y-2.5">
               {/* Header Tanggal Terpilih */}
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <span className="block text-base font-extrabold text-slate-900 leading-tight">Logbook Harian</span>
                 <span className="block text-xs font-semibold text-slate-500 text-right">{formatIndonesianDateLong(selectedDate)}</span>
               </div>
@@ -1296,7 +1301,7 @@ export function AdminDashboard({
       </div>
 
       {/* 2. TABEL OPERASIONAL: REKAP PRESENSI HARI INI & PERSETUJUAN PERIZINAN (Ukuran Tetap & Sempurna Simetris h-[450px]) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-1 items-stretch">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 pt-1 items-stretch">
         
         {/* Kolom Kiri: Presensi Masuk Hari Ini (Opsi 2) */}
         <div className="bg-white rounded-3xl p-4 sm:p-6 flex flex-col max-h-[450px] lg:h-[450px]">
@@ -1305,7 +1310,7 @@ export function AdminDashboard({
               <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
                 <UserCheck className="w-4 h-4" />
               </div>
-              <h3 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">
+              <h3 className="text-sm xs:text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">
                 Presensi Masuk Hari Ini
               </h3>
             </div>
@@ -1344,11 +1349,11 @@ export function AdminDashboard({
                   <div
                     key={rec.id}
                     onClick={() => setSelectedAttendanceDetail(rec)}
-                    className="p-3.5 rounded-2xl bg-slate-50/70 hover:bg-blue-50/30 border border-slate-200/80 hover:border-blue-200 transition-all text-xs flex items-center justify-between gap-3 cursor-pointer group/card"
+                    className="p-3.5 rounded-2xl bg-slate-50/70 hover:bg-blue-50/30 border border-slate-200/80 hover:border-blue-200 transition-all text-xs flex flex-wrap items-center justify-between gap-x-3 gap-y-2 cursor-pointer group/card"
                     title="Klik untuk melihat detail presensi masuk"
                   >
                     {/* Kiri: Avatar Inisial / Foto + Nama + Divisi & Jam Masuk */}
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="flex items-center gap-3 min-w-0 flex-1 basis-28">
                       <div
                         className="shrink-0 cursor-pointer group/prof"
                         onClick={(e) => {
@@ -1374,13 +1379,13 @@ export function AdminDashboard({
                           {rec.userName}
                         </p>
                         <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                          {rec.department || 'Tim'} · <strong className="text-slate-700">{timeShort} WIB</strong>
+                          <strong className="text-slate-700">{timeShort} WIB</strong> · {rec.department || 'Tim'}
                         </p>
                       </div>
                     </div>
 
                     {/* Kanan: Badge Status Kehadiran Presisi Pas di Tengah Kartu */}
-                    <div className="shrink-0 my-auto self-center">
+                    <div className="shrink-0 my-auto ml-auto self-center">
                       {(() => {
                         const isRecWfh = rec.workMode === 'WFH' || rec.clockInLocationStatus === 'WFH_APPROVED';
                         const isRecDinas = rec.workMode === 'DINAS' || rec.clockInLocationStatus === 'DINAS_APPROVED' || (rec as any).workMode === 'BUSINESS_TRIP';
@@ -1434,8 +1439,9 @@ export function AdminDashboard({
 
                         return (
                           <span className={`px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold border inline-flex items-center gap-1.5 ${stClass}`}>
-                            {stIcon}
-                            <span>{stText}</span>
+                            <span className="hidden sm:inline-flex">{stIcon}</span>
+                            <span className="sm:hidden">{stText.replace(/Terlambat \((.+)\)/, 'Telat $1')}</span>
+                            <span className="hidden sm:inline">{stText}</span>
                           </span>
                         );
                       })()}
@@ -1454,7 +1460,7 @@ export function AdminDashboard({
               <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
                 <FileCheck className="w-4 h-4" />
               </div>
-              <h3 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">
+              <h3 className="text-sm xs:text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">
                 Persetujuan Perizinan
               </h3>
             </div>
@@ -1526,7 +1532,7 @@ export function AdminDashboard({
                           {leave.userName}
                         </p>
                         <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-0.5">
-                          <span className="truncate">{formattedDate}</span>
+                          <span className="xs:truncate">{formattedDate}</span>
                           {leave.attachmentName && (
                             <span title={`Lampiran: ${leave.attachmentName}`} className="inline-flex items-center shrink-0">
                               <Paperclip className="w-3 h-3 text-[#1E3A8A]" />
@@ -1545,7 +1551,7 @@ export function AdminDashboard({
                       >
                         {categoryLabels[leave.category] || leave.category}
                       </span>
-                      <ChevronRight className="w-4 h-4 text-slate-300 group-hover/card:text-[#1E3A8A] transition-colors shrink-0" />
+                      <ChevronRight className="hidden sm:block w-4 h-4 text-slate-300 group-hover/card:text-[#1E3A8A] transition-colors shrink-0" />
                     </div>
                   </div>
                 );
@@ -1556,19 +1562,19 @@ export function AdminDashboard({
 
       </div>
 
-      {/* 3. CARD TUGAS TIM / TUGAS SAYA & TIM (Desain Kartu & Tabel Detail) */}
+      {/* 3. CARD TUGAS SAYA (Admin) / TUGAS TIM (Super Admin) */}
       <div className="bg-white rounded-3xl p-4 sm:p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+        <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-100">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
               <ClipboardList className="w-4 h-4" />
             </div>
-            <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">
-              {isSuperAdmin ? 'Tugas Tim' : 'Tugas Saya & Tim'}
+            <h2 className="text-base xs:text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">
+              {isSuperAdmin ? 'Tugas Tim' : 'Tugas Saya'}
             </h2>
           </div>
 
-          <div className="flex items-center justify-end w-full sm:w-auto shrink-0">
+          <div className="flex items-center shrink-0">
             {/* Unified Toolbar: Ikon Switcher + Lihat Semua */}
             <div className="inline-flex items-center bg-slate-50 border border-slate-200/90 rounded-full p-1 shrink-0">
               <button
@@ -1598,13 +1604,13 @@ export function AdminDashboard({
                 <List className="w-4 h-4" />
               </button>
 
-              <span className="w-px h-4 bg-slate-200 mx-1.5" />
+              <span className="hidden sm:block w-px h-4 bg-slate-200 mx-1.5" />
 
               <button
                 type="button"
                 onClick={() => onNavigateTab(isSuperAdmin ? 'tasks_team' : 'tasks_my')}
                 title={isSuperAdmin ? 'Buka Tugas Tim' : 'Buka Tugas Saya'}
-                className="inline-flex items-center gap-1.5 pl-1.5 pr-3 py-1 text-xs font-bold text-[#1E3A8A] hover:text-[#172554] transition-colors cursor-pointer whitespace-nowrap"
+                className="hidden sm:inline-flex items-center gap-1.5 pl-1.5 pr-3 py-1 text-xs font-bold text-[#1E3A8A] hover:text-[#172554] transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span>Lihat Semua</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -1615,7 +1621,7 @@ export function AdminDashboard({
 
         {/* TAMPILAN 1: 4 KOLOM PROSES (Hanya 1 Tugas Terbaru dari Tiap-Tiap Proses) */}
         {taskViewMode === 'CARDS' ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 items-start">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-3 xl:gap-5 items-start">
             {[
               {
                 id: 'TODO' as TaskStatus,
@@ -1638,7 +1644,7 @@ export function AdminDashboard({
                 headerStyle: 'bg-emerald-100 text-emerald-800 border-emerald-200 font-bold shadow-2xs',
               },
             ].map((col) => {
-              const allColumnTasks = myCreatedTasks.filter((t) => t.status === col.id);
+              const allColumnTasks = dashboardTasks.filter((t) => t.status === col.id);
               const sortedTasks = [...allColumnTasks].sort((a, b) => {
                 const dateA = a.updatedAt || a.createdAt || '';
                 const dateB = b.updatedAt || b.createdAt || '';
@@ -1666,7 +1672,7 @@ export function AdminDashboard({
                     ) : (
                       displayedTasks.map((task) => {
                         const isMyTask = task.assignedTo === currentUser.id || Boolean(task.assignees?.some((a) => a.id === currentUser.id));
-                        const isPIC = true; // Admin/Super Admin is always PIC
+                        const isPIC = isSuperAdmin; // Admin hanya pelaksana di sini; ACC/Revisi dilakukan di halaman Tugas Tim
 
                         const deadlineMeta = getDeadlineMeta(task.dueDate, task.status === 'REVIEWED');
                         const isRevisedInProgress = task.status === 'IN_PROGRESS' && Boolean(task.reviewNotes);
@@ -1692,7 +1698,7 @@ export function AdminDashboard({
                               if (task.status === 'TODO') return;
                               setSelectedTaskForDetail(task);
                             }}
-                            className={`rounded-2xl p-4 sm:p-5 border ${cardProcessBorder} shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)] hover:shadow-[0_10px_24px_-6px_rgba(15,23,42,0.12)] transition-all duration-200 ${
+                            className={`rounded-2xl p-4 sm:p-5 lg:p-3 xl:p-5 border ${cardProcessBorder} shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)] hover:shadow-[0_10px_24px_-6px_rgba(15,23,42,0.12)] transition-all duration-200 ${
                               task.status === 'TODO' ? 'cursor-default' : 'cursor-pointer'
                             } space-y-3 group`}
                           >
@@ -1942,7 +1948,7 @@ export function AdminDashboard({
           /* TAMPILAN 2: TABEL DETAIL (Sesuai Halaman Tugas Saya) */
           <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse min-w-[650px]">
+              <table className="w-full text-left text-xs border-collapse min-w-[650px] table-cards">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/80 text-slate-700 font-bold">
                     <th className="py-3 px-4 font-bold">Tugas</th>
@@ -1952,14 +1958,14 @@ export function AdminDashboard({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium">
-                  {myCreatedTasks.length === 0 ? (
+                  {dashboardTasks.length === 0 ? (
                     <tr>
                       <td colSpan={4} className="py-10 text-center text-slate-400 font-medium">
                         Tidak ada data tugas yang tersedia.
                       </td>
                     </tr>
                   ) : (
-                    myCreatedTasks.map((task) => {
+                    dashboardTasks.map((task) => {
                       const normalizedStatus = String(task.status || 'TODO').trim().toUpperCase();
                       const stageMeta =
                         normalizedStatus === 'TODO'
@@ -1995,7 +2001,7 @@ export function AdminDashboard({
                             task.status === 'TODO' ? 'cursor-default' : 'cursor-pointer'
                           } group`}
                         >
-                          <td className="py-3.5 px-4 max-w-[280px]">
+                          <td className="cell-full py-3.5 px-4 max-w-[280px]">
                             <div className="font-bold text-slate-900 leading-snug group-hover:text-indigo-600 transition-colors">
                               {task.title}
                             </div>
@@ -2024,12 +2030,12 @@ export function AdminDashboard({
                               </span>
                             </div>
                           </td>
-                          <td className="py-3 px-3.5">
+                          <td className="cell-end py-3 px-3.5 whitespace-nowrap">
                             <span className={`inline-block text-[10px] font-bold px-2.5 py-1 rounded-full ${stageBadgeColor}`}>
                               {stageLabel}
                             </span>
                           </td>
-                          <td className="py-3 px-3.5 text-slate-700 text-xs whitespace-nowrap">
+                          <td className="cell-full cell-label py-3 px-3.5 text-slate-700 text-xs whitespace-nowrap" data-label="Tenggat Waktu">
                             {task.dueDate || '-'}
                           </td>
                         </tr>
@@ -2041,6 +2047,16 @@ export function AdminDashboard({
             </div>
           </div>
         )}
+
+        {/* Di ponsel, "Lihat Semua" pindah ke bawah kartu supaya judul dan tombol tampilan muat sebaris */}
+        <button
+          type="button"
+          onClick={() => onNavigateTab(isSuperAdmin ? 'tasks_team' : 'tasks_my')}
+          className="sm:hidden w-full min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-50 border border-slate-200/90 text-xs font-bold text-[#1E3A8A] active:bg-slate-100 transition-colors cursor-pointer"
+        >
+          <span>Lihat Semua</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
       </div>
 
       {/* Detail View Karyawan Drawer */}
@@ -2073,7 +2089,7 @@ export function AdminDashboard({
             className={`relative z-10 bg-white shadow-2xl flex flex-col min-h-0 overflow-hidden transition-all duration-300 font-sans ${
               isRejectModalFullScreen
                 ? 'w-full h-full max-w-none max-h-none rounded-none border-0'
-                : 'w-full max-w-md sm:max-w-lg h-full max-h-[calc(100vh-1.25rem)] sm:max-h-[calc(100vh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
+                : 'w-full max-w-md sm:max-w-lg h-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
             }`}
           >
             <div className="px-6 py-5 border-b border-slate-100 bg-white flex items-center justify-between gap-3 shrink-0">
@@ -2290,7 +2306,7 @@ export function AdminDashboard({
               className={`relative z-10 bg-[#F5F7FB] shadow-2xl flex flex-col min-h-0 overflow-hidden transition-all duration-300 font-sans ${
                 isAttendanceModalFullScreen
                   ? 'w-full h-full max-w-none max-h-none rounded-none border-0'
-                  : 'w-full max-w-md sm:max-w-lg h-full max-h-[calc(100vh-1.25rem)] sm:max-h-[calc(100vh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
+                  : 'w-full max-w-md sm:max-w-lg h-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
               }`}
             >
               {/* Top Bar (Opsi R1: Status + Lokasi Pill di kiri, Expand & Close di kanan) */}
@@ -2530,7 +2546,7 @@ export function AdminDashboard({
               className={`relative z-10 bg-[#F5F7FB] shadow-2xl flex flex-col min-h-0 overflow-hidden transition-all duration-300 font-sans ${
                 isLeaveModalFullScreen
                   ? 'w-full h-full max-w-none max-h-none rounded-none border-0'
-                  : 'w-full max-w-md sm:max-w-lg h-full max-h-[calc(100vh-1.25rem)] sm:max-h-[calc(100vh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
+                  : 'w-full max-w-md sm:max-w-lg h-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
               }`}
             >
               {/* Top Bar Putih (Status + Kategori di kiri, Expand & Close di kanan) */}

@@ -187,7 +187,7 @@ export function EditAttendanceModal({
         className={`relative z-10 bg-white shadow-2xl flex flex-col min-h-0 overflow-hidden transition-all duration-300 font-sans ${
           isFullScreen
             ? 'w-full h-full max-w-none max-h-none rounded-none border-0'
-            : 'w-full max-w-md sm:max-w-lg h-full max-h-[calc(100vh-1.25rem)] sm:max-h-[calc(100vh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
+            : 'w-full max-w-md sm:max-w-lg h-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
         }`}
       >
         {/* Header Modal (Opsi E1: Rata Kiri + Close di Kanan) */}
@@ -231,7 +231,7 @@ export function EditAttendanceModal({
                 <label className="text-[11px] font-bold text-slate-500">Kategori Kehadiran</label>
                 <span className="text-[10px] text-slate-400">Hanya tanggal ini</span>
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex gap-1 sm:gap-1.5">
                 {LEAVE_CATEGORIES.map((cat) => {
                   const active = leaveCategory === cat.id;
                   return (
@@ -239,7 +239,7 @@ export function EditAttendanceModal({
                       key={cat.id}
                       type="button"
                       onClick={() => setLeaveCategory(cat.id)}
-                      className={`px-3.5 py-1.5 rounded-full text-xs transition-all cursor-pointer ${
+                      className={`flex-auto px-1 xs:px-1.5 sm:px-3 py-2 sm:py-1.5 rounded-full text-[11px] xs:text-xs text-center whitespace-nowrap transition-all cursor-pointer ${
                         active
                           ? 'bg-[#1E3A8A] text-white font-bold shadow-2xs'
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80 font-semibold'

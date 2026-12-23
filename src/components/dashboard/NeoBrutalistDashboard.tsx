@@ -412,7 +412,7 @@ export function NeoBrutalistDashboard({
       {/* 1. TOP HEADER BAR */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="font-sans whitespace-nowrap text-2xl sm:text-4xl font-medium text-slate-500 tracking-tight">
+          <h1 className="font-sans break-words text-2xl sm:text-4xl font-medium text-slate-500 tracking-tight">
             {(() => {
               const hour = new Date().getHours();
               let greeting = 'Selamat pagi';
@@ -431,10 +431,11 @@ export function NeoBrutalistDashboard({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
         
         {/* CARD KALENDER PRESENSI DENGAN LOGBOOK INTEGRASI */}
-        <div className="bg-white rounded-3xl p-6 flex flex-col justify-between h-full">
+        <div className="bg-white rounded-3xl p-4 sm:p-6 flex flex-col justify-between h-full">
           <div>
             {/* Header Kalender */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-2 pb-3.5 mb-4 border-b border-slate-100 min-h-[44px]">
+            <div className="@container pb-3.5 mb-4 border-b border-slate-100">
+            <div className="flex flex-col @sm:flex-row @sm:items-center justify-between gap-2.5 @sm:gap-2 min-h-[44px]">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
                   <Calendar className="w-4 h-4" />
@@ -443,7 +444,7 @@ export function NeoBrutalistDashboard({
                   Kalender Presensi
                 </h2>
               </div>
-              <div className="flex items-center justify-between sm:justify-end gap-1 w-full sm:w-auto bg-slate-50/90 sm:bg-transparent border border-slate-200/70 sm:border-0 rounded-xl sm:rounded-none px-2 py-1 sm:p-0 shrink-0">
+              <div className="flex items-center justify-between @sm:justify-end gap-1 w-full @sm:w-auto bg-slate-50/90 @sm:bg-transparent border border-slate-200/70 @sm:border-0 rounded-xl @sm:rounded-none px-2 py-1 @sm:p-0 shrink-0">
                 <button
                   type="button"
                   onClick={handlePrevMonth}
@@ -464,6 +465,7 @@ export function NeoBrutalistDashboard({
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
+            </div>
             </div>
 
             {/* Minimalist Grid Calendar */}
@@ -883,7 +885,7 @@ export function NeoBrutalistDashboard({
           {/* Form Quick Logbook per Tanggal Terpilih */}
           <div className="pt-5 mt-5">
             <div className="rounded-3xl border border-slate-200 bg-slate-50/60 p-4">
-              <div className="flex items-center justify-between gap-3 mb-3">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mb-3">
                 <label htmlFor="logbook-textarea" className="block text-base font-extrabold text-slate-900 leading-tight">
                   Logbook Harian
                 </label>
@@ -951,22 +953,23 @@ export function NeoBrutalistDashboard({
         <div className="bg-white rounded-3xl p-4 sm:p-6 flex flex-col justify-between h-full md:min-h-[480px]">
           <div>
             {/* Header Ruang Obrolan */}
-            <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-slate-100 min-h-[44px]">
-              <div className="flex items-center gap-2.5">
+            <div className="flex items-center justify-between gap-2 pb-3.5 mb-4 border-b border-slate-100 min-h-[44px]">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
                   <MessageSquare className="w-4 h-4" />
                 </div>
-                <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
+                <h2 className="text-lg xl:text-xl font-extrabold text-slate-900 tracking-tight whitespace-nowrap">
                   Ruang Obrolan
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigateTab('chat')}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E3A8A] hover:text-[#172554] bg-blue-50/80 hover:bg-blue-100/80 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E3A8A] hover:text-[#172554] bg-blue-50/80 hover:bg-blue-100/80 px-2.5 py-1 rounded-lg transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                 title="Buka Ruang Obrolan Lengkap"
+                aria-label="Lihat semua Ruang Obrolan"
               >
-                <span>Lihat Semua</span>
+                <span className="hidden xs:inline">Lihat Semua</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -1094,20 +1097,18 @@ export function NeoBrutalistDashboard({
       </div>
 
       {/* 3. ROW 2: CARD TUGAS SAYA (Desain Kartu & Tabel Detail Sesuai Gambar Referensi) */}
-      <div className="bg-white rounded-3xl p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
-          <div>
-            <div className="flex items-center gap-2">
-              <div className="p-1.5 rounded-xl bg-blue-50 border border-blue-100 text-[#1E3A8A]">
-                <ClipboardList className="w-4 h-4" />
-              </div>
-              <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
-                Tugas Saya
-              </h2>
+      <div className="bg-white rounded-3xl p-4 sm:p-6 space-y-5">
+        <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
+              <ClipboardList className="w-4 h-4" />
             </div>
+            <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">
+              Tugas Saya
+            </h2>
           </div>
 
-          <div className="flex items-center justify-end w-full sm:w-auto shrink-0">
+          <div className="flex items-center shrink-0">
             {/* Unified Toolbar: Ikon Switcher + Lihat Semua */}
             <div className="inline-flex items-center bg-slate-50 border border-slate-200/90 rounded-full p-1 shrink-0">
               <button
@@ -1137,13 +1138,13 @@ export function NeoBrutalistDashboard({
                 <List className="w-4 h-4" />
               </button>
 
-              <span className="w-px h-4 bg-slate-200 mx-1.5" />
+              <span className="hidden sm:block w-px h-4 bg-slate-200 mx-1.5" />
 
               <button
                 type="button"
                 onClick={() => onNavigateTab('tasks_my')}
                 title="Buka Tugas Saya"
-                className="inline-flex items-center gap-1.5 pl-1.5 pr-3 py-1 text-xs font-bold text-[#1E3A8A] hover:text-[#172554] transition-colors cursor-pointer whitespace-nowrap"
+                className="hidden sm:inline-flex items-center gap-1.5 pl-1.5 pr-3 py-1 text-xs font-bold text-[#1E3A8A] hover:text-[#172554] transition-colors cursor-pointer whitespace-nowrap"
               >
                 <span>Lihat Semua</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -1154,7 +1155,7 @@ export function NeoBrutalistDashboard({
 
         {/* TAMPILAN 1: 4 KOLOM PROSES (Desain Kartu & Papan Sesuai Halaman Tugas Saya) */}
         {taskViewMode === 'CARDS' ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 items-start">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-3 xl:gap-5 items-start">
             {[
               {
                 id: 'TODO' as TaskStatus,
@@ -1234,7 +1235,7 @@ export function NeoBrutalistDashboard({
                               if (task.status === 'TODO') return;
                               setSelectedTaskForDetail(task);
                             }}
-                            className={`rounded-2xl p-4 sm:p-5 border ${cardProcessBorder} shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)] hover:shadow-[0_10px_24px_-6px_rgba(15,23,42,0.12)] transition-all duration-200 ${
+                            className={`rounded-2xl p-4 sm:p-5 lg:p-3 xl:p-5 border ${cardProcessBorder} shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)] hover:shadow-[0_10px_24px_-6px_rgba(15,23,42,0.12)] transition-all duration-200 ${
                               task.status === 'TODO' ? 'cursor-default' : 'cursor-pointer'
                             } space-y-3 group`}
                           >
@@ -1474,7 +1475,7 @@ export function NeoBrutalistDashboard({
           /* TAMPILAN 2: TABEL DETAIL (Sesuai Halaman Tugas Saya) */
           <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse min-w-[650px]">
+              <table className="w-full text-left text-xs border-collapse min-w-[650px] table-cards">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/80 text-slate-700 font-bold">
                     <th className="py-3 px-4 font-bold">Tugas</th>
@@ -1527,7 +1528,7 @@ export function NeoBrutalistDashboard({
                             task.status === 'TODO' ? 'cursor-default' : 'cursor-pointer'
                           } group`}
                         >
-                          <td className="py-3.5 px-4 max-w-[280px]">
+                          <td className="cell-full py-3.5 px-4 max-w-[280px]">
                             <div className="font-bold text-slate-900 leading-snug group-hover:text-indigo-600 transition-colors">
                               {task.title}
                             </div>
@@ -1556,12 +1557,12 @@ export function NeoBrutalistDashboard({
                               </span>
                             </div>
                           </td>
-                          <td className="py-3 px-3.5">
+                          <td className="cell-end py-3 px-3.5 whitespace-nowrap">
                             <span className={`inline-block text-[10px] font-bold px-2.5 py-1 rounded-full ${stageBadgeColor}`}>
                               {stageLabel}
                             </span>
                           </td>
-                          <td className="py-3 px-3.5 text-slate-700 text-xs whitespace-nowrap">
+                          <td className="cell-full cell-label py-3 px-3.5 text-slate-700 text-xs whitespace-nowrap" data-label="Tenggat Waktu">
                             {task.dueDate || '-'}
                           </td>
                         </tr>
@@ -1573,6 +1574,16 @@ export function NeoBrutalistDashboard({
             </div>
           </div>
         )}
+
+        {/* Di ponsel, "Lihat Semua" pindah ke bawah kartu supaya judul dan tombol tampilan muat sebaris */}
+        <button
+          type="button"
+          onClick={() => onNavigateTab('tasks_my')}
+          className="sm:hidden w-full min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-50 border border-slate-200/90 text-xs font-bold text-[#1E3A8A] active:bg-slate-100 transition-colors cursor-pointer"
+        >
+          <span>Lihat Semua</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
       </div>
 
       {selectedTaskForDetail && (

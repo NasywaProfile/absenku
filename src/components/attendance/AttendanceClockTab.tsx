@@ -12,7 +12,6 @@ import {
   Eye,
   Users,
   AlertCircle,
-  AlertTriangle,
   MapPin,
   CalendarDays,
   PenLine,
@@ -117,7 +116,6 @@ export function AttendanceClockTab({
   const [distanceMeters, setDistanceMeters] = useState<number | null>(null);
   const [isWithinRadius, setIsWithinRadius] = useState<boolean>(false);
   const [workMode, setWorkMode] = useState<WorkMode>('WFO');
-  const [clockInNotes, setClockInNotes] = useState('');
   const [isEditingLateReason, setIsEditingLateReason] = useState(false);
   const [editReasonText, setEditReasonText] = useState('');
   const [isSubmittingClockIn, setIsSubmittingClockIn] = useState(false);
@@ -263,12 +261,6 @@ export function AttendanceClockTab({
     ? (isWithinRadius ? 'WFO' : 'WFH')
     : workMode;
 
-  const currentPunctuality = calculateClockInPunctuality(
-    getCurrentTimeString(),
-    officeConfig.workStartHour || '08:00',
-    officeConfig.gracePeriodMinutes || 0
-  );
-  const isCurrentlyLate = currentPunctuality.status === 'LATE';
 
   const handleClockIn = async () => {
     if (isSubmittingClockIn || isOffToday) {
@@ -330,7 +322,6 @@ export function AttendanceClockTab({
       clockInStatus: isLate ? 'LATE' : 'ON_TIME',
       clockInLateMinutes: isLate ? punctuality.lateMinutes : 0,
       workMode: effectiveWorkMode,
-      notes: clockInNotes.trim() || undefined,
       syncStatus: 'SYNCED',
     };
 
@@ -537,25 +528,28 @@ export function AttendanceClockTab({
   const selectedAttRecord = allAttendance.find((a) => a.date === selectedDate);
   const isSelectedDateToday = selectedDate === todayDateStr;
 
+  const isAdmin = currentUser.role === 'ADMIN';
+
   return (
     <div className="w-full space-y-6 font-sans pb-8">
       {/* 2-Column Grid: Kalender Presensi di sebelah KIRI, Status Geofence Radar di sebelah KANAN */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
         
-        {/* CARD KIRI: KALENDER PRESENSI (Desain Sama Persis seperti di Beranda) */}
-        <div className="bg-white rounded-3xl p-6 flex flex-col justify-between h-full">
+        {/* CARD KIRI: KALENDER PRESENSI (desain mengikuti Beranda masing-masing peran: Admin memakai bingkai, Karyawan tanpa bingkai) */}
+        <div className="bg-white rounded-3xl p-4 sm:p-6 flex flex-col justify-between h-full">
           <div>
             {/* Header Kalender */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-2 pb-3.5 mb-4 border-b border-slate-100 min-h-[44px]">
+            <div className="@container pb-3.5 mb-4 border-b border-slate-100">
+            <div className="flex flex-col @sm:flex-row @sm:items-center justify-between gap-2.5 @sm:gap-2 min-h-[44px]">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
                   <CalendarIcon className="w-4 h-4" />
                 </div>
-                <h2 className="text-lg font-bold text-slate-900 tracking-tight whitespace-nowrap">
+                <h2 className="text-xl font-extrabold text-slate-900 tracking-tight whitespace-nowrap">
                   Kalender Presensi
                 </h2>
               </div>
-              <div className="flex items-center justify-between sm:justify-end gap-1 w-full sm:w-auto bg-slate-50/90 sm:bg-transparent border border-slate-200/70 sm:border-0 rounded-xl sm:rounded-none px-2 py-1 sm:p-0 shrink-0">
+              <div className="flex items-center justify-between @sm:justify-end gap-1 w-full @sm:w-auto bg-slate-50/90 @sm:bg-transparent border border-slate-200/70 @sm:border-0 rounded-xl @sm:rounded-none px-2 py-1 @sm:p-0 shrink-0">
                 <button
                   type="button"
                   onClick={handlePrevMonth}
@@ -577,17 +571,18 @@ export function AttendanceClockTab({
                 </button>
               </div>
             </div>
+            </div>
 
             {/* Minimalist Grid Calendar (Sama persis dengan Beranda) */}
-            <div>
-              <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-semibold uppercase tracking-wider mb-2">
+            <div className={isAdmin ? 'p-3 bg-slate-50/80 rounded-2xl border border-slate-100' : undefined}>
+              <div className={`grid grid-cols-7 ${isAdmin ? 'gap-1 font-bold' : 'gap-1.5 font-semibold'} text-center text-[10px] uppercase tracking-wider mb-2`}>
                 {['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map((d, i) => (
                   <div key={i} className={i === 0 || i === 6 ? 'text-rose-400' : 'text-slate-400'}>
                     {d}
                   </div>
                 ))}
               </div>
-              <div className="grid grid-cols-7 gap-1.5 text-center text-xs">
+              <div className={`grid grid-cols-7 ${isAdmin ? 'gap-1' : 'gap-1.5'} text-center text-xs`}>
                 {[
                   ...Array(firstDayOfWeek).fill(null),
                   ...Array.from({ length: totalDaysInMonth }, (_, i) => i + 1),
@@ -602,7 +597,7 @@ export function AttendanceClockTab({
                   const isSelected = selectedDate === dateStr;
                   const isToday = day === todayDateNum && isCurrentMonthAndYear;
                   const dayOfWeek = i % 7; // 0 = Min (Minggu), 6 = Sab (Sabtu)
-                  const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+                  const isWeekend = (dayOfWeek === 0 || dayOfWeek === 6) && !(isAdmin && dateStr === todayDateStr);
 
                   const att = allAttendance.find((a) => a.date === dateStr);
                   const log = allDailyTasks.find((t) => t.date === dateStr);
@@ -633,7 +628,7 @@ export function AttendanceClockTab({
                       type="button"
                       onClick={() => setSelectedDate(dateStr)}
                       title={`${formatIndonesianDate(dateStr)} • ${statusLabel}`}
-                      className={`py-2 rounded-lg font-semibold transition-all relative flex flex-col items-center justify-center cursor-pointer border ${bgClass} ${borderClass} ${textClass} ${
+                      className={`${isAdmin ? 'py-1.5 rounded-xl font-bold' : 'py-2 rounded-lg font-semibold'} transition-all relative flex flex-col items-center justify-center cursor-pointer border ${bgClass} ${borderClass} ${textClass} ${
                         isSelected
                           ? 'ring-2 ring-[#1E3A8A] ring-offset-2 z-10'
                           : 'hover:brightness-95'
@@ -651,7 +646,7 @@ export function AttendanceClockTab({
                         ) : isPendingLog ? (
                           <span
                             title="Belum Isi Logbook"
-                            className="w-1.5 h-1.5 rounded-full bg-amber-500"
+                            className={`w-1.5 h-1.5 rounded-full bg-amber-500 ${isAdmin ? 'animate-pulse' : ''}`}
                           />
                         ) : null}
                       </div>
@@ -668,7 +663,7 @@ export function AttendanceClockTab({
                 <span>Titik Biru: Logbook Terisi</span>
               </span>
               <span className="flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
                 <span>Titik Kuning: Belum Isi Logbook</span>
               </span>
             </div>
@@ -686,7 +681,7 @@ export function AttendanceClockTab({
                   className="w-full"
                 >
                   <div
-                    className={`w-full rounded-2xl px-3 py-2.5 select-none ${
+                    className={`w-full rounded-2xl ${isAdmin ? 'px-3.5' : 'px-3'} py-2.5 select-none ${
                       selectedDateApprovedLeave?.category === 'SICK' ? 'bg-rose-50 text-rose-700' : 'bg-sky-50 text-sky-700'
                     }`}
                   >
@@ -831,19 +826,28 @@ export function AttendanceClockTab({
                                   setIsEditingLateReason(true);
                                 }
                               }}
-                              className="w-full border-t border-slate-200/80 bg-slate-50/60 hover:bg-slate-100/70 px-3.5 py-2.5 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+                              className={`w-full border-t ${isAdmin ? 'border-slate-100 bg-slate-50/70' : 'border-slate-200/80 bg-slate-50/60'} hover:bg-slate-100/70 px-3.5 py-2.5 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer`}
                             >
-                              <div className="min-w-0 flex-1">
-                                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
-                                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0" />
-                                  <span>Alasan keterlambatan</span>
-                                </span>
-                                {selectedRecord.notes && !isEditingLateReason && (
-                                  <p className="mt-0.5 pl-3 text-[11px] font-medium text-slate-500 truncate">
-                                    {selectedRecord.notes}
-                                  </p>
-                                )}
-                              </div>
+                              {isAdmin ? (
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                                  <span className="text-xs font-semibold text-slate-700 truncate">
+                                    {selectedRecord.notes || 'Alasan keterlambatan'}
+                                  </span>
+                                </div>
+                              ) : (
+                                <div className="min-w-0 flex-1">
+                                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0" />
+                                    <span>Alasan keterlambatan</span>
+                                  </span>
+                                  {selectedRecord.notes && !isEditingLateReason && (
+                                    <p className="mt-0.5 pl-3 text-[11px] font-medium text-slate-500 truncate">
+                                      {selectedRecord.notes}
+                                    </p>
+                                  )}
+                                </div>
+                              )}
                               <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400 shrink-0">
                                 <span>{selectedRecord.notes ? 'Ubah' : 'Opsional'}</span>
                                 <ChevronDown
@@ -963,29 +967,6 @@ export function AttendanceClockTab({
                 })()
               ) : isSelectedToday ? (
                 <div className="w-full space-y-2.5">
-                  {/* Input Alasan Keterlambatan (Opsional saat terdeteksi terlambat) */}
-                  {isCurrentlyLate && (
-                    <div className="w-full p-3 bg-amber-50/80 border border-amber-200/90 rounded-2xl space-y-1.5 text-left animate-in fade-in duration-200 shadow-2xs">
-                      <div className="flex items-center justify-between">
-                        <label className="text-[11px] font-semibold text-amber-950 flex items-center gap-1.5">
-                          <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                          <span>Alasan Keterlambatan ({currentPunctuality.remarks})</span>
-                        </label>
-                        <span className="text-[10px] text-amber-700 font-medium bg-amber-100 px-2 py-0.5 rounded-full border border-amber-200/80">
-                          Opsional
-                        </span>
-                      </div>
-                      <textarea
-                        value={clockInNotes}
-                        onChange={(e) => setClockInNotes(e.target.value)}
-                        placeholder="Tulis alasan terlambat jika ada (misal: terjebak macet, kendala kendaraan, dll)..."
-                        rows={2}
-                        maxLength={300}
-                        className="w-full text-xs p-2.5 bg-white border border-amber-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-400 placeholder:text-slate-400 text-slate-800 transition-all resize-none leading-relaxed"
-                      />
-                    </div>
-                  )}
-
                   <Tooltip content="Catat presensi kehadiran masuk kerja hari ini dengan verifikasi GPS" position="top" className="w-full">
                     <button
                       type="button"
@@ -1030,9 +1011,9 @@ export function AttendanceClockTab({
           </div>
 
           {/* BAGIAN LOGBOOK HARIAN (Sama dengan Beranda) */}
-          <div className="pt-5 mt-5">
+          <div className={isAdmin ? 'mt-4' : 'pt-5 mt-5'}>
             <div className="rounded-3xl border border-slate-200 bg-slate-50/60 p-4">
-              <div className="flex items-center justify-between gap-3 mb-3">
+              <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 ${isAdmin ? 'mb-2.5' : 'mb-3'}`}>
                 <label htmlFor="clock-logbook-textarea" className="block text-base font-extrabold text-slate-900 leading-tight">
                   Logbook Harian
                 </label>
@@ -1047,14 +1028,16 @@ export function AttendanceClockTab({
                 placeholder={
                   isOffSelectedDate
                     ? `Status tanggal ini OFF (${selectedDateApprovedLeave?.category === 'SICK' ? 'Sakit' : 'Cuti / Izin'}) — Tidak perlu mengisi logbook.`
-                    : "Tulis ringkasan aktivitas / tugas pekerjaan Anda untuk tanggal terpilih..."
+                    : isAdmin
+                    ? 'Tulis apa yang dikerjakan pada tanggal ini...'
+                    : 'Tulis ringkasan aktivitas / tugas pekerjaan Anda untuk tanggal terpilih...'
                 }
-                className={`w-full h-28 p-3 text-sm leading-relaxed text-slate-800 bg-white rounded-2xl border border-slate-200 focus:ring-2 focus:ring-[#1E3A8A] resize-none outline-none placeholder:text-slate-400 ${
+                className={`w-full ${isAdmin ? 'h-[117px]' : 'h-28'} p-3 text-sm leading-relaxed text-slate-800 bg-white rounded-2xl border border-slate-200 focus:ring-2 focus:ring-[#1E3A8A] resize-none outline-none placeholder:text-slate-400 ${
                   isOffSelectedDate ? 'opacity-60 cursor-not-allowed text-slate-500 bg-slate-100' : ''
                 }`}
               />
 
-              <div className="mt-3">
+              <div className={isAdmin ? 'mt-3.5' : 'mt-3'}>
                 {isOffSelectedDate ? (
                   <Tooltip
                     content={`Status tanggal ini OFF (${selectedDateApprovedLeave?.category === 'SICK' ? 'Sakit' : 'Cuti / Izin'}). Pengisian logbook dinonaktifkan.`}

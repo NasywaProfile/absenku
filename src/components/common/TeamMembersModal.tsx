@@ -159,7 +159,7 @@ export const TeamMembersModal: React.FC<TeamMembersModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="relative z-10 bg-[#F5F7FB] shadow-2xl flex flex-col min-h-0 overflow-hidden w-full max-w-md sm:max-w-lg h-full max-h-[calc(100vh-1.25rem)] sm:max-h-[calc(100vh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out"
+        className="relative z-10 bg-[#F5F7FB] shadow-2xl flex flex-col min-h-0 overflow-hidden w-full max-w-md sm:max-w-lg h-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header Putih: Judul + Subtitle + Pencarian (Opsi 2) */}

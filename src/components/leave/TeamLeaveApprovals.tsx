@@ -243,7 +243,7 @@ export function TeamLeaveApprovals({
       {/* FILTER & TABEL PENGAJUAN TIM (Opsi 3 — Minimalis Fokus Tinjau di Pop-up) */}
       <div className="bg-white rounded-3xl border border-slate-200/80 shadow-[0_8px_28px_-8px_rgba(15,23,42,0.08)] overflow-hidden">
         {/* Toolbar 1 Baris: Search + Popover Filter + Export */}
-        <div className="p-4 sm:p-5 border-b border-slate-100 bg-white flex flex-col sm:flex-row sm:items-center gap-2.5">
+        <div className="p-4 sm:p-5 border-b border-slate-100 bg-white flex items-center gap-2.5">
           <div className="flex-1 min-w-0 flex items-center h-10 bg-slate-50 hover:bg-white focus-within:bg-white border border-slate-200 focus-within:border-[#1E3A8A] focus-within:ring-2 focus-within:ring-blue-100 rounded-full pl-3.5 pr-1.5 transition-all">
             <div className="relative flex items-center flex-1 min-w-0">
               <Search className="w-4 h-4 text-slate-400 shrink-0 mr-2 pointer-events-none" />
@@ -389,7 +389,7 @@ export function TeamLeaveApprovals({
 
         {/* TABEL MINIMALIS (Opsi 3: Klik baris untuk meninjau & memutuskan di drawer Opsi P1) */}
         <div className="w-full overflow-x-auto custom-scrollbar">
-          <table className="w-full text-left text-xs border-collapse min-w-[640px]">
+          <table className="w-full text-left text-xs border-collapse min-w-[640px] table-cards table-cards-detail">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/50 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
                 <th className="py-3 px-4">Karyawan</th>
@@ -432,7 +432,7 @@ export function TeamLeaveApprovals({
                       className="hover:bg-blue-50/30 transition-colors cursor-pointer group"
                       title="Klik untuk meninjau rincian permohonan izin"
                     >
-                      <td className="py-3.5 px-4 whitespace-nowrap">
+                      <td className="cell-full py-3.5 px-4 xl:whitespace-nowrap">
                         <div className="flex items-center gap-3">
                           {av ? (
                             <img
@@ -445,7 +445,7 @@ export function TeamLeaveApprovals({
                               {initials}
                             </div>
                           )}
-                          <div>
+                          <div className="min-w-0">
                             <p className="font-bold text-slate-900 group-hover:text-[#1E3A8A] transition-colors text-xs">
                               {req.userName}
                             </p>
@@ -453,22 +453,34 @@ export function TeamLeaveApprovals({
                               {req.department || 'Staf Operasional'}
                             </p>
                           </div>
+                          {/* Ponsel: status selalu di pojok kanan atas supaya susunan semua kartu sama */}
+                          <span
+                            className={`md:hidden ml-auto shrink-0 self-start px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap ${
+                              isApproved
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : isRejected
+                                ? 'bg-rose-50 text-rose-700'
+                                : 'bg-amber-50 text-amber-800'
+                            }`}
+                          >
+                            {isApproved ? 'Disetujui' : isRejected ? 'Ditolak' : 'Menunggu'}
+                          </span>
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-3 whitespace-nowrap">
+                      <td data-label="Jenis izin" className="cell-row py-3.5 px-3 whitespace-nowrap">
                         <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold inline-block ${getCategoryBadgeClass(req.category)}`}>
                           {categoryLabels[req.category]}
                         </span>
                       </td>
 
-                      <td className="py-3.5 px-3 whitespace-nowrap font-semibold text-slate-700">
+                      <td data-label="Tanggal" className="cell-row py-3.5 px-3 xl:whitespace-nowrap font-semibold text-slate-700">
                         {cleanPeriod}
                       </td>
 
-                      <td className="py-3.5 px-3 max-w-[160px] xl:max-w-[210px]">
+                      <td data-label="Alasan" className="cell-stack py-3.5 px-3 max-w-[120px] xl:max-w-[210px]">
                         <div className="flex items-center gap-2 min-w-0">
-                          <p className="text-slate-600 line-clamp-1 truncate" title={req.reason}>
+                          <p className="text-slate-700 md:text-slate-600 line-clamp-3 md:line-clamp-1 md:truncate" title={req.reason}>
                             {req.reason}
                           </p>
                           {req.attachmentName && (
@@ -484,8 +496,8 @@ export function TeamLeaveApprovals({
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                        <div className="inline-flex items-center justify-center gap-2">
+                      <td className={`${isApproved || isRejected ? 'cell-empty' : 'cell-actions'} py-3.5 px-4 text-center whitespace-nowrap`}>
+                        <div className="flex md:inline-flex items-center justify-center gap-2">
                           {isApproved ? (
                             <>
                               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
@@ -504,7 +516,7 @@ export function TeamLeaveApprovals({
                             </>
                           ) : (
                             <div
-                              className="inline-flex items-center justify-center gap-1.5"
+                              className="flex md:inline-flex w-full md:w-auto items-center justify-end md:justify-center gap-2 md:gap-1.5"
                               onClick={(e) => e.stopPropagation()}
                             >
                               <button
@@ -517,14 +529,14 @@ export function TeamLeaveApprovals({
                                     reason: '',
                                   })
                                 }
-                                className="px-3 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/80 text-xs font-bold transition-colors cursor-pointer active:scale-95"
+                                className="flex-1 md:flex-none px-4 md:px-3 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/80 text-xs font-bold transition-colors cursor-pointer active:scale-95"
                               >
                                 Tolak
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleApprove(req.id)}
-                                className="px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer shadow-2xs active:scale-95"
+                                className="flex-1 md:flex-none px-4 md:px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer shadow-2xs active:scale-95"
                               >
                                 Setujui
                               </button>
@@ -625,7 +637,7 @@ export function TeamLeaveApprovals({
               className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs transition-opacity cursor-pointer"
               onClick={() => setSelectedLeaveDetail(null)}
             />
-            <div className="relative z-10 bg-[#F5F7FB] shadow-2xl flex flex-col min-h-0 overflow-hidden w-full max-w-md sm:max-w-lg h-full max-h-[calc(100vh-1.25rem)] sm:max-h-[calc(100vh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out font-sans">
+            <div className="relative z-10 bg-[#F5F7FB] shadow-2xl flex flex-col min-h-0 overflow-hidden w-full max-w-md sm:max-w-lg h-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out font-sans">
               {/* Top Bar Putih */}
               <div className="px-5 py-3.5 bg-white border-b border-slate-100 flex items-center justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-2 flex-wrap min-w-0">
@@ -775,7 +787,7 @@ export function TeamLeaveApprovals({
             className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs transition-opacity cursor-pointer"
             onClick={() => setRejectDialog({ isOpen: false, leaveId: '', userName: '', reason: '' })}
           />
-          <div className="relative z-10 bg-white shadow-2xl flex flex-col min-h-0 overflow-hidden w-full max-w-md sm:max-w-lg h-full max-h-[calc(100vh-1.25rem)] sm:max-h-[calc(100vh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out font-sans">
+          <div className="relative z-10 bg-white shadow-2xl flex flex-col min-h-0 overflow-hidden w-full max-w-md sm:max-w-lg h-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out font-sans">
             <div className="px-5 py-4 border-b border-slate-100 bg-white flex items-center justify-between gap-3 shrink-0">
               <div className="min-w-0">
                 <h3 className="font-extrabold text-base text-slate-900 tracking-tight">

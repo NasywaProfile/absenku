@@ -1172,7 +1172,7 @@ export function ChatTopicModal({
 
   // Underline Tabs (Diskusi | Lampiran)
   const renderUnderlineTabs = (isFull: boolean) => (
-    <div className={`flex items-center ${isFull ? 'gap-6' : 'gap-5'} text-xs`}>
+    <div className={`flex items-center ${isFull ? 'gap-6' : 'gap-2 xs:gap-5'} text-xs`}>
       <button
         type="button"
         onClick={() => setActiveModalTab('chat')}
@@ -1323,7 +1323,7 @@ export function ChatTopicModal({
           className={`relative z-10 bg-white shadow-2xl flex flex-col min-h-0 overflow-hidden transition-all duration-300 font-sans ${
             isTopicFullScreen
               ? 'w-full h-[100dvh] max-w-none max-h-none rounded-none border-0'
-              : 'w-full max-w-md sm:max-w-lg h-full max-h-[calc(100vh-1.25rem)] sm:max-h-[calc(100vh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
+              : 'w-full max-w-md sm:max-w-lg h-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
           }`}
         >
           {isTopicFullScreen ? (
@@ -1515,7 +1515,7 @@ export function ChatTopicModal({
                 )}
                 <div className="mt-3 flex items-center justify-between gap-2">
                   {renderUnderlineTabs(false)}
-                  <div className="relative flex items-center -space-x-1.5 pb-2 shrink-0">
+                  <div className="relative flex items-center -space-x-2.5 xs:-space-x-1.5 pb-2 shrink-0">
                     {activeTaggedUsers.slice(0, 3).map((u) => (
                       <button
                         key={u.id}

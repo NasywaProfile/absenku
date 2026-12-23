@@ -23,6 +23,7 @@ import {
 import { User, EmploymentType, UserRole, AttendanceRecord, DailyTaskLog } from '../../types/index.ts';
 import { EMPLOYMENT_TYPE_LABELS, copyTextToClipboard } from '../../lib/whatsapp-recap.ts';
 import { formatIndonesianDateShort } from '../../lib/time-utils.ts';
+import { PillSelect } from '../common/PillSelect.tsx';
 import { ModernConfirmDialog } from '../common/ModernConfirmDialog.tsx';
 import { ApiClient } from '../../lib/api-client.ts';
 import { AppStorage } from '../../lib/storage.ts';
@@ -181,7 +182,7 @@ export function EmployeeDetailDrawer({
         onClick={onClose}
       />
 
-      <div className="relative z-10 bg-[#F5F7FB] shadow-2xl flex flex-col min-h-0 overflow-hidden transition-all duration-300 font-sans w-full max-w-md sm:max-w-lg h-full max-h-[calc(100vh-1.25rem)] sm:max-h-[calc(100vh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out">
+      <div className="relative z-10 bg-[#F5F7FB] shadow-2xl flex flex-col min-h-0 overflow-hidden transition-all duration-300 font-sans w-full max-w-md sm:max-w-lg h-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out">
         {/* Header Putih + Pill Tabs (Opsi D1 — tanpa ikon layar penuh) */}
         <div className="bg-white px-5 pt-4 pb-3.5 border-b border-slate-100 space-y-3 shrink-0">
           <div className="flex items-center justify-between gap-3">
@@ -264,35 +265,40 @@ export function EmployeeDetailDrawer({
               <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.06)] space-y-2.5">
                 <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Informasi Pekerjaan</p>
                 <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
-                  <span className="text-slate-500 font-medium">Departemen / Divisi</span>
-                  <span className="font-bold text-slate-900">{employee.department || '-'}</span>
+                  <span className="text-slate-500 font-medium shrink-0 mr-3">Departemen / Divisi</span>
+                  <span className="font-bold text-slate-900 text-right">{employee.department || '-'}</span>
                 </div>
                 <div className="flex items-center justify-between py-1.5 border-b border-slate-100 gap-3">
                   <span className="text-slate-500 font-medium shrink-0">Tipe Kepegawaian</span>
-                  <select
+                  <PillSelect<EmploymentType>
                     value={employee.employmentType}
-                    onChange={(e) => onUpdateType && onUpdateType(employee.id, e.target.value as EmploymentType)}
-                    className="text-xs font-bold bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-800 rounded-full px-3 py-1 focus:outline-hidden focus:border-[#1E3A8A] cursor-pointer transition-colors"
-                    title="Ubah tipe kepegawaian staf"
-                  >
-                    <option value="INTERN">Magang</option>
-                    <option value="CONTRACT">Karyawan Kontrak</option>
-                    <option value="PERMANENT">Karyawan Tetap</option>
-                    <option value="FREELANCE">Freelance</option>
-                  </select>
+                    onChange={(type) => onUpdateType && onUpdateType(employee.id, type)}
+                    label="Ubah tipe kepegawaian staf"
+                    options={[
+                      { value: 'INTERN', label: 'Magang' },
+                      { value: 'CONTRACT', label: 'Karyawan Kontrak' },
+                      { value: 'PERMANENT', label: 'Karyawan Tetap' },
+                      { value: 'FREELANCE', label: 'Freelance' },
+                    ]}
+                  />
                 </div>
                 <div className="flex items-center justify-between py-1.5 border-b border-slate-100 gap-3">
                   <span className="text-slate-500 font-medium shrink-0">Peran Akun</span>
-                  <select
+                  <PillSelect<UserRole>
                     value={employee.role}
-                    onChange={(e) => onUpdateRole && onUpdateRole(employee.id, e.target.value as UserRole)}
-                    className="text-xs font-bold bg-blue-50 hover:bg-blue-100 border border-blue-200/80 text-[#1E3A8A] rounded-full px-3 py-1 focus:outline-hidden focus:border-[#1E3A8A] cursor-pointer transition-colors"
-                    title="Ubah peran akun staf"
-                  >
-                    <option value="EMPLOYEE">Karyawan</option>
-                    {isSuperAdmin && <option value="ADMIN">Admin</option>}
-                    {isSuperAdmin && <option value="SUPER_ADMIN">Superadmin</option>}
-                  </select>
+                    onChange={(role) => onUpdateRole && onUpdateRole(employee.id, role)}
+                    label="Ubah peran akun staf"
+                    className="bg-blue-50 hover:bg-blue-100 border-blue-200/80 text-[#1E3A8A]"
+                    options={[
+                      { value: 'EMPLOYEE', label: 'Karyawan' },
+                      ...(isSuperAdmin
+                        ? [
+                            { value: 'ADMIN' as UserRole, label: 'Admin' },
+                            { value: 'SUPER_ADMIN' as UserRole, label: 'Superadmin' },
+                          ]
+                        : []),
+                    ]}
+                  />
                 </div>
                 <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
                   <span className="text-slate-500 font-medium">Tanggal Bergabung</span>
@@ -398,14 +404,18 @@ export function EmployeeDetailDrawer({
             <div className="space-y-3.5 animate-in fade-in duration-200 text-xs">
               <div className="relative overflow-hidden rounded-2xl p-5 bg-gradient-to-br from-[#1E3A8A] to-[#172554] text-white shadow-md space-y-4">
                 <div className="absolute -right-8 -top-8 w-36 h-36 rounded-full bg-white/10 blur-xl pointer-events-none" />
-                <div className="flex items-center justify-between relative z-10">
-                  <span className="font-bold text-[11px] uppercase tracking-wider text-blue-200 flex items-center gap-1.5">
-                    <CreditCard className="w-4 h-4" />
-                    <span>Rekening Payroll</span>
+                <div className="flex items-center gap-3 relative z-10">
+                  <span className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                    <CreditCard className="w-4 h-4 text-white" />
                   </span>
-                  <span className="font-extrabold text-xs text-white">
-                    {employee.bankName || 'BCA (Bank Central Asia)'}
-                  </span>
+                  <div className="min-w-0">
+                    <span className="text-[10px] text-blue-200 uppercase tracking-wider block font-semibold">
+                      Rekening Payroll
+                    </span>
+                    <p className="font-bold text-sm text-white leading-snug mt-0.5">
+                      {employee.bankName || 'BCA (Bank Central Asia)'}
+                    </p>
+                  </div>
                 </div>
 
                 <div className="space-y-1 relative z-10">
@@ -413,7 +423,7 @@ export function EmployeeDetailDrawer({
                     Nomor Rekening
                   </span>
                   <div className="flex items-center justify-between gap-3">
-                    <p className="text-xl font-extrabold tracking-wider text-white">
+                    <p className="min-w-0 text-lg sm:text-xl font-extrabold tracking-wide sm:tracking-wider text-white break-all">
                       {employee.bankAccountNumber || 'Belum diisi'}
                     </p>
                     {employee.bankAccountNumber && (
@@ -439,11 +449,11 @@ export function EmployeeDetailDrawer({
                   </div>
                 </div>
 
-                <div className="pt-2.5 border-t border-white/15 relative z-10">
+                <div className="pt-3.5 border-t border-white/15 relative z-10">
                   <span className="text-[10px] text-blue-200 uppercase tracking-wider block font-semibold">
                     Atas Nama
                   </span>
-                  <p className="font-bold text-sm text-white truncate mt-0.5">
+                  <p className="font-bold text-sm text-white leading-snug mt-0.5">
                     {employee.bankAccountHolder || employee.name}
                   </p>
                 </div>
