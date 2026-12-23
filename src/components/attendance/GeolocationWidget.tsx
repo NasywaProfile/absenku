@@ -299,7 +299,7 @@ export function GeolocationWidget({
         officeEl.className = 'flex flex-col items-center cursor-pointer group select-none';
         officeEl.innerHTML = `
           <div class="relative flex items-center justify-center">
-            <div class="w-10 h-10 rounded-2xl bg-[#1E3A8A] text-white flex items-center justify-center shadow-xl border-2 border-white transform transition-transform group-hover:scale-110">
+            <div class="w-10 h-10 rounded-2xl bg-[#1E3A8A] text-white flex items-center justify-center  border-2 border-white transform transition-transform group-hover:scale-110">
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/>
                 <path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/>
@@ -432,7 +432,7 @@ export function GeolocationWidget({
       userEl.innerHTML = `
         <div class="relative flex items-center justify-center">
           <div class="w-10 h-10 rounded-full ${userPulseClass} animate-ping absolute"></div>
-          <div class="w-9 h-9 rounded-2xl ${userColorClass} text-white flex items-center justify-center shadow-xl border-2 border-white relative z-10 transform transition-transform group-hover:scale-110">
+          <div class="w-9 h-9 rounded-2xl ${userColorClass} text-white flex items-center justify-center  border-2 border-white relative z-10 transform transition-transform group-hover:scale-110">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <polygon points="3 11 22 2 13 21 11 13 3 11"/>
             </svg>
@@ -454,7 +454,7 @@ export function GeolocationWidget({
         el.innerHTML = `
           <div class="relative flex items-center justify-center">
             <div class="w-10 h-10 rounded-full ${userPulseClass} animate-ping absolute"></div>
-            <div class="w-9 h-9 rounded-2xl ${userColorClass} text-white flex items-center justify-center shadow-xl border-2 border-white relative z-10 transform transition-transform group-hover:scale-110">
+            <div class="w-9 h-9 rounded-2xl ${userColorClass} text-white flex items-center justify-center  border-2 border-white relative z-10 transform transition-transform group-hover:scale-110">
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <polygon points="3 11 22 2 13 21 11 13 3 11"/>
               </svg>
@@ -484,16 +484,16 @@ export function GeolocationWidget({
   }, [detectLiveGPS]);
 
   return (
-    <div className="bg-white rounded-[28px] border border-slate-200/90 shadow-xs overflow-hidden flex flex-col h-full flex-1 relative font-sans">
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col h-full flex-1 relative font-sans">
       
       {/* Top Header Bar over the Map */}
       <div className="px-6 py-4 bg-white border-b border-slate-100 flex items-center justify-between z-20 shrink-0">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
             <Compass className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="text-base font-bold text-slate-900 tracking-tight leading-tight">
+            <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight leading-tight">
               Status Geofence Radar
             </h2>
           </div>
@@ -590,7 +590,7 @@ export function GeolocationWidget({
               centerToOffice();
             }
           }}
-          className="absolute left-2.5 right-2.5 bottom-2.5 sm:left-3 sm:right-3 sm:bottom-3 z-20 bg-white/95 backdrop-blur-md rounded-2xl border border-slate-200/90 shadow-xl p-3 sm:p-3.5 cursor-pointer hover:bg-white hover:border-[#1E3A8A]/50 hover:shadow-2xl transition-all group select-none"
+          className="absolute left-2.5 right-2.5 bottom-2.5 sm:left-3 sm:right-3 sm:bottom-3 z-20 bg-white/95 backdrop-blur-md rounded-2xl border border-slate-200/90  p-3 sm:p-3.5 cursor-pointer hover:bg-white hover:border-[#1E3A8A]/50 hover:shadow-2xl transition-all group select-none"
           title="Klik untuk memusatkan kembali peta ke titik kantor"
         >
           <div className="flex items-center gap-2.5 sm:gap-3">

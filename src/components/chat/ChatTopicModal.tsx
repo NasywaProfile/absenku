@@ -19,6 +19,7 @@ import {
   Sparkles,
   Tag,
   Users,
+  Check,
   CheckCircle2,
   FolderArchive,
   FileText,
@@ -98,6 +99,76 @@ function formatDateTimeFull(dateStr?: string): string {
   return formatIndonesianDateFull(dateStr);
 }
 
+function formatIndonesianDateShort(dateStr?: string): string {
+  if (!dateStr) return '';
+  try {
+    let d: Date;
+    const parts = dateStr.includes(' ') ? dateStr.split(' ')[0].split('-') : dateStr.split('T')[0].split('-');
+    if (parts.length === 3 && parts[0].length === 4) {
+      d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+    } else {
+      d = new Date(dateStr);
+    }
+    if (isNaN(d.getTime())) return dateStr;
+    return new Intl.DateTimeFormat('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    })
+      .format(d)
+      .replace(/[\u202f\u00a0\s]+/g, ' ')
+      .trim();
+  } catch {
+    return dateStr;
+  }
+}
+
+function formatCommentTimeShort(timestamp?: string): string {
+  if (!timestamp) return '';
+  const match = timestamp.match(/(\d{1,2}):(\d{2})/);
+  if (match) {
+    return `${match[1].padStart(2, '0')}:${match[2]}`;
+  }
+  return timestamp;
+}
+
+function formatCommentDateDivider(timestamp?: string): string {
+  if (!timestamp) return 'Hari Ini';
+  const datePart = timestamp.includes(' ')
+    ? timestamp.split(' ')[0]
+    : timestamp.includes('T')
+    ? timestamp.split('T')[0]
+    : '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datePart)) return 'Hari Ini';
+
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  if (datePart === todayStr) return 'Hari Ini';
+
+  return formatIndonesianDateShort(datePart);
+}
+
+function getAttachmentBadge(name: string, kind: 'file' | 'link'): { label: string; cls: string } {
+  if (kind === 'link') {
+    return { label: 'LINK', cls: 'bg-blue-50 text-[#1E3A8A]' };
+  }
+  const lower = (name || '').toLowerCase();
+  if (lower.endsWith('.pdf')) return { label: 'PDF', cls: 'bg-rose-50 text-rose-600' };
+  if (/\.(png|jpe?g|gif|webp|svg)$/.test(lower)) return { label: 'IMG', cls: 'bg-emerald-50 text-emerald-700' };
+  if (/\.(zip|rar|7z)$/.test(lower)) return { label: 'ZIP', cls: 'bg-amber-50 text-amber-700' };
+  if (/\.(xlsx?|csv)$/.test(lower)) return { label: 'XLS', cls: 'bg-emerald-50 text-emerald-700' };
+  if (/\.(docx?|txt)$/.test(lower)) return { label: 'DOC', cls: 'bg-sky-50 text-sky-700' };
+  return { label: 'FILE', cls: 'bg-slate-100 text-slate-600' };
+}
+
+const AVATAR_TONES = ['bg-[#1E3A8A]', 'bg-teal-600', 'bg-indigo-600', 'bg-sky-600', 'bg-slate-700'];
+function getAvatarTone(seed?: string): string {
+  if (!seed) return AVATAR_TONES[0];
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) | 0;
+  return AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length];
+}
+
 export function ChatTopicModal({
   topic,
   isOpen,
@@ -109,6 +180,8 @@ export function ChatTopicModal({
 }: ChatTopicModalProps) {
   const [activeTopic, setActiveTopic] = useState<ChatTopic | null>(topic);
   const [isTopicFullScreen, setIsTopicFullScreen] = useState(false);
+  const [activeModalTab, setActiveModalTab] = useState<'chat' | 'files'>('chat');
+  const [showMobileTopicInfo, setShowMobileTopicInfo] = useState(false);
   const [isAttachmentsExpanded, setIsAttachmentsExpanded] = useState(false);
 
   // Comments & input state
@@ -158,6 +231,7 @@ export function ChatTopicModal({
     if (currentTopicIdRef.current !== topic.id) {
       currentTopicIdRef.current = topic.id;
       setActiveTopic(topic);
+      setActiveModalTab('chat');
       setIsAttachmentsExpanded(false);
       setShowCommentAddLink(false);
       setShowDirectTopicLink(false);
@@ -177,12 +251,12 @@ export function ChatTopicModal({
   }, [topic]);
 
   useEffect(() => {
-    if (isOpen && activeTopic) {
+    if (isOpen && activeTopic && activeModalTab === 'chat') {
       setTimeout(() => {
         commentsEndRef.current?.scrollIntoView({ behavior: 'smooth' });
       }, 100);
     }
-  }, [isOpen, activeTopic?.comments?.length]);
+  }, [isOpen, activeTopic?.comments?.length, activeModalTab]);
 
   if (!isOpen || !activeTopic) return null;
 
@@ -496,365 +570,382 @@ export function ChatTopicModal({
     commentInputRef.current?.focus();
   };
 
-  const allTopicAttachments = [
-    ...(activeTopic.files || []).map((f) => ({ kind: 'file' as const, file: f })),
-    ...(activeTopic.links || []).map((l, idx) => ({ kind: 'link' as const, link: l, id: `link-${idx}` })),
-  ];
+  // Gabungkan semua lampiran: dari topik + semua berkas/tautan yang diunggah di obrolan
+  type UnifiedAttachment = {
+    id: string;
+    kind: 'file' | 'link';
+    name: string;
+    url: string;
+    fileType?: string;
+    fileSize?: string;
+    uploaderName: string;
+    uploadedAt?: string;
+  };
 
-  // Render Image 1 Style Properties Table for Topic
-  const renderTopicPropertiesTable = () => (
-    <div className="space-y-3 py-1 text-xs sm:text-sm">
-      {/* 1. Created time */}
-      <div className="flex items-center gap-4">
-        <div className="w-32 sm:w-36 flex items-center gap-2 text-slate-400 shrink-0 font-medium">
-          <Clock className="w-4 h-4 text-slate-400" />
-          <span>Created time</span>
-        </div>
-        <div className="text-slate-800 font-medium">
-          {formatDateTimeFull(activeTopic.createdAt)}
-        </div>
-      </div>
+  const allTopicAttachments: UnifiedAttachment[] = (() => {
+    const items: UnifiedAttachment[] = [];
+    const seen = new Set<string>();
 
-      {/* 2. Status */}
-      <div className="flex items-center gap-4">
-        <div className="w-32 sm:w-36 flex items-center gap-2 text-slate-400 shrink-0 font-medium">
-          <Sparkles className="w-4 h-4 text-slate-400" />
-          <span>Status</span>
-        </div>
-        <div className="relative inline-flex items-center">
-          <select
-            value={activeTopic.status}
-            onChange={(e) =>
-              handleUpdateTopicStatus(e.target.value as ChatTopicStatus)
-            }
-            className={`appearance-none pl-6 pr-7 py-1 rounded-full text-xs font-semibold outline-none cursor-pointer transition-all shadow-2xs ${
-              activeTopic.status === 'CLOSED'
-                ? 'bg-amber-50 text-amber-800 border border-amber-200/80 hover:bg-amber-100/80'
-                : activeTopic.status === 'NEED_COMMENTS'
-                ? 'bg-purple-50 text-purple-800 border border-purple-200/80 hover:bg-purple-100/80'
-                : 'bg-sky-50 text-sky-800 border border-sky-200/80 hover:bg-sky-100/80'
-            }`}
-          >
-            <option value="NEED_COMMENTS">Perlu Tanggapan</option>
-            <option value="IN_PROGRESS">Sedang Berjalan</option>
-            <option value="CLOSED">Selesai</option>
-          </select>
-          <span
-            className={`w-2 h-2 rounded-full absolute left-2.5 pointer-events-none ${
-              activeTopic.status === 'CLOSED'
-                ? 'bg-amber-500'
-                : activeTopic.status === 'NEED_COMMENTS'
-                ? 'bg-purple-500'
-                : 'bg-sky-500'
-            }`}
-          />
-          <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 pointer-events-none" />
-        </div>
-      </div>
+    const pushUnique = (item: UnifiedAttachment) => {
+      const key = (item.url || item.id || '').trim().toLowerCase();
+      if (key && seen.has(key)) return;
+      if (key) seen.add(key);
+      items.push(item);
+    };
 
-      {/* 3. Members / Tim (Assignees) */}
-      <div className="flex items-center gap-4">
-        <div className="w-32 sm:w-36 flex items-center gap-2 text-slate-400 shrink-0 font-medium">
-          <Users className="w-4 h-4 text-slate-400" />
-          <span>Assignees</span>
-        </div>
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <div
-            onClick={() => setShowTagTeammatesModal(true)}
-            className="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity"
-            title="Klik untuk kelola anggota tim yang ditag"
-          >
-            <div className="flex -space-x-1.5 overflow-hidden items-center py-0.5">
-              {renderTeammateAvatars(activeTopic)}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowTagTeammatesModal(true)}
-            className="inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-semibold bg-blue-50 text-[#1E3A8A] hover:bg-blue-100 border border-blue-200 transition-all cursor-pointer shadow-2xs active:scale-95 shrink-0"
-            title="Tambah atau kelola rekan yang ditag ke ruang obrolan ini"
-            aria-label="Tag Rekan"
-          >
-            <UserPlus className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      </div>
+    // 1. Lampiran dari pesan obrolan (terbaru lebih dulu di tab Lampiran)
+    const commentsList = activeTopic.comments || [];
+    for (let i = commentsList.length - 1; i >= 0; i--) {
+      const comm = commentsList[i];
+      if (!comm.attachments || comm.attachments.length === 0) continue;
+      for (const att of comm.attachments) {
+        pushUnique({
+          id: att.id || `comm-att-${comm.id}-${att.name}`,
+          kind: att.type === 'LINK' ? 'link' : 'file',
+          name: att.name || att.url,
+          url: att.url,
+          fileType: att.fileType,
+          fileSize: att.fileSize,
+          uploaderName: att.uploadedByName || comm.userName || activeTopic.createdByName,
+          uploadedAt: att.uploadedAt || comm.timestamp,
+        });
+      }
+    }
+
+    // 2. Lampiran berkas langsung di topik
+    (activeTopic.files || []).forEach((f, idx) => {
+      pushUnique({
+        id: f.id || `topic-file-${idx}`,
+        kind: 'file',
+        name: f.name,
+        url: f.url,
+        fileType: f.fileType,
+        fileSize: f.fileSize,
+        uploaderName: f.uploadedByName || activeTopic.createdByName,
+        uploadedAt: f.uploadedAt || activeTopic.createdAt,
+      });
+    });
+
+    // 3. Lampiran tautan langsung di topik
+    (activeTopic.links || []).forEach((l, idx) => {
+      pushUnique({
+        id: `topic-link-${idx}`,
+        kind: 'link',
+        name: l.title || l.url,
+        url: l.url,
+        uploaderName: activeTopic.createdByName,
+        uploadedAt: activeTopic.createdAt,
+      });
+    });
+
+    return items;
+  })();
+
+  const activeTaggedUsers = resolveActiveTaggedUsers(activeTopic, users || []);
+
+  // Status Dropdown Pill (Bahasa Indonesia, warna lembut seragam)
+  const renderStatusPill = () => (
+    <div className="relative inline-flex items-center">
+      <select
+        value={activeTopic.status}
+        onChange={(e) => handleUpdateTopicStatus(e.target.value as ChatTopicStatus)}
+        className={`appearance-none pl-6 pr-7 py-1 rounded-full text-[11px] font-bold outline-none cursor-pointer transition-all border ${
+          activeTopic.status === 'CLOSED'
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80 hover:bg-emerald-100/70'
+            : activeTopic.status === 'NEED_COMMENTS'
+            ? 'bg-purple-50 text-purple-700 border-purple-200/80 hover:bg-purple-100/70'
+            : 'bg-sky-50 text-sky-700 border-sky-200/80 hover:bg-sky-100/70'
+        }`}
+      >
+        <option value="NEED_COMMENTS">Perlu Tanggapan</option>
+        <option value="IN_PROGRESS">Sedang Berjalan</option>
+        <option value="CLOSED">Selesai</option>
+      </select>
+      <span
+        className={`w-1.5 h-1.5 rounded-full absolute left-2.5 pointer-events-none ${
+          activeTopic.status === 'CLOSED'
+            ? 'bg-emerald-500'
+            : activeTopic.status === 'NEED_COMMENTS'
+            ? 'bg-purple-500'
+            : 'bg-sky-500'
+        }`}
+      />
+      <ChevronDown className="w-3 h-3 text-slate-400 absolute right-2 pointer-events-none" />
     </div>
   );
 
-  // Render Topic Attachments Section
-  const renderTopicAttachmentsSection = () => (
-    <div className="space-y-3 pt-1">
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <h3 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-2">
-          <Paperclip className="w-4 h-4 text-slate-500" />
-          <span>Attachments ({allTopicAttachments.length})</span>
-        </h3>
-      </div>
+  // Panel Tab Lampiran (otomatis mengumpulkan semua berkas & tautan dari diskusi + topik)
+  const renderTopicAttachmentsPanel = (isFull: boolean) => (
+    <div className={`flex-1 bg-[#F5F7FB] overflow-y-auto ${isFull ? 'px-7 py-5' : 'px-4 py-4'} space-y-3`}>
+      <p className="text-[11px] sm:text-xs text-slate-500">
+        Berkas &amp; tautan dari obrolan tersimpan di sini.
+      </p>
 
-      {/* List of attachments */}
       {allTopicAttachments.length === 0 ? (
-        <div className="p-4 rounded-xl border-2 border-dashed border-slate-200 text-center text-xs text-slate-400">
-          Belum ada berkas atau tautan yang dilampirkan pada topik ini.
+        <div className="rounded-2xl border border-dashed border-slate-200 bg-white/80 p-8 text-center space-y-1.5">
+          <div className="w-10 h-10 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+            <Paperclip className="w-4 h-4" />
+          </div>
+          <p className="text-xs font-bold text-slate-700">Belum ada lampiran</p>
+          <p className="text-[11px] text-slate-400 max-w-xs mx-auto">
+            Unggah berkas atau kirim tautan melalui kotak pesan di tab Diskusi agar muncul di halaman ini.
+          </p>
         </div>
       ) : (
-        <div className="space-y-2">
-          {allTopicAttachments.map((item) =>
-            item.kind === 'file' ? (
-              <div
-                key={item.file.id}
-                className="flex items-center justify-between p-3 bg-white hover:bg-slate-50 border border-slate-200/90 rounded-2xl transition-all shadow-2xs group"
-              >
-                <div
-                  className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer"
-                  onClick={() => openAttachmentDirectly({
-                    url: item.file.url,
-                    name: item.file.name,
-                    type: 'FILE',
-                    fileType: item.file.fileType,
-                  })}
-                >
-                  <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center shrink-0 text-blue-600">
-                    {item.file.name.endsWith('.pdf') ? (
-                      <FileText className="w-5 h-5 text-rose-600" />
-                    ) : item.file.name.endsWith('.zip') || item.file.name.endsWith('.rar') ? (
-                      <FolderArchive className="w-5 h-5 text-amber-600" />
-                    ) : (
-                      <FileText className="w-5 h-5 text-blue-600" />
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs sm:text-sm font-semibold text-slate-900 truncate group-hover:text-blue-600 transition-colors">
-                      {item.file.name}
-                    </p>
-                    <p className="text-[11px] text-slate-400 truncate">
-                      {item.file.fileSize ? `Ukuran: ${item.file.fileSize}` : 'Berkas Lampiran'} • Oleh {formatChipName(item.file.uploadedByName || activeTopic.createdByName)}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => openAttachmentDirectly({
-                    url: item.file.url,
-                    name: item.file.name,
-                    type: 'FILE',
-                    fileType: item.file.fileType,
-                  })}
-                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-blue-600 hover:text-white text-slate-700 text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer shrink-0 ml-2"
-                  title={`Buka ${item.file.name} di tab baru`}
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>Buka</span>
-                </button>
-              </div>
-            ) : (
+        <div className={isFull ? 'grid grid-cols-1 sm:grid-cols-2 gap-3' : 'space-y-2.5'}>
+          {allTopicAttachments.map((item) => {
+            const badge = getAttachmentBadge(item.name, item.kind);
+            const openItem = () => {
+              if (item.kind === 'link') {
+                openExternalLink(item.url);
+              } else {
+                openAttachmentDirectly({
+                  url: item.url,
+                  name: item.name,
+                  type: 'FILE',
+                  fileType: item.fileType,
+                });
+              }
+            };
+            const dateLabel = item.uploadedAt
+              ? `${formatIndonesianDateShort(item.uploadedAt)}${
+                  formatCommentTimeShort(item.uploadedAt) ? `, ${formatCommentTimeShort(item.uploadedAt)}` : ''
+                }`
+              : '';
+
+            return (
               <div
                 key={item.id}
-                className="flex items-center justify-between p-3 bg-white hover:bg-slate-50 border border-slate-200/90 rounded-2xl transition-all shadow-2xs group"
+                onClick={openItem}
+                className="rounded-2xl bg-white border border-slate-200/80 hover:border-slate-300 p-3.5 flex items-center justify-between gap-3 transition-all cursor-pointer group"
               >
-                <div
-                  className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer"
-                  onClick={() => openExternalLink(item.link.url)}
-                >
-                  <div className="w-10 h-10 rounded-xl bg-sky-50 border border-sky-100 flex items-center justify-center shrink-0 text-sky-600">
-                    <Globe className="w-5 h-5" />
-                  </div>
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <span
+                    className={`h-9 w-9 rounded-xl text-[10px] font-extrabold flex items-center justify-center shrink-0 ${badge.cls}`}
+                  >
+                    {badge.label}
+                  </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs sm:text-sm font-semibold text-slate-900 truncate group-hover:text-sky-600 transition-colors">
-                      {item.link.title}
+                    <p className="text-xs font-bold text-slate-900 truncate group-hover:text-[#1E3A8A] transition-colors">
+                      {item.name}
                     </p>
                     <p className="text-[11px] text-slate-400 truncate">
-                      Tautan Eksternal • {item.link.url}
+                      {formatChipName(item.uploaderName)}
+                      {dateLabel ? ` • ${dateLabel}` : ''}
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
-                  onClick={() => openExternalLink(item.link.url)}
-                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-sky-600 hover:text-white text-slate-700 text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer shrink-0 ml-2"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openItem();
+                  }}
+                  className="rounded-full bg-slate-100 group-hover:bg-[#1E3A8A] group-hover:text-white px-3 py-1 text-[11px] font-bold text-slate-700 transition-colors shrink-0 cursor-pointer"
                 >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>Buka</span>
+                  {item.kind === 'link' ? 'Kunjungi' : 'Buka'}
                 </button>
-              </div>
-            )
-          )}
-        </div>
-      )}
-    </div>
-  );
-
-  // Render Comments Stream
-  const renderTopicCommentsStream = () => (
-    <div className="space-y-4">
-      <DateDivider>Hari Ini</DateDivider>
-
-      {(!activeTopic.comments || activeTopic.comments.length === 0) ? (
-        <div className="py-8 text-center text-slate-400 text-xs font-medium">
-          Belum ada obrolan. Tulis pesan di bawah untuk memulai tanggapan.
-        </div>
-      ) : (
-        <BubbleGroup>
-          {activeTopic.comments.map((comm) => {
-            const isMe = comm.userId === currentUser.id;
-            return isMe ? (
-              /* Pesan dari Diri Sendiri (Kanan) */
-              <div
-                key={comm.id}
-                className="flex items-end justify-end gap-2 max-w-[85%] sm:max-w-[78%] ml-auto animate-in fade-in duration-150"
-              >
-                <div className="flex flex-col items-end">
-                  <div className="bg-[#007AFF] text-white px-4 py-2.5 rounded-2xl rounded-br-xs text-xs sm:text-sm leading-relaxed shadow-2xs">
-                    <div className="whitespace-pre-wrap">
-                      {comm.notes.split(' ').map((word, idx) => {
-                        if (word.startsWith('@')) {
-                          return (
-                            <span
-                              key={idx}
-                              className="text-yellow-200 font-semibold bg-white/20 px-1 py-0.5 rounded-md mr-0.5"
-                            >
-                              {word}{' '}
-                            </span>
-                          );
-                        }
-                        return word + ' ';
-                      })}
-                    </div>
-
-                    {comm.attachments && comm.attachments.length > 0 && (
-                      <div className="pt-2 flex flex-wrap gap-2">
-                        {comm.attachments.map((att) => (
-                          <button
-                            key={att.id}
-                            type="button"
-                            onClick={() => openAttachmentDirectly(att)}
-                            className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white/25 hover:bg-white/35 active:scale-95 border border-white/30 rounded-xl text-[11px] font-semibold text-white transition-all cursor-pointer shadow-2xs"
-                            title={`Buka ${att.name} di tab baru`}
-                          >
-                            {att.type === 'LINK' ? <Globe className="w-3.5 h-3.5" /> : <Paperclip className="w-3.5 h-3.5" />}
-                            <span className="truncate max-w-[130px]">{att.name}</span>
-                            <ExternalLink className="w-3 h-3 opacity-70 ml-0.5" />
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-1.5 mr-2 mt-1">
-                    <span className="text-[10px] text-gray-400">
-                      {comm.timestamp} · Terkirim
-                    </span>
-                    {(comm.userId === currentUser.id || currentUser.role === 'ADMIN' || currentUser.role === 'SUPER_ADMIN') && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteComment(comm.id)}
-                        className="text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 p-0.5 rounded transition-all cursor-pointer"
-                        title="Hapus pesan"
-                      >
-                        <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="w-7 h-7 rounded-full overflow-hidden bg-blue-100 border border-blue-200 shrink-0 mb-1">
-                  {currentUser.avatar ? (
-                    <img
-                      src={currentUser.avatar}
-                      alt={currentUser.name}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center font-bold text-xs text-white bg-[#007AFF]">
-                      {currentUser.name.charAt(0)}
-                    </div>
-                  )}
-                </div>
-              </div>
-            ) : (
-              /* Pesan dari Rekan / Orang Lain (Kiri) */
-              <div
-                key={comm.id}
-                className="flex items-end gap-2 max-w-[85%] sm:max-w-[78%] animate-in fade-in duration-150"
-              >
-                <div className="w-7 h-7 rounded-full overflow-hidden bg-slate-200 border border-slate-300 shrink-0 mb-1">
-                  {comm.userAvatar ? (
-                    <img
-                      src={comm.userAvatar}
-                      alt={comm.userName}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center font-bold text-xs text-slate-700 bg-blue-100">
-                      {comm.userName.charAt(0)}
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex flex-col items-start min-w-0">
-                  <span className="text-[11px] font-semibold text-gray-500 ml-3 mb-1">
-                    {comm.userName}
-                  </span>
-
-                  <div className="bg-[#E9E9EB] text-gray-900 px-4 py-2.5 rounded-2xl rounded-bl-xs text-xs sm:text-sm leading-relaxed shadow-2xs">
-                    <div className="whitespace-pre-wrap">
-                      {comm.notes.split(' ').map((word, idx) => {
-                        if (word.startsWith('@')) {
-                          return (
-                            <span
-                              key={idx}
-                              className="text-[#007AFF] font-bold bg-blue-50/80 px-1 py-0.5 rounded-md border border-blue-200/60 mr-0.5"
-                            >
-                              {word}{' '}
-                            </span>
-                          );
-                        }
-                        return word + ' ';
-                      })}
-                    </div>
-
-                    {comm.attachments && comm.attachments.length > 0 && (
-                      <div className="pt-2 flex flex-wrap gap-2">
-                        {comm.attachments.map((att) => (
-                          <button
-                            key={att.id}
-                            type="button"
-                            onClick={() => openAttachmentDirectly(att)}
-                            className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white hover:bg-slate-50 active:scale-95 border border-slate-200 rounded-xl text-[11px] font-semibold text-[#1E3A8A] transition-all cursor-pointer shadow-2xs"
-                            title={`Buka ${att.name} di tab baru`}
-                          >
-                            {att.type === 'LINK' ? <Globe className="w-3.5 h-3.5 text-[#1E3A8A]" /> : <Paperclip className="w-3.5 h-3.5 text-[#1E3A8A]" />}
-                            <span className="truncate max-w-[130px]">{att.name}</span>
-                            <ExternalLink className="w-3 h-3 text-slate-400 ml-0.5" />
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-1.5 ml-3 mt-1">
-                    <span className="text-[10px] text-gray-400">
-                      {comm.timestamp}
-                    </span>
-                  </div>
-                </div>
               </div>
             );
           })}
-        </BubbleGroup>
+        </div>
       )}
-      <div ref={commentsEndRef} />
     </div>
   );
 
-  // Render Comment Input Box
-  const renderTopicCommentInput = () => (
-    <div className="p-3 border-t border-slate-200/80 bg-white shrink-0">
+  // Panel Tab Diskusi (Bubble Chat Gaya Opsi 1)
+  const renderTopicCommentsStream = (isFull: boolean) => {
+    const commentsList = activeTopic.comments || [];
+    let lastDateLabel = '';
+
+    return (
+      <div className={`flex-1 bg-[#F5F7FB] overflow-y-auto ${isFull ? 'px-7 py-5' : 'px-4 py-4'} space-y-3.5`}>
+        {commentsList.length === 0 ? (
+          <div className="py-12 text-center space-y-1.5">
+            <div className="w-10 h-10 rounded-2xl bg-white border border-slate-200/80 text-slate-400 flex items-center justify-center mx-auto">
+              <MessageSquare className="w-4 h-4" />
+            </div>
+            <p className="text-xs font-bold text-slate-700">Belum ada obrolan</p>
+            <p className="text-[11px] text-slate-400">
+              Tulis pesan di bawah untuk memulai diskusi di topik ini.
+            </p>
+          </div>
+        ) : (
+          commentsList.map((comm) => {
+            const isMe = comm.userId === currentUser.id;
+            const dateLabel = formatCommentDateDivider(comm.timestamp);
+            const showDateDivider = dateLabel !== lastDateLabel;
+            lastDateLabel = dateLabel;
+            const timeShort = formatCommentTimeShort(comm.timestamp);
+
+            return (
+              <React.Fragment key={comm.id}>
+                {showDateDivider && (
+                  <div className="flex justify-center pt-1">
+                    <span className="rounded-full bg-white border border-slate-200/80 px-3 py-0.5 text-[10px] font-semibold text-slate-500">
+                      {dateLabel}
+                    </span>
+                  </div>
+                )}
+
+                {isMe ? (
+                  /* Pesan dari Diri Sendiri (Kanan - Navy Bubble Opsi 1) */
+                  <div className="flex justify-end items-end gap-1.5 group animate-in fade-in duration-150">
+                    {comm.userId === currentUser.id && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteComment(comm.id)}
+                        className="h-7 w-7 rounded-full bg-white border border-slate-200/80 text-rose-500 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 flex items-center justify-center shadow-2xs transition-colors cursor-pointer shrink-0 mb-0.5"
+                        title="Hapus pesan"
+                        aria-label="Hapus pesan"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    <div className={`flex flex-col items-end ${isFull ? 'max-w-[72%]' : 'max-w-[82%]'}`}>
+                      <div className="rounded-2xl rounded-br-md bg-[#1E3A8A] px-3.5 py-2.5 text-xs text-white leading-relaxed shadow-2xs">
+                        {comm.notes && (
+                          <div className="whitespace-pre-wrap break-words">
+                            {comm.notes.split(' ').map((word, idx) =>
+                              word.startsWith('@') ? (
+                                <span
+                                  key={idx}
+                                  className="text-amber-200 font-semibold bg-white/15 px-1 py-0.5 rounded-md mr-0.5"
+                                >
+                                  {word}{' '}
+                                </span>
+                              ) : (
+                                word + ' '
+                              )
+                            )}
+                          </div>
+                        )}
+
+                        {comm.attachments && comm.attachments.length > 0 && (
+                          <div className={`${comm.notes ? 'mt-2' : ''} space-y-1.5`}>
+                            {comm.attachments.map((att) => {
+                              const badge = getAttachmentBadge(att.name, att.type === 'LINK' ? 'link' : 'file');
+                              return (
+                                <button
+                                  key={att.id}
+                                  type="button"
+                                  onClick={() => openAttachmentDirectly(att)}
+                                  className="w-full flex items-center gap-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 px-2.5 py-1.5 text-left transition-colors cursor-pointer"
+                                  title={`Buka ${att.name}`}
+                                >
+                                  <span className="h-6 w-6 rounded-lg bg-white/20 text-white text-[9px] font-extrabold flex items-center justify-center shrink-0">
+                                    {badge.label}
+                                  </span>
+                                  <span className="truncate text-[11px] font-semibold text-white flex-1">
+                                    {att.name}
+                                  </span>
+                                  <ExternalLink className="w-3 h-3 text-blue-200 shrink-0" />
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        <div className="mt-1 flex items-center justify-end gap-1.5">
+                          <span className="text-[10px] text-blue-200">{timeShort}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  /* Pesan dari Rekan (Kiri - Clean White Bubble Opsi 1) */
+                  <div className="flex items-end gap-2 animate-in fade-in duration-150">
+                    <div className="h-7 w-7 rounded-full overflow-hidden shrink-0">
+                      {comm.userAvatar ? (
+                        <img
+                          src={comm.userAvatar}
+                          alt={comm.userName}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span
+                          className={`w-full h-full flex items-center justify-center font-bold text-[10px] text-white ${getAvatarTone(
+                            comm.userName
+                          )}`}
+                        >
+                          {(comm.userName || 'U').charAt(0).toUpperCase()}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className={`min-w-0 ${isFull ? 'max-w-[72%]' : 'max-w-[82%]'}`}>
+                      <p className="text-[11px] font-semibold text-slate-500 mb-1 ml-1">
+                        {comm.userName}
+                      </p>
+                      <div className="rounded-2xl rounded-bl-md bg-white border border-slate-200/80 px-3.5 py-2.5 text-xs text-slate-800 leading-relaxed shadow-2xs">
+                        {comm.notes && (
+                          <div className="whitespace-pre-wrap break-words">
+                            {comm.notes.split(' ').map((word, idx) =>
+                              word.startsWith('@') ? (
+                                <span
+                                  key={idx}
+                                  className="text-[#1E3A8A] font-bold bg-blue-50 px-1 py-0.5 rounded-md mr-0.5"
+                                >
+                                  {word}{' '}
+                                </span>
+                              ) : (
+                                word + ' '
+                              )
+                            )}
+                          </div>
+                        )}
+
+                        {comm.attachments && comm.attachments.length > 0 && (
+                          <div className={`${comm.notes ? 'mt-2' : ''} space-y-1.5`}>
+                            {comm.attachments.map((att) => {
+                              const badge = getAttachmentBadge(att.name, att.type === 'LINK' ? 'link' : 'file');
+                              return (
+                                <button
+                                  key={att.id}
+                                  type="button"
+                                  onClick={() => openAttachmentDirectly(att)}
+                                  className="w-full flex items-center gap-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/70 px-2.5 py-1.5 text-left transition-colors cursor-pointer"
+                                  title={`Buka ${att.name}`}
+                                >
+                                  <span
+                                    className={`h-6 w-6 rounded-lg text-[9px] font-extrabold flex items-center justify-center shrink-0 ${badge.cls}`}
+                                  >
+                                    {badge.label}
+                                  </span>
+                                  <span className="truncate text-[11px] font-semibold text-slate-700 flex-1">
+                                    {att.name}
+                                  </span>
+                                  <ExternalLink className="w-3 h-3 text-slate-400 shrink-0" />
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        <span className="block mt-1 text-[10px] text-slate-400 text-right">
+                          {timeShort}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </React.Fragment>
+            );
+          })
+        )}
+        <div ref={commentsEndRef} />
+      </div>
+    );
+  };
+
+  // Composer Kapsul Menyatu (Upload berkas & tautan dari sini otomatis masuk ke tab Lampiran)
+  const renderTopicCommentInput = (isFull: boolean) => (
+    <div className={`${isFull ? 'px-6 py-3.5' : 'p-3'} bg-white border-t border-slate-200/70 shrink-0`}>
       <div className="space-y-2">
         {showCommentAddLink && (
-          <div className="p-2.5 bg-blue-50/80 rounded-2xl border border-blue-200 space-y-2 animate-in fade-in duration-150 text-xs">
+          <div className="p-2.5 bg-slate-50 rounded-2xl border border-slate-200 space-y-2 animate-in fade-in duration-150 text-xs">
             <div className="flex items-center justify-between">
-              <span className="font-bold text-[#1E3A8A] text-[11px]">Sematkan Tautan Link</span>
+              <span className="font-bold text-slate-800 text-[11px]">Sematkan Tautan Link</span>
               <button
                 type="button"
                 onClick={() => setShowCommentAddLink(false)}
@@ -867,26 +958,53 @@ export function ChatTopicModal({
               type="text"
               value={commentLinkTitle}
               onChange={(e) => setCommentLinkTitle(e.target.value)}
-              placeholder="Judul Tautan (misal: Dokumen Google Drive / Figma)..."
-              className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A]"
+              placeholder="Judul tautan (misal: Figma / Google Drive)..."
+              className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
             />
             <div className="flex items-center gap-2">
               <input
                 type="text"
                 value={commentLinkUrl}
                 onChange={(e) => setCommentLinkUrl(e.target.value)}
-                placeholder="URL (misal: https://...)"
-                className="flex-1 px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-[#1E3A8A]"
+                placeholder="URL (https://...)"
+                className="flex-1 px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-[#1E3A8A]"
               />
               <button
                 type="button"
                 onClick={handleAddCommentLink}
                 disabled={!commentLinkUrl.trim()}
-                className="px-3.5 py-1.5 bg-[#1E3A8A] hover:bg-[#172554] disabled:opacity-40 text-white font-bold rounded-xl text-xs cursor-pointer"
+                className="px-3.5 py-1.5 bg-[#1E3A8A] hover:bg-[#172554] disabled:opacity-40 text-white font-bold rounded-full text-xs cursor-pointer"
               >
                 Tambah
               </button>
             </div>
+          </div>
+        )}
+
+        {commentAttachments.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {commentAttachments.map((att, idx) => (
+              <div
+                key={idx}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-100 border border-slate-200 rounded-full text-[11px] font-semibold text-slate-700"
+              >
+                {att.type === 'LINK' ? (
+                  <Globe className="w-3 h-3 text-[#1E3A8A]" />
+                ) : (
+                  <Paperclip className="w-3 h-3 text-slate-500" />
+                )}
+                <span className="truncate max-w-[140px]">{att.name}</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCommentAttachments((prev) => prev.filter((_, i) => i !== idx))
+                  }
+                  className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            ))}
           </div>
         )}
 
@@ -895,11 +1013,11 @@ export function ChatTopicModal({
             e.preventDefault();
             handleSendComment(e);
           }}
-          className="flex items-end gap-1.5 sm:gap-2"
+          className="relative flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50/80 pl-2 pr-1.5 py-1 focus-within:bg-white focus-within:border-[#1E3A8A] transition-colors"
         >
           <label
-            className="p-2 text-gray-500 hover:text-[#1E3A8A] rounded-full hover:bg-slate-100 transition cursor-pointer shrink-0 mb-0.5"
-            title="Unggah Foto atau Berkas"
+            className="h-7 w-7 rounded-full text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            title="Unggah berkas (otomatis masuk ke Lampiran)"
           >
             <Paperclip className="w-4 h-4" />
             <input
@@ -913,9 +1031,11 @@ export function ChatTopicModal({
           <button
             type="button"
             onClick={() => setShowCommentAddLink(!showCommentAddLink)}
-            title="Sematkan Tautan Link"
-            className={`p-2 rounded-full transition cursor-pointer shrink-0 mb-0.5 ${
-              showCommentAddLink ? 'text-[#1E3A8A] bg-blue-100' : 'text-gray-500 hover:text-[#1E3A8A] hover:bg-slate-100'
+            title="Kirim tautan (otomatis masuk ke Lampiran)"
+            className={`h-7 w-7 rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+              showCommentAddLink
+                ? 'bg-[#1E3A8A]/10 text-[#1E3A8A]'
+                : 'text-slate-400 hover:bg-slate-200/60 hover:text-slate-700'
             }`}
           >
             <Globe className="w-4 h-4" />
@@ -929,11 +1049,11 @@ export function ChatTopicModal({
               setMentionCursorIndex(commentText.length);
               setTimeout(() => commentInputRef.current?.focus(), 50);
             }}
-            title="Mention Rekan Tim (@)"
-            className={`w-8 h-8 rounded-full transition cursor-pointer shrink-0 flex items-center justify-center text-xs font-bold mb-0.5 ${
+            title="Sebut rekan tim (@)"
+            className={`h-7 w-7 rounded-full flex items-center justify-center text-xs font-bold transition-colors cursor-pointer shrink-0 ${
               showMentionDropdown
-                ? 'text-white bg-[#1E3A8A] shadow-xs'
-                : 'text-gray-500 hover:text-[#1E3A8A] hover:bg-slate-100'
+                ? 'bg-[#1E3A8A] text-white'
+                : 'text-slate-400 hover:bg-slate-200/60 hover:text-slate-700'
             }`}
           >
             @
@@ -948,7 +1068,7 @@ export function ChatTopicModal({
                 const val = e.target.value;
                 setCommentText(val);
                 e.target.style.height = 'auto';
-                e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`;
+                e.target.style.height = `${Math.min(e.target.scrollHeight, 96)}px`;
 
                 const cursor = e.target.selectionStart || val.length;
                 const textBeforeCursor = val.slice(0, cursor);
@@ -968,18 +1088,24 @@ export function ChatTopicModal({
                   handleSendComment();
                 }
               }}
-              placeholder="Tulis pesan..."
-              className="w-full bg-[#F2F2F7] focus:bg-white text-gray-900 border border-transparent focus:border-slate-300 rounded-2xl px-4 py-2 text-xs sm:text-sm outline-none transition-all resize-none max-h-28 overflow-y-auto leading-relaxed"
+              placeholder={
+                isUploadingCommentFile
+                  ? 'Mengunggah berkas...'
+                  : isFull
+                  ? 'Tulis pesan atau lampirkan berkas/tautan...'
+                  : 'Tulis pesan...'
+              }
+              className="w-full bg-transparent text-xs text-slate-800 placeholder:text-slate-400 px-1.5 py-1.5 outline-none resize-none max-h-24 overflow-y-auto leading-snug block"
             />
 
             {showMentionDropdown && (
-              <div className="absolute bottom-full left-0 mb-2 w-64 bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden z-30 animate-in fade-in zoom-in-95 duration-150">
+              <div className="absolute bottom-full left-0 mb-3 w-64 max-w-[calc(100vw-3rem)] bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden z-30 animate-in fade-in zoom-in-95 duration-150">
                 <div className="p-2 border-b border-slate-100 text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
                   <span>Pilih Rekan Tim</span>
                   <button
                     type="button"
                     onClick={() => setShowMentionDropdown(false)}
-                    className="text-slate-400 hover:text-slate-600"
+                    className="text-slate-400 hover:text-slate-600 cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -995,13 +1121,19 @@ export function ChatTopicModal({
                         key={u.id}
                         type="button"
                         onClick={() => handleSelectMention(u)}
-                        className="w-full text-left p-2 hover:bg-blue-50 rounded-xl flex items-center gap-2.5 transition-colors cursor-pointer"
+                        className="w-full text-left p-2 hover:bg-slate-50 rounded-xl flex items-center gap-2.5 transition-colors cursor-pointer"
                       >
-                        <img
-                          src={u.avatar}
-                          alt={u.name}
-                          className="w-6 h-6 rounded-full object-cover border border-slate-200 shrink-0"
-                        />
+                        {u.avatar ? (
+                          <img
+                            src={u.avatar}
+                            alt={u.name}
+                            className="w-6 h-6 rounded-full object-cover border border-slate-200 shrink-0"
+                          />
+                        ) : (
+                          <span className={`w-6 h-6 rounded-full text-white text-[10px] font-bold flex items-center justify-center shrink-0 ${getAvatarTone(u.name)}`}>
+                            {u.name.charAt(0).toUpperCase()}
+                          </span>
+                        )}
                         <div className="min-w-0 flex-1">
                           <p className="text-xs font-bold text-slate-800 truncate">{u.name}</p>
                           <p className="text-[10px] text-slate-400 truncate">{u.department || 'Staf'}</p>
@@ -1020,45 +1152,155 @@ export function ChatTopicModal({
               e.preventDefault();
               handleSendComment(e);
             }}
-            disabled={!commentText.trim() && commentAttachments.length === 0}
-            className="w-8 h-8 rounded-full bg-[#007AFF] hover:bg-blue-600 active:scale-95 disabled:opacity-40 text-white flex items-center justify-center transition-all cursor-pointer shadow-xs shrink-0 mb-1"
+            disabled={isUploadingCommentFile || (!commentText.trim() && commentAttachments.length === 0)}
+            className="h-8 w-8 rounded-full bg-[#1E3A8A] hover:bg-[#172554] active:scale-95 disabled:opacity-40 text-white flex items-center justify-center transition-all cursor-pointer shrink-0"
             title="Kirim Pesan"
           >
-            <ArrowUp className="w-4 h-4 stroke-[2.5]" />
+            <ArrowUp className="w-4 h-4 stroke-[2.4]" />
           </button>
         </form>
 
         {commentUploadError && (
-          <div className="flex items-center gap-2 mt-2 px-3 py-2 text-xs text-rose-700 bg-rose-50 border border-rose-200/90 rounded-xl animate-in fade-in duration-200 shadow-2xs">
+          <div className="flex items-center gap-2 px-3 py-2 text-xs text-rose-700 bg-rose-50 border border-rose-200/90 rounded-xl animate-in fade-in duration-200">
             <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-500" />
             <span className="font-medium">{commentUploadError}</span>
           </div>
         )}
-
-        {commentAttachments.length > 0 && (
-          <div className="flex flex-wrap gap-2 pt-1">
-            {commentAttachments.map((att, idx) => (
-              <div
-                key={idx}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-100 border border-slate-200 rounded-xl text-xs text-slate-700"
-              >
-                <Paperclip className="w-3.5 h-3.5 text-slate-500" />
-                <span className="truncate max-w-[140px]">{att.name}</span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setCommentAttachments((prev) => prev.filter((_, i) => i !== idx))
-                  }
-                  className="text-slate-400 hover:text-rose-600 cursor-pointer ml-1"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
     </div>
+  );
+
+  // Underline Tabs (Diskusi | Lampiran)
+  const renderUnderlineTabs = (isFull: boolean) => (
+    <div className={`flex items-center ${isFull ? 'gap-6' : 'gap-2 xs:gap-5'} text-xs`}>
+      <button
+        type="button"
+        onClick={() => setActiveModalTab('chat')}
+        className={`pb-2.5 transition-colors cursor-pointer border-b-2 ${
+          activeModalTab === 'chat'
+            ? 'font-bold text-[#1E3A8A] border-[#1E3A8A]'
+            : 'font-semibold text-slate-500 hover:text-slate-800 border-transparent'
+        }`}
+      >
+        Diskusi
+        <span
+          className={`ml-1.5 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+            activeModalTab === 'chat'
+              ? 'bg-[#1E3A8A]/10 text-[#1E3A8A]'
+              : 'bg-slate-100 text-slate-500'
+          }`}
+        >
+          {activeTopic.comments?.length || 0}
+        </span>
+      </button>
+      <button
+        type="button"
+        onClick={() => setActiveModalTab('files')}
+        className={`pb-2.5 transition-colors cursor-pointer border-b-2 ${
+          activeModalTab === 'files'
+            ? 'font-bold text-[#1E3A8A] border-[#1E3A8A]'
+            : 'font-semibold text-slate-500 hover:text-slate-800 border-transparent'
+        }`}
+      >
+        Lampiran
+        <span
+          className={`ml-1.5 rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+            activeModalTab === 'files'
+              ? 'bg-[#1E3A8A]/10 text-[#1E3A8A]'
+              : 'bg-slate-100 text-slate-500'
+          }`}
+        >
+          {allTopicAttachments.length}
+        </span>
+      </button>
+    </div>
+  );
+
+  // Opsi 1: Inline Popover Dropdown untuk Kelola Rekan yang Ditag (Peserta)
+  const renderTeammatesPopover = (align: 'left' | 'right') => (
+    <>
+      <div
+        className="fixed inset-0 z-30"
+        onClick={() => setShowTagTeammatesModal(false)}
+      />
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className={`absolute ${
+          align === 'right' ? 'right-0' : 'left-0'
+        } top-full mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-white border border-slate-200/90 shadow-xl shadow-slate-900/10 overflow-hidden z-40 animate-in fade-in zoom-in-95 duration-150 text-left`}
+      >
+        <div className="p-2.5 border-b border-slate-100">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={tagSearchQuery}
+              onChange={(e) => setTagSearchQuery(e.target.value)}
+              placeholder="Cari rekan tim..."
+              autoFocus
+              className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:bg-white focus:border-[#1E3A8A] transition-colors"
+            />
+          </div>
+        </div>
+
+        <div className="p-1.5 max-h-56 overflow-y-auto custom-scrollbar space-y-0.5">
+          {tagFilteredUsers.length === 0 ? (
+            <div className="py-6 text-center text-slate-400 text-xs">
+              Rekan tidak ditemukan.
+            </div>
+          ) : (
+            tagFilteredUsers.map((u) => {
+              const isTagged = isUserActivelyTaggedInTopic(activeTopic, u, users || []);
+              return (
+                <button
+                  key={u.id}
+                  type="button"
+                  onClick={() => handleToggleTagUser(u.id)}
+                  className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl text-left transition-colors cursor-pointer ${
+                    isTagged
+                      ? 'bg-blue-50/70 hover:bg-blue-50'
+                      : 'hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    {u.avatar ? (
+                      <img
+                        src={u.avatar}
+                        alt={u.name}
+                        className="h-7 w-7 rounded-full object-cover border border-slate-200 shrink-0"
+                      />
+                    ) : (
+                      <span
+                        className={`h-7 w-7 rounded-full text-white text-[10px] font-bold flex items-center justify-center shrink-0 ${getAvatarTone(
+                          u.name
+                        )}`}
+                      >
+                        {u.name.charAt(0).toUpperCase()}
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold text-slate-900 truncate">{u.name}</p>
+                      <p className="text-[10px] text-slate-400 truncate">
+                        {u.department || (u.role === 'ADMIN' ? 'Administrator' : 'Karyawan')}
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className={`h-5 w-5 rounded-full flex items-center justify-center shrink-0 transition-colors ${
+                      isTagged
+                        ? 'bg-[#1E3A8A] text-white'
+                        : 'border border-slate-300 bg-white'
+                    }`}
+                  >
+                    {isTagged && <Check className="w-3 h-3 stroke-[3]" />}
+                  </span>
+                </button>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </>
   );
 
   return (
@@ -1080,158 +1322,254 @@ export function ChatTopicModal({
         <div
           className={`relative z-10 bg-white shadow-2xl flex flex-col min-h-0 overflow-hidden transition-all duration-300 font-sans ${
             isTopicFullScreen
-              ? 'w-full h-full max-w-none max-h-none rounded-none border-0'
-              : 'w-full max-w-md sm:max-w-lg md:max-w-xl h-full max-h-[calc(100vh-1.25rem)] sm:max-h-[calc(100vh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
+              ? 'w-full h-[100dvh] max-w-none max-h-none rounded-none border-0'
+              : 'w-full max-w-md sm:max-w-lg h-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
           }`}
         >
-          {/* ========================================================= */}
-          {/* TOP NAVBAR (Sleek window navbar with Zoom & Close icons) */}
-          {/* ========================================================= */}
-          <div className="px-5 py-3 border-b border-slate-100 bg-white flex items-center justify-between shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <button
-                type="button"
-                onClick={() => setIsTopicFullScreen(!isTopicFullScreen)}
-                className="p-1.5 sm:p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl border border-slate-200/80 transition-colors cursor-pointer"
-                title={isTopicFullScreen ? 'Perkecil Tampilan' : 'Perbesar Layar Penuh'}
-              >
-                {isTopicFullScreen ? (
-                  <Minimize2 className="w-4 h-4 text-slate-600" />
-                ) : (
-                  <Maximize2 className="w-4 h-4 text-slate-600" />
-                )}
-              </button>
-              {isTopicFullScreen && (
-                <span className="text-xs font-semibold text-slate-500 truncate max-w-md hidden sm:inline">
-                  {activeTopic.title}
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  setIsAttachmentsExpanded(false);
-                }}
-                className="p-1.5 sm:p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl border border-slate-200/80 transition-colors cursor-pointer"
-                title="Tutup Panel"
-              >
-                <X className="w-4 h-4 sm:w-5 sm:h-5 text-slate-600" />
-              </button>
-            </div>
-          </div>
-
-          {/* ========================================================= */}
-          {/* MODAL BODY (Zoomed = Split 2 Columns; Unzoomed = Vertical) */}
-          {/* ========================================================= */}
           {isTopicFullScreen ? (
-            /* =================== FULLSCREEN SPLIT VIEW =================== */
-            <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0 overflow-hidden">
-              {/* SEBELAH KIRI (lg:col-span-7): RINCIAN TOPIK & LAMPIRAN */}
-              <div className="lg:col-span-7 xl:col-span-7 h-full overflow-y-auto p-6 sm:p-8 space-y-6 border-r border-slate-200/80 bg-white">
-                <div className="space-y-2">
-                  <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight leading-snug">
-                    {activeTopic.title}
-                  </h1>
-                  <p className="text-xs text-slate-400">
-                    Dibuat oleh <strong className="text-slate-700">{activeTopic.createdByName}</strong> • {formatDateTimeFull(activeTopic.createdAt)}
-                  </p>
+            /* =================== MODE LAYAR PENUH (Informasi Topik di KIRI) =================== */
+            <>
+              {/* Topbar tipis */}
+              <div className="h-12 px-4 sm:px-5 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0 bg-white">
+                <div className="flex items-center gap-2 text-xs text-slate-500 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setIsTopicFullScreen(false)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 hover:bg-slate-200/80 px-3 py-1 font-semibold text-slate-700 transition-colors cursor-pointer shrink-0"
+                  >
+                    <Minimize2 className="w-3.5 h-3.5" />
+                    <span>Kecilkan</span>
+                  </button>
+                  <span className="hidden sm:inline text-slate-300">/</span>
+                  <span className="hidden sm:inline font-semibold text-slate-600 truncate">Ruang Obrolan</span>
                 </div>
-
-                {/* Project Description (Kotak Rounded Soft - Gaya Gambar 1) */}
-                <div className="bg-slate-50/80 rounded-2xl p-5 border border-slate-100 space-y-2">
-                  <h3 className="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wider">
-                    Project Description
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">
-                    {activeTopic.longNotes || activeTopic.shortNotes || 'Tidak ada deskripsi rinci untuk topik diskusi ini.'}
-                  </p>
-                </div>
-
-                {/* Berkas & Tautan Lampiran (Attachments - Gaya Gambar 2) */}
-                {renderTopicAttachmentsSection()}
-
-                {/* Attributes Section (Gaya Gambar 2) */}
-                <div className="space-y-4 pt-4 border-t border-slate-100">
-                  <h3 className="text-sm font-bold text-slate-900">Attributes</h3>
-                  <div className="bg-slate-50/70 rounded-2xl p-4 sm:p-5 border border-slate-100">
-                    {renderTopicPropertiesTable()}
-                  </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowMobileTopicInfo((prev) => !prev)}
+                    className={`lg:hidden inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                      showMobileTopicInfo
+                        ? 'bg-[#1E3A8A]/10 text-[#1E3A8A]'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200/80'
+                    }`}
+                  >
+                    <span>Info Topik</span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                        showMobileTopicInfo ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      setIsAttachmentsExpanded(false);
+                    }}
+                    className="h-8 w-8 rounded-xl hover:bg-slate-100 text-slate-500 flex items-center justify-center transition-colors cursor-pointer"
+                    title="Tutup Panel"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
 
-              {/* SEBELAH KANAN (lg:col-span-5): ROOM CHATING */}
-              <div className="lg:col-span-5 xl:col-span-5 h-full flex flex-col bg-slate-50/40">
-                <div className="px-5 py-3.5 border-b border-slate-200/80 bg-white flex items-center justify-between shrink-0">
-                  <div className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                      <MessageSquare className="w-4 h-4" />
+              {/* 2 Kolom: KIRI Informasi Topik (4 kol, collapsible di mobile) | KANAN Hero + Diskusi/Lampiran (8 kol) */}
+              <div className="flex-1 flex flex-col lg:grid lg:grid-cols-12 min-h-0 overflow-hidden">
+                {/* SIDEBAR KIRI: Informasi Topik */}
+                <aside
+                  className={`${
+                    showMobileTopicInfo ? 'block' : 'hidden'
+                  } lg:block lg:col-span-4 border-b lg:border-b-0 lg:border-r border-slate-200/80 bg-slate-50/50 p-4 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto max-h-[42vh] lg:max-h-none shrink-0 text-xs`}
+                >
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    Informasi Topik
+                  </p>
+
+                  <div className="space-y-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-500">Status</span>
+                      {renderStatusPill()}
                     </div>
-                    <div>
-                      <h3 className="text-xs sm:text-sm font-bold text-slate-900 leading-tight">
-                        Ruang Obrolan & Riwayat Pesan
-                      </h3>
-                      <p className="text-[11px] text-slate-400">Diskusikan topik ini bersama tim secara langsung</p>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-500">Dibuat oleh</span>
+                      <span className="font-bold text-slate-800 truncate">{activeTopic.createdByName}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-500">Tanggal dibuat</span>
+                      <span className="font-bold text-slate-800">
+                        {formatIndonesianDateShort(activeTopic.createdAt)}
+                      </span>
                     </div>
                   </div>
-                  <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
-                    {activeTopic.comments?.length || 0} Pesan
-                  </span>
-                </div>
 
-                <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-3.5">
-                  {renderTopicCommentsStream()}
-                </div>
+                  <div className="border-t border-slate-200/70 pt-4">
+                    <div className="relative flex items-center justify-between mb-2.5">
+                      <span className="text-slate-500 font-semibold">
+                        Peserta ({activeTaggedUsers.length})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowTagTeammatesModal((prev) => !prev)}
+                        className="text-[11px] font-bold text-[#1E3A8A] hover:underline cursor-pointer"
+                      >
+                        + Undang
+                      </button>
+                      {showTagTeammatesModal && renderTeammatesPopover('right')}
+                    </div>
+                    {activeTaggedUsers.length === 0 ? (
+                      <p className="text-[11px] text-slate-400 italic">Belum ada peserta ditag</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {activeTaggedUsers.map((u) => (
+                          <button
+                            key={u.id}
+                            type="button"
+                            onClick={() => setShowTagTeammatesModal((prev) => !prev)}
+                            className="inline-flex items-center gap-1.5 rounded-full bg-white border border-slate-200 hover:border-slate-300 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors cursor-pointer"
+                            title={u.name}
+                          >
+                            {u.avatar ? (
+                              <img
+                                src={u.avatar}
+                                alt={u.name}
+                                className="h-4 w-4 rounded-full object-cover shrink-0"
+                              />
+                            ) : (
+                              <span
+                                className={`h-4 w-4 rounded-full text-white text-[9px] font-bold flex items-center justify-center shrink-0 ${getAvatarTone(
+                                  u.name
+                                )}`}
+                              >
+                                {u.name.charAt(0).toUpperCase()}
+                              </span>
+                            )}
+                            <span>{u.name.split(' ')[0]}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </aside>
 
-                {renderTopicCommentInput()}
+                {/* AREA UTAMA KANAN: Hero + Underline Tabs + Diskusi/Lampiran */}
+                <main className="flex-1 lg:col-span-8 flex flex-col min-h-0 overflow-hidden">
+                  <div className="px-6 sm:px-7 pt-5 border-b border-slate-200/80 bg-white shrink-0">
+                    <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug">
+                      {activeTopic.title}
+                    </h2>
+                    {(activeTopic.longNotes || activeTopic.shortNotes) && (
+                      <p className="mt-1.5 text-xs sm:text-sm text-slate-500 leading-relaxed whitespace-pre-wrap">
+                        {activeTopic.longNotes || activeTopic.shortNotes}
+                      </p>
+                    )}
+                    <div className="mt-4">{renderUnderlineTabs(true)}</div>
+                  </div>
+
+                  {activeModalTab === 'chat'
+                    ? renderTopicCommentsStream(true)
+                    : renderTopicAttachmentsPanel(true)}
+
+                  {activeModalTab === 'chat' && renderTopicCommentInput(true)}
+                </main>
               </div>
-            </div>
+            </>
           ) : (
-            /* =================== UNZOOMED NORMAL DRAWER VIEW =================== */
-            <div className="flex-1 flex flex-col min-h-0">
-              <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4 bg-slate-50/40">
-                {/* 1. Header Card (Gaya Gambar 1: Judul Besar + Metadata Tabel + Deskripsi) */}
-                <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-2xs space-y-4">
-                  <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-snug">
-                    {activeTopic.title}
-                  </h1>
-
-                  {/* Metadata Tabel Vertikal (Persis Gambar 1) */}
-                  {renderTopicPropertiesTable()}
-
-                  {/* Kotak Deskripsi (Persis Gambar 1) */}
-                  <div className="bg-slate-50/90 rounded-2xl p-4 border border-slate-100 space-y-1.5">
-                    <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                      Project Description
-                    </h3>
-                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed whitespace-pre-wrap font-normal">
-                      {activeTopic.longNotes || activeTopic.shortNotes || 'Tidak ada deskripsi rinci untuk topik diskusi ini.'}
-                    </p>
-                  </div>
-                </div>
-
-                {/* 2. Berkas & Tautan Lampiran (Attachments - Gaya Gambar 2) */}
-                <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-2xs space-y-3">
-                  {renderTopicAttachmentsSection()}
-                </div>
-
-                {/* 3. Ruang Obrolan & Komentar Tanggapan */}
-                <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-2xs space-y-3">
-                  <div className="flex items-center justify-between pb-1 border-b border-slate-100">
-                    <h3 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                      <MessageSquare className="w-4 h-4 text-blue-600" />
-                      <span>Ruang Obrolan & Riwayat Pesan</span>
-                    </h3>
-                    <span className="text-[11px] text-slate-400">{activeTopic.comments?.length || 0} Pesan</span>
-                  </div>
-                  {renderTopicCommentsStream()}
+            /* =================== MODE POP-UP (Drawer Kanan) =================== */
+            <>
+              {/* Topbar Pop-up: Status Pill kiri + Expand & Close kanan */}
+              <div className="px-5 pt-3.5 pb-2 flex items-center justify-between shrink-0 bg-white">
+                {renderStatusPill()}
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setIsTopicFullScreen(true)}
+                    className="h-8 w-8 rounded-xl hover:bg-slate-100 text-slate-500 flex items-center justify-center transition-colors cursor-pointer"
+                    title="Perbesar Layar Penuh"
+                  >
+                    <Maximize2 className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      setIsAttachmentsExpanded(false);
+                    }}
+                    className="h-8 w-8 rounded-xl hover:bg-slate-100 text-slate-500 flex items-center justify-center transition-colors cursor-pointer"
+                    title="Tutup Panel"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
 
-              {renderTopicCommentInput()}
-            </div>
+              {/* Hero + Underline Tabs + Avatar Peserta */}
+              <div className="px-5 pt-1 border-b border-slate-200/80 bg-white shrink-0">
+                <h3 className="text-base font-extrabold text-slate-900 leading-snug">
+                  {activeTopic.title}
+                </h3>
+                {(activeTopic.longNotes || activeTopic.shortNotes) && (
+                  <p className="mt-1 text-xs text-slate-500 leading-relaxed line-clamp-2">
+                    {activeTopic.longNotes || activeTopic.shortNotes}
+                  </p>
+                )}
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  {renderUnderlineTabs(false)}
+                  <div className="relative flex items-center -space-x-2.5 xs:-space-x-1.5 pb-2 shrink-0">
+                    {activeTaggedUsers.slice(0, 3).map((u) => (
+                      <button
+                        key={u.id}
+                        type="button"
+                        onClick={() => setShowTagTeammatesModal((prev) => !prev)}
+                        title={u.name}
+                        className="h-6 w-6 rounded-full overflow-hidden ring-2 ring-white cursor-pointer shrink-0"
+                      >
+                        {u.avatar ? (
+                          <img src={u.avatar} alt={u.name} className="w-full h-full object-cover" />
+                        ) : (
+                          <span
+                            className={`w-full h-full flex items-center justify-center text-[10px] font-bold text-white ${getAvatarTone(
+                              u.name
+                            )}`}
+                          >
+                            {u.name.charAt(0).toUpperCase()}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                    {activeTaggedUsers.length > 3 && (
+                      <button
+                        type="button"
+                        onClick={() => setShowTagTeammatesModal((prev) => !prev)}
+                        className="h-6 w-6 rounded-full bg-slate-200 text-slate-700 text-[9px] font-bold flex items-center justify-center ring-2 ring-white cursor-pointer shrink-0"
+                        title="Lihat semua peserta"
+                      >
+                        +{activeTaggedUsers.length - 3}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setShowTagTeammatesModal((prev) => !prev)}
+                      className={`h-6 w-6 rounded-full text-xs font-bold flex items-center justify-center ring-2 ring-white transition-colors cursor-pointer shrink-0 ${
+                        showTagTeammatesModal
+                          ? 'bg-[#1E3A8A] text-white'
+                          : 'bg-slate-100 hover:bg-slate-200 text-slate-500'
+                      }`}
+                      title="Kelola atau undang peserta"
+                    >
+                      +
+                    </button>
+                    {showTagTeammatesModal && renderTeammatesPopover('right')}
+                  </div>
+                </div>
+              </div>
+
+              {activeModalTab === 'chat'
+                ? renderTopicCommentsStream(false)
+                : renderTopicAttachmentsPanel(false)}
+
+              {activeModalTab === 'chat' && renderTopicCommentInput(false)}
+            </>
           )}
         </div>
       </div>
@@ -1250,117 +1588,6 @@ export function ChatTopicModal({
         subtitle={taggedMembersModalData.subtitle}
         members={taggedMembersModalData.members}
       />
-
-      {/* Modal Kelola / Tambah Tag Rekan Tim (Req 1) */}
-      {showTagTeammatesModal && activeTopic && (
-        <div
-          className="fixed inset-0 z-[140] flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs animate-in fade-in duration-200 font-sans"
-          onClick={() => setShowTagTeammatesModal(false)}
-        >
-          <div
-            className="relative bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200/90 overflow-hidden flex flex-col max-h-[85vh] animate-in zoom-in-95 duration-200"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header */}
-            <div className="px-6 py-4.5 border-b border-slate-100 flex items-center justify-between gap-3 bg-white">
-              <div>
-                <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
-                  <Users className="w-4 h-4 text-[#1E3A8A]" />
-                  <span>Kelola Rekan yang Ditag</span>
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5 truncate max-w-[280px]">
-                  Topik: &quot;{activeTopic.title}&quot;
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowTagTeammatesModal(false)}
-                className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full border border-slate-200 transition-colors cursor-pointer"
-                title="Tutup"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Search Input */}
-            <div className="px-6 pt-3 pb-2 border-b border-slate-100 bg-slate-50/50">
-              <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={tagSearchQuery}
-                  onChange={(e) => setTagSearchQuery(e.target.value)}
-                  placeholder="Cari nama atau departemen..."
-                  className="w-full pl-9 pr-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 outline-none focus:border-[#1E3A8A] transition-colors shadow-2xs"
-                />
-              </div>
-            </div>
-
-            {/* User List */}
-            <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-2 custom-scrollbar">
-              {tagFilteredUsers.length === 0 ? (
-                <div className="py-8 text-center text-slate-400 text-xs">
-                  Tidak ada rekan tim yang cocok.
-                </div>
-              ) : (
-                tagFilteredUsers.map((u) => {
-                  const isTagged = isUserActivelyTaggedInTopic(activeTopic, u, users || []);
-
-                  return (
-                    <div
-                      key={u.id}
-                      className="p-3 bg-white hover:bg-slate-50 rounded-2xl border border-slate-200/90 shadow-2xs flex items-center justify-between gap-3 transition-colors"
-                    >
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <img
-                          src={
-                            u.avatar ||
-                            `https://ui-avatars.com/api/?name=${encodeURIComponent(
-                              u.name
-                            )}&background=1E3A8A&color=ffffff&size=128&bold=true`
-                          }
-                          alt={u.name}
-                          className="w-9 h-9 rounded-xl object-cover border border-slate-200 shrink-0"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="font-bold text-xs text-slate-900 truncate">{u.name}</p>
-                          <p className="text-[11px] text-slate-400 truncate">
-                            {u.department || (u.role === 'ADMIN' ? 'Administrator' : 'Karyawan')}
-                          </p>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => handleToggleTagUser(u.id)}
-                        className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer shrink-0 border ${
-                          isTagged
-                            ? 'bg-blue-600 hover:bg-rose-600 text-white border-blue-600 hover:border-rose-600 shadow-2xs'
-                            : 'bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border-slate-200 hover:border-blue-300'
-                        }`}
-                        title={isTagged ? 'Klik untuk membatalkan tag' : 'Klik untuk tag rekan ini'}
-                      >
-                        {isTagged ? 'Ditag' : '+ Tag'}
-                      </button>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-
-            {/* Footer */}
-            <div className="px-6 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-end">
-              <button
-                type="button"
-                onClick={() => setShowTagTeammatesModal(false)}
-                className="px-4 py-2 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-xl text-xs transition-colors cursor-pointer"
-              >
-                Selesai
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 }

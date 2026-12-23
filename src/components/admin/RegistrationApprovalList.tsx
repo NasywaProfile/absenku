@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { UserCheck, Check, X } from 'lucide-react';
 import { User, UserRole } from '../../types/index.ts';
 import { EMPLOYMENT_TYPE_LABELS } from '../../lib/whatsapp-recap.ts';
+import { PillSelect } from '../common/PillSelect.tsx';
 
 interface RegistrationApprovalListProps {
   pendingUsers: User[];
@@ -59,7 +60,7 @@ export function RegistrationApprovalList({
       </div>
 
       {/* Grid persetujuan karyawan baru yang muat fit dalam 1 halaman */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 max-h-[calc(100vh-14rem)] overflow-y-auto custom-scrollbar pr-0.5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 max-h-[calc(100dvh-14rem)] overflow-y-auto custom-scrollbar pr-0.5">
         {pendingUsers.map((user) => {
           const currentChosenRole = selectedRoles[user.id] || user.role || 'EMPLOYEE';
 
@@ -94,15 +95,16 @@ export function RegistrationApprovalList({
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
                 <div className="flex items-center gap-1.5 shrink-0">
                   <span className="text-[11px] font-semibold text-slate-500">Halaman / Role:</span>
-                  <select
+                  <PillSelect<UserRole>
                     value={currentChosenRole}
-                    onChange={(e) => handleRoleChange(user.id, e.target.value as UserRole)}
-                    className="text-xs font-semibold bg-slate-50 border border-slate-200 text-slate-800 rounded-lg px-2 py-1 focus:outline-hidden focus:ring-1 focus:ring-indigo-600 cursor-pointer h-8"
-                  >
-                    <option value="EMPLOYEE">Karyawan</option>
-                    <option value="ADMIN">Admin</option>
-                    <option value="SUPER_ADMIN">Superadmin</option>
-                  </select>
+                    onChange={(role) => handleRoleChange(user.id, role)}
+                    label="Pilih peran akun"
+                    options={[
+                      { value: 'EMPLOYEE', label: 'Karyawan' },
+                      { value: 'ADMIN', label: 'Admin' },
+                      { value: 'SUPER_ADMIN', label: 'Superadmin' },
+                    ]}
+                  />
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0 ml-auto">

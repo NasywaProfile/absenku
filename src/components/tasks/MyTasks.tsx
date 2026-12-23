@@ -32,7 +32,7 @@ export function MyTasks({
   return (
     <div className="space-y-4 font-sans antialiased">
       {isSuperAdmin && (
-        <div className="bg-gradient-to-r from-[#1E3A8A] to-indigo-900 rounded-2xl p-4 text-white shadow-2xs flex items-center gap-3">
+        <div className="bg-[#1E3A8A] rounded-2xl p-4 text-white shadow-2xs flex items-center gap-3">
           <div className="p-2 rounded-xl bg-amber-400/20 text-amber-300 shrink-0 border border-amber-400/30">
             <ShieldCheck className="w-5 h-5" />
           </div>

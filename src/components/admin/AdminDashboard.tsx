@@ -11,6 +11,7 @@ import {
   X,
   ChevronRight,
   ChevronLeft,
+  ChevronDown,
   Search,
   ClipboardCopy,
   CalendarDays,
@@ -19,6 +20,8 @@ import {
   Smile,
   ListTodo,
   ClipboardList,
+  LayoutGrid,
+  List,
   Paperclip,
   Bold,
   Italic,
@@ -32,6 +35,7 @@ import {
   AlertCircle,
   Calendar,
   ArrowRight,
+  ArrowUpRight,
   MessageSquare,
   MapPin,
   ExternalLink,
@@ -40,7 +44,8 @@ import {
   Laptop,
 } from 'lucide-react';
 import { AttendanceRecord, LeaveRequest, OfficeConfig, User, UserRole, EmploymentType, TaskItem, TaskStatus, TaskPriority, getPriorityLabel, ChatTopic } from '../../types/index.ts';
-import { formatIndonesianDate, formatIndonesianDateShort, getCurrentDateString, calculateClockInPunctuality } from '../../lib/time-utils.ts';
+import { showAppToast } from '../leaderboard/PointNotifier.tsx';
+import { formatIndonesianDate, formatIndonesianDateShort, formatIndonesianDateLong, getCurrentDateString, calculateClockInPunctuality, getDeadlineMeta } from '../../lib/time-utils.ts';
 import { isChatTopicVisibleToUser } from '../../lib/chat-visibility.ts';
 import { TaskDetailModal } from '../tasks/TaskDetailModal.tsx';
 import {
@@ -59,6 +64,8 @@ import { SimpleProfileModal, SimpleProfileData } from '../common/SimpleProfileMo
 import { MediaPreviewModal, MediaPreviewData } from '../common/MediaPreviewModal.tsx';
 import { openAttachmentDirectly, openExternalLink, isImageFile } from '../../lib/open-media.ts';
 import { ChatTopicModal } from '../chat/ChatTopicModal.tsx';
+import { LeaderboardSummary } from '../leaderboard/LeaderboardSummary.tsx';
+import { ApiClient } from '../../lib/api-client.ts';
 import { DropdownMenu } from '../ui/dropdown-menu.tsx';
 import { isTaskCreatedByUser } from '../../lib/task-sync.ts';
 
@@ -164,9 +171,15 @@ export function AdminDashboard({
   const todayDateStr = getCurrentDateString();
   const [calendarDate, setCalendarDate] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState<string>(() => todayDateStr);
+  const [isEditingLateReason, setIsEditingLateReason] = useState(false);
+  const [editReasonText, setEditReasonText] = useState('');
+  const [isSavingLateReason, setIsSavingLateReason] = useState(false);
+
+  useEffect(() => {
+    setIsEditingLateReason(false);
+  }, [selectedDate]);
   const [logbookText, setLogbookText] = useState('');
   const [isExistingLog, setIsExistingLog] = useState(false);
-  const [savedSuccessMessage, setSavedSuccessMessage] = useState<string | null>(null);
   const [dataVersion, setDataVersion] = useState(0);
   const [mediaPreview, setMediaPreview] = useState<MediaPreviewData | null>(null);
 
@@ -238,7 +251,6 @@ export function AdminDashboard({
         setIsExistingLog(false);
       }
     }
-    setSavedSuccessMessage(null);
   }, [selectedDate, currentUser.id]);
 
   const handleSaveLogbook = () => {
@@ -282,10 +294,7 @@ export function AdminDashboard({
 
     setIsExistingLog(true);
     setDataVersion((v) => v + 1);
-    setSavedSuccessMessage('Logbook tersimpan di tanggal ini!');
-    setTimeout(() => {
-      setSavedSuccessMessage(null);
-    }, 3000);
+    showAppToast('Logbook tersimpan di tanggal ini!');
   };
 
   const handleDeleteLogbook = () => {
@@ -302,10 +311,7 @@ export function AdminDashboard({
         setLogbookText('');
         setIsExistingLog(false);
         setDataVersion((v) => v + 1);
-        setSavedSuccessMessage('Catatan logbook berhasil dihapus.');
-        setTimeout(() => {
-          setSavedSuccessMessage(null);
-        }, 3000);
+        showAppToast('Catatan logbook berhasil dihapus.');
         setConfirmModal((prev) => ({ ...prev, isOpen: false }));
       },
     });
@@ -330,11 +336,17 @@ export function AdminDashboard({
     }
   }, [propTasks]);
 
-  // Hanya menampilkan tugas yang mana admin/super admin ini bertindak sebagai PIC (createdBy)
-  const myCreatedTasks = useMemo(() => {
+  // Admin: hanya tugas yang ditugaskan kepadanya (sama dengan halaman Tugas Saya).
+  // Super Admin tidak menerima tugas pribadi, jadi melihat tugas tim yang dibuatnya.
+  const dashboardTasks = useMemo(() => {
     if (!Array.isArray(tasksState)) return [];
-    return tasksState.filter((t) => isTaskCreatedByUser(t, currentUser));
-  }, [tasksState, currentUser]);
+    if (isSuperAdmin) return tasksState.filter((t) => isTaskCreatedByUser(t, currentUser));
+    return tasksState.filter(
+      (t) =>
+        t.assignedTo === currentUser.id ||
+        Boolean(t.assignees?.some((a) => a.id === currentUser.id))
+    );
+  }, [tasksState, currentUser, isSuperAdmin]);
 
   const handleToggleTodays = (taskId: string) => {
     AppStorage.toggleTaskTodays(taskId);
@@ -581,39 +593,41 @@ export function AdminDashboard({
       {/* 1. TOP HEADER HERO (SESUAI FORMAT SAMBUTAN & TOOLBAR HARI INI) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-light text-slate-400 tracking-tight">
-            {getTimeGreeting()}, <span className="font-bold text-slate-900">{firstName}</span>
+          <h1 className="font-sans break-words text-2xl sm:text-4xl font-medium text-slate-500 tracking-tight">
+            {getTimeGreeting()}, <span className="font-extrabold text-[#1E3A8A]">{firstName}</span>
           </h1>
         </div>
-
-        {/* Quick Action Toolbar */}
-        <div className="flex items-center gap-2.5 flex-wrap">
-        </div>
       </div>
+
+      {/* Leaderboard Summary Strip (Khusus Admin Operasional — sama dengan Beranda Karyawan; Super Admin tidak ikut leaderboard) */}
+      {!isSuperAdmin && (
+        <LeaderboardSummary userId={currentUser.id} onOpen={() => onNavigateTab('leaderboard')} />
+      )}
 
       {/* 2. BARIS 1: 2-COLUMN EQUAL GRID (Sekilas Ruang Obrolan & Kalender Presensi) - 100% SAMA DENGAN BERANDA KARYAWAN */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
         
         {/* CARD 1: SEKILAS RUANG OBROLAN (Menggantikan To Do List) */}
-        <div className="bg-white rounded-[28px] border border-slate-200/90 p-6 shadow-xs flex flex-col justify-between h-full min-h-[480px] md:order-2">
+        <div className={`bg-white rounded-3xl p-4 sm:p-6 flex flex-col justify-between h-full md:min-h-[480px] ${isSuperAdmin ? 'order-2' : 'md:order-2'}`}>
           <div>
             {/* Header Ruang Obrolan */}
-            <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-slate-100 min-h-[44px]">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
+            <div className="flex items-center justify-between gap-2 pb-3.5 mb-4 border-b border-slate-100 min-h-[44px]">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
                   <MessageSquare className="w-4 h-4" />
                 </div>
-                <h2 className="text-base font-bold text-slate-900 tracking-tight">
+                <h2 className="text-lg xl:text-xl font-extrabold text-slate-900 tracking-tight whitespace-nowrap">
                   Ruang Obrolan
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigateTab('chat')}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E3A8A] hover:text-[#172554] bg-blue-50/80 hover:bg-blue-100/80 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E3A8A] hover:text-[#172554] bg-blue-50/80 hover:bg-blue-100/80 px-2.5 py-1 rounded-lg transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                 title="Buka Ruang Obrolan Lengkap"
+                aria-label="Lihat semua Ruang Obrolan"
               >
-                <span>Lihat Semua</span>
+                <span className="hidden xs:inline">Lihat Semua</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -629,7 +643,7 @@ export function AdminDashboard({
                   <p className="text-[11px] text-slate-400 mt-0.5">Mulai topik diskusi pertama bersama rekan kerja Anda.</p>
                 </div>
               ) : (
-                visibleChatTopics.slice(0, 3).map((topic) => {
+                visibleChatTopics.slice(0, 4).map((topic) => {
                   const commentsCount = topic.comments?.length || 0;
                   const latestComment = commentsCount > 0 ? topic.comments[commentsCount - 1] : null;
 
@@ -663,42 +677,56 @@ export function AdminDashboard({
                     }
                   })();
 
+                  const participantNames = Array.from(
+                    new Set(
+                      [
+                        topic.createdByName,
+                        ...(topic.comments || []).map((c) => c.userName),
+                      ].filter((name): name is string => Boolean(name && name.trim()))
+                    )
+                  );
+                  const visibleParticipants = participantNames.slice(0, 2);
+                  const avatarPalette = ['bg-[#1E3A8A]', 'bg-teal-600', 'bg-slate-600'];
+
                   return (
                     <div
                       key={topic.id}
                       onClick={() => setSelectedChatTopic(topic)}
-                      className="group p-3.5 rounded-2xl bg-slate-50/80 hover:bg-white border border-slate-200/70 hover:border-blue-200 hover:shadow-xs transition-all duration-200 cursor-pointer space-y-2"
+                      className="group p-4 rounded-2xl bg-white hover:bg-blue-50/30 border border-slate-200/80 hover:border-blue-200 shadow-2xs transition-all duration-200 cursor-pointer space-y-3"
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="text-xs font-bold text-slate-900 group-hover:text-[#1E3A8A] transition-colors line-clamp-1 flex-1">
+                      <div className="flex items-start justify-between gap-2.5">
+                        <h3 className="text-[13px] font-bold text-slate-900 group-hover:text-[#1E3A8A] transition-colors leading-snug line-clamp-2 flex-1">
                           {topic.title}
                         </h3>
-                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${statusBadge.classes}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dot}`} />
-                          {statusBadge.label}
+                        <span className="w-7 h-7 rounded-full bg-slate-100 group-hover:bg-[#1E3A8A] text-slate-500 group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
+                          <ArrowUpRight className="w-3.5 h-3.5" />
                         </span>
                       </div>
 
-                      {/* Cuplikan Pesan Terakhir atau Catatan */}
-                      <p className="text-[11px] text-slate-500 line-clamp-1 leading-relaxed">
-                        {latestComment ? (
-                          <>
-                            <span className="font-semibold text-slate-700">{latestComment.userName}: </span>
-                            {latestComment.notes}
-                          </>
-                        ) : (
-                          topic.shortNotes || 'Klik untuk membuka diskusi dan membalas...'
-                        )}
-                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center -space-x-1.5">
+                          {visibleParticipants.map((name, idx) => (
+                            <span
+                              key={`${topic.id}-av-${idx}`}
+                              title={name}
+                              className={`w-6 h-6 rounded-full ${avatarPalette[idx % avatarPalette.length]} text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white`}
+                            >
+                              {name.trim().charAt(0).toUpperCase()}
+                            </span>
+                          ))}
+                          {commentsCount > 0 && (
+                            <span
+                              title={`${commentsCount} balasan`}
+                              className="w-6 h-6 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold flex items-center justify-center ring-2 ring-white"
+                            >
+                              +{commentsCount}
+                            </span>
+                          )}
+                        </div>
 
-                      {/* Info Pembuat & Jumlah Komentar */}
-                      <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1 border-t border-slate-100/90">
-                        <span className="truncate">
-                          Oleh <span className="font-medium text-slate-600">{topic.createdByName}</span> • {topic.createdAt?.split(' ')[1] || topic.createdAt || 'Hari Ini'}
-                        </span>
-                        <span className="inline-flex items-center gap-1 font-semibold text-slate-500 shrink-0">
-                          <MessageSquare className="w-3 h-3 text-slate-400" />
-                          <span>{commentsCount} Balasan</span>
+                        <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${statusBadge.classes}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${statusBadge.dot}`} />
+                          {statusBadge.label}
                         </span>
                       </div>
                     </div>
@@ -714,7 +742,7 @@ export function AdminDashboard({
               <button
                 type="button"
                 onClick={() => onNavigateTab('chat')}
-                className="w-full py-3 px-4 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.98] text-white text-xs font-bold rounded-2xl shadow-xs border border-[#1E3A8A] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-3 px-4 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.99] text-white text-xs font-semibold rounded-full transition-colors flex items-center justify-center gap-2 cursor-pointer"
               >
                 <MessageSquare className="w-4 h-4 text-white" />
                 <span>Buka Ruang Obrolan Tim</span>
@@ -725,19 +753,20 @@ export function AdminDashboard({
         </div>
 
         {/* CARD 2: KALENDER PRESENSI DENGAN LOGBOOK INTEGRASI (Sama Persis dengan Presensi Sekarang) / KALENDER KERJA (SUPER ADMIN) */}
-        <div className="bg-white rounded-[28px] border border-slate-200/90 p-6 shadow-xs flex flex-col justify-between h-full md:order-1">
+        <div className={`bg-white rounded-3xl p-4 sm:p-6 flex flex-col justify-between h-full ${isSuperAdmin ? 'order-1' : 'md:order-1'}`}>
           <div>
             {/* Header Kalender */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-2 pb-3.5 mb-4 border-b border-slate-100 min-h-[44px]">
+            <div className="@container pb-3.5 mb-4 border-b border-slate-100">
+            <div className="flex flex-col @sm:flex-row @sm:items-center justify-between gap-2.5 @sm:gap-2 min-h-[44px]">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
                   <Calendar className="w-4 h-4" />
                 </div>
-                <h2 className="text-base font-bold text-slate-900 tracking-tight whitespace-nowrap">
+                <h2 className="text-xl font-extrabold text-slate-900 tracking-tight whitespace-nowrap">
                   {isSuperAdmin ? 'Kalender Kerja' : 'Kalender Presensi'}
                 </h2>
               </div>
-              <div className="flex items-center justify-between sm:justify-end gap-1 w-full sm:w-auto bg-slate-50/90 sm:bg-transparent border border-slate-200/70 sm:border-0 rounded-xl sm:rounded-none px-2 py-1 sm:p-0 shrink-0">
+              <div className="flex items-center justify-between @sm:justify-end gap-1 w-full @sm:w-auto bg-slate-50/90 @sm:bg-transparent border border-slate-200/70 @sm:border-0 rounded-xl @sm:rounded-none px-2 py-1 @sm:p-0 shrink-0">
                 <button
                   type="button"
                   onClick={handlePrevMonth}
@@ -759,12 +788,13 @@ export function AdminDashboard({
                 </button>
               </div>
             </div>
+            </div>
 
             {/* Minimalist Grid Calendar */}
             <div className="p-3 bg-slate-50/80 rounded-2xl border border-slate-100">
               <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase tracking-wider mb-2">
                 {['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map((d, i) => (
-                  <div key={i} className={i === 0 || i === 6 ? 'text-red-500 font-extrabold' : 'text-slate-400'}>
+                  <div key={i} className={i === 0 || i === 6 ? 'text-rose-400' : 'text-slate-400'}>
                     {d}
                   </div>
                 ))}
@@ -804,9 +834,10 @@ export function AdminDashboard({
 
                   // Tentukan warna background dan status tanggal secara dinamis sesuai kehadiran & perizinan
                   const statusLabel = dayCell.label;
-                  const bgClass = dayCell.bg;
-                  const borderClass = dayCell.isPlanned ? ` border-dashed` : dayCell.border;
-                  const textClass = dayCell.text;
+                  const isQuietWeekend = isWeekend && !hasAtt;
+                  const bgClass = isQuietWeekend ? 'bg-white' : dayCell.bg;
+                  const borderClass = isQuietWeekend ? 'border-slate-100' : dayCell.isPlanned ? ` border-dashed` : dayCell.border;
+                  const textClass = isQuietWeekend ? 'text-rose-400' : dayCell.text;
 
                   return (
                     <button
@@ -817,9 +848,9 @@ export function AdminDashboard({
                       className={`py-1.5 rounded-xl font-bold transition-all relative flex flex-col items-center justify-center cursor-pointer border ${bgClass} ${borderClass} ${textClass} ${
                         isSelected
                           ? isWeekend
-                            ? 'ring-2 ring-red-500 ring-offset-2 shadow-sm scale-105 z-10'
-                            : 'ring-2 ring-[#1E3A8A] ring-offset-2 shadow-sm scale-105 z-10'
-                          : 'hover:brightness-95 hover:scale-[1.02]'
+                            ? 'ring-2 ring-[#1E3A8A] ring-offset-2 z-10'
+                            : 'ring-2 ring-[#1E3A8A] ring-offset-2 z-10'
+                          : 'hover:brightness-95'
                       }`}
                     >
                       <span>{day}</span>
@@ -871,22 +902,16 @@ export function AdminDashboard({
                     position="top"
                     className="w-full"
                   >
-                    <button
-                      type="button"
-                      disabled
-                      className="w-full py-3 px-4 bg-slate-100 border border-slate-200 text-slate-400 text-xs font-bold rounded-2xl shadow-2xs flex items-center justify-center gap-2 cursor-not-allowed select-none opacity-80"
+                    <div
+                      className={`w-full rounded-2xl px-3.5 py-2.5 select-none ${
+                        selectedDateApprovedLeave?.category === 'SICK' ? 'bg-rose-50 text-rose-700' : 'bg-sky-50 text-sky-700'
+                      }`}
                     >
-                      {selectedDateApprovedLeave?.category === 'SICK' ? (
-                        <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
-                      ) : (
-                        <CalendarDays className="w-4 h-4 text-sky-500 shrink-0" />
-                      )}
-                      <span>
-                        {selectedDateApprovedLeave?.category === 'SICK'
-                          ? 'Izin Sakit Disetujui • Bebas Absen'
-                          : 'Izin / Cuti Disetujui • Bebas Absen'}
-                      </span>
-                    </button>
+                      <span className="block text-[10px] font-medium opacity-70 mb-0.5">Status</span>
+                      <b className="block text-sm font-extrabold leading-snug">
+                        OFF: {selectedDateApprovedLeave?.category === 'SICK' ? 'Sakit' : 'Cuti / Izin'}
+                      </b>
+                    </div>
                   </Tooltip>
                 ) : selectedRecord?.clockInTime ? (
                   (() => {
@@ -914,80 +939,231 @@ export function AdminDashboard({
                     const timeParts = rawTime.split(':');
                     const timeShort = timeParts.length >= 2 ? `${timeParts[0]}:${timeParts[1]}` : rawTime;
 
-                    const locationText = isWfh
-                      ? 'Rumah / WFH'
+                    const distanceLabel =
+                      selectedRecord.clockInDistanceMeter !== undefined && selectedRecord.clockInDistanceMeter !== null
+                        ? `${Math.round(selectedRecord.clockInDistanceMeter).toLocaleString('id-ID')}m`
+                        : null;
+
+                    const locationMain = isWfh
+                      ? 'WFH'
                       : isDinas
                       ? 'Dinas Luar'
                       : selectedRecord.clockInLocationStatus === 'OUT_OF_RANGE'
-                      ? `Di Luar Kantor (${selectedRecord.clockInDistanceMeter ? `${Math.round(selectedRecord.clockInDistanceMeter)}m` : 'Luar Radius'})`
+                      ? 'Luar Kantor'
                       : 'Di Kantor';
 
-                    let badgeIcon = <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />;
-                    let badgeBg = 'bg-emerald-100/90 text-emerald-800 border-emerald-300';
-                    let badgeText = 'Tepat Waktu';
-
-                    if (isLate) {
-                      badgeIcon = <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />;
-                      badgeBg = 'bg-amber-100/90 text-amber-800 border-amber-300';
-                      if (isWfh) {
-                        badgeText = lateMin > 0 ? `WFH • Terlambat ${formattedLate}` : 'WFH • Terlambat';
-                      } else if (isDinas) {
-                        badgeText = lateMin > 0 ? `Dinas • Terlambat ${formattedLate}` : 'Dinas • Terlambat';
-                      } else {
-                        badgeText = lateMin > 0 ? `Terlambat ${formattedLate}` : 'Terlambat';
-                      }
-                    } else if (isWfh) {
-                      badgeIcon = <CheckCircle2 className="w-3.5 h-3.5 text-indigo-600 shrink-0" />;
-                      badgeBg = 'bg-indigo-100/90 text-indigo-800 border-indigo-300';
-                      badgeText = 'WFH Tepat Waktu';
-                    } else if (isDinas) {
-                      badgeIcon = <CheckCircle2 className="w-3.5 h-3.5 text-purple-600 shrink-0" />;
-                      badgeBg = 'bg-purple-100/90 text-purple-800 border-purple-300';
-                      badgeText = 'Dinas Tepat Waktu';
-                    }
-
-                    const cardBgClass = isLate
-                      ? 'bg-amber-50/70 border-amber-200'
-                      : isWfh
-                      ? 'bg-indigo-50/70 border-indigo-200'
+                    const locationSub = isWfh
+                      ? 'Rumah'
                       : isDinas
-                      ? 'bg-purple-50/70 border-purple-200'
-                      : 'bg-emerald-50/70 border-emerald-200';
+                      ? 'Di Lokasi'
+                      : selectedRecord.clockInLocationStatus === 'OUT_OF_RANGE'
+                      ? distanceLabel || 'Luar Radius'
+                      : distanceLabel || 'Dalam Radius';
+
+                    const statusMain = isLate ? 'Terlambat' : 'Tepat Waktu';
+                    const statusSub = isLate
+                      ? lateMin > 0
+                        ? formattedLate
+                        : 'Lewat jam'
+                      : isWfh
+                      ? 'Mode WFH'
+                      : 'On-time';
+
+                    const statusBg = isLate
+                      ? 'bg-amber-50/60'
+                      : isWfh
+                      ? 'bg-[#E3EBFB]/55'
+                      : 'bg-emerald-50/60';
+                    const statusLabelClass = isLate
+                      ? 'text-amber-700/80'
+                      : isWfh
+                      ? 'text-[#1E3A8A]/80'
+                      : 'text-emerald-700/80';
+                    const statusDotClass = isLate
+                      ? 'bg-amber-500'
+                      : isWfh
+                      ? 'bg-[#1E3A8A]'
+                      : 'bg-emerald-500';
+                    const statusValueClass = isLate
+                      ? 'text-amber-900'
+                      : isWfh
+                      ? 'text-[#1E3A8A]'
+                      : 'text-emerald-900';
+                    const statusSubClass = isLate
+                      ? 'text-amber-700 font-bold'
+                      : isWfh
+                      ? 'text-[#1E3A8A]/80 font-semibold'
+                      : 'text-emerald-700 font-semibold';
 
                     return (
-                      <div className={`w-full py-2.5 px-3.5 sm:px-4 border rounded-2xl shadow-2xs transition-all ${cardBgClass}`}>
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
-                          {/* Sebelahan: Presensi Masuk & Lokasi */}
-                          <div className="min-w-0 text-left">
-                            <div className="flex items-center flex-wrap gap-1.5 sm:gap-2">
-                              <h4 className="font-bold text-xs sm:text-sm text-slate-900 tracking-tight">
-                                Presensi Masuk ({timeShort} WIB)
-                              </h4>
-                              <span className="text-slate-300 text-xs">•</span>
-                              <div className="flex items-center gap-1 text-[11px] sm:text-xs text-slate-600 font-medium">
-                                <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
-                                <span className="truncate">{locationText}</span>
+                      <div className="w-full text-left">
+                        <div className="rounded-2xl border border-slate-200/90 bg-white overflow-hidden">
+                          <div className="grid grid-cols-3 divide-x divide-slate-200/80">
+                            <div className="p-2.5 sm:p-3 min-w-0">
+                              <div className="flex items-center gap-1 text-[10px] sm:text-[11px] font-medium text-slate-400">
+                                <Clock className="w-3 h-3 shrink-0" />
+                                <span>Masuk</span>
                               </div>
+                              <p className="mt-1 text-sm sm:text-base font-extrabold tracking-tight text-slate-900 leading-none">
+                                {timeShort}
+                              </p>
+                              <p className="mt-1 text-[10px] sm:text-[11px] font-medium text-slate-400">WIB</p>
+                            </div>
+                            <div className="p-2.5 sm:p-3 min-w-0">
+                              <div className="flex items-center gap-1 text-[10px] sm:text-[11px] font-medium text-slate-400">
+                                <MapPin className="w-3 h-3 shrink-0" />
+                                <span>Lokasi</span>
+                              </div>
+                              <p className="mt-1 text-[11px] sm:text-xs font-extrabold text-slate-900 leading-tight truncate" title={locationMain}>
+                                {locationMain}
+                              </p>
+                              <p className="mt-1 text-[10px] sm:text-[11px] font-medium text-slate-400 truncate">
+                                {locationSub}
+                              </p>
+                            </div>
+                            <div className={`p-2.5 sm:p-3 min-w-0 ${statusBg}`}>
+                              <div className={`flex items-center gap-1 text-[10px] sm:text-[11px] font-medium ${statusLabelClass}`}>
+                                <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${statusDotClass}`} />
+                                <span>Status</span>
+                              </div>
+                              <p className={`mt-1 text-[11px] sm:text-xs font-extrabold leading-tight truncate ${statusValueClass}`}>
+                                {statusMain}
+                              </p>
+                              <p className={`mt-1 text-[10px] sm:text-[11px] truncate ${statusSubClass}`}>
+                                {statusSub}
+                              </p>
                             </div>
                           </div>
 
-                          {/* Kolom Kanan / Bawah pada mobile: Badge Status Keterlambatan / Tepat Waktu (Lebar penuh di mobile tanpa space kosong) */}
-                          <div className="w-full sm:w-auto self-stretch sm:self-center shrink-0">
-                            <div className={`flex sm:inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-bold border shadow-2xs w-full sm:w-auto text-center ${badgeBg}`}>
-                              {badgeIcon}
-                              <span>{badgeText}</span>
-                            </div>
-                          </div>
+                          {/* Seamless Dropdown Alasan Keterlambatan (Opsi 3 + Opsional Opsi 1) */}
+                          {isLate && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!isEditingLateReason) {
+                                    setEditReasonText(selectedRecord.notes || '');
+                                  }
+                                  setIsEditingLateReason((prev) => !prev);
+                                }}
+                                className="w-full border-t border-slate-100 bg-slate-50/70 hover:bg-slate-100/70 px-3.5 py-2.5 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                                  <span className="text-xs font-semibold text-slate-700 truncate">
+                                    {selectedRecord.notes
+                                      ? selectedRecord.notes
+                                      : 'Alasan keterlambatan'}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <span className="text-[11px] font-semibold text-slate-400">
+                                    {selectedRecord.notes ? 'Ubah' : 'Opsional'}
+                                  </span>
+                                  <ChevronDown
+                                    className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${
+                                      isEditingLateReason ? 'rotate-180' : ''
+                                    }`}
+                                  />
+                                </div>
+                              </button>
+
+                              {isEditingLateReason && (
+                                <div className="border-t border-slate-100 bg-white px-3.5 py-3 space-y-2.5 animate-in fade-in duration-150">
+                                  <textarea
+                                    rows={2}
+                                    value={editReasonText}
+                                    onChange={(e) => setEditReasonText(e.target.value)}
+                                    placeholder="Contoh: Terjebak macet di jalan, ban bocor, kendala teknis..."
+                                    className="w-full rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:border-[#1E3A8A] focus:ring-2 focus:ring-[#1E3A8A]/10 resize-none transition-all"
+                                  />
+                                  <div className="flex items-center justify-between gap-2">
+                                    <button
+                                      type="button"
+                                      disabled={isSavingLateReason || (!selectedRecord.notes && !editReasonText.trim())}
+                                      onClick={async () => {
+                                        setIsSavingLateReason(true);
+                                        const updated: AttendanceRecord = {
+                                          ...selectedRecord,
+                                          notes: undefined,
+                                        };
+                                        AppStorage.saveAttendanceRecord(updated);
+                                        try {
+                                          await ApiClient.clockIn({
+                                            id: updated.id,
+                                            user_id: updated.userId,
+                                            pengguna_id: updated.userId,
+                                            date: updated.date,
+                                            clock_in_time: updated.clockInTime,
+                                            clock_in_lat: updated.clockInLat,
+                                            clock_in_lng: updated.clockInLng,
+                                            clock_in_distance_meter: updated.clockInDistanceMeter,
+                                            clock_in_location_status: updated.clockInLocationStatus,
+                                            clock_in_status: updated.clockInStatus,
+                                            clock_in_late_minutes: updated.clockInLateMinutes,
+                                            work_mode: updated.workMode,
+                                            notes: '',
+                                          });
+                                        } catch (e) {
+                                          // Fallback offline
+                                        } finally {
+                                          setEditReasonText('');
+                                          setIsSavingLateReason(false);
+                                          setIsEditingLateReason(false);
+                                          if (onRefreshData) onRefreshData();
+                                          showAppToast('Alasan keterlambatan dihapus.');
+                                        }
+                                      }}
+                                      className="px-2 py-1 text-xs font-semibold text-rose-500 hover:text-rose-700 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                    >
+                                      Hapus
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isSavingLateReason}
+                                      onClick={async () => {
+                                        setIsSavingLateReason(true);
+                                        const trimmed = editReasonText.trim();
+                                        const updated: AttendanceRecord = {
+                                          ...selectedRecord,
+                                          notes: trimmed || undefined,
+                                        };
+                                        AppStorage.saveAttendanceRecord(updated);
+                                        try {
+                                          await ApiClient.clockIn({
+                                            id: updated.id,
+                                            user_id: updated.userId,
+                                            pengguna_id: updated.userId,
+                                            date: updated.date,
+                                            clock_in_time: updated.clockInTime,
+                                            clock_in_lat: updated.clockInLat,
+                                            clock_in_lng: updated.clockInLng,
+                                            clock_in_distance_meter: updated.clockInDistanceMeter,
+                                            clock_in_location_status: updated.clockInLocationStatus,
+                                            clock_in_status: updated.clockInStatus,
+                                            clock_in_late_minutes: updated.clockInLateMinutes,
+                                            work_mode: updated.workMode,
+                                            notes: trimmed,
+                                          });
+                                        } catch (e) {
+                                          // Fallback offline
+                                        } finally {
+                                          setIsSavingLateReason(false);
+                                          setIsEditingLateReason(false);
+                                          if (onRefreshData) onRefreshData();
+                                          showAppToast(trimmed ? 'Alasan keterlambatan tersimpan.' : 'Alasan keterlambatan dihapus.');
+                                        }
+                                      }}
+                                      className="rounded-full bg-[#1E3A8A] hover:bg-[#172554] px-3.5 py-1 text-xs font-bold text-white transition-colors cursor-pointer disabled:opacity-60"
+                                    >
+                                      {isSavingLateReason ? 'Menyimpan...' : 'Simpan'}
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+                            </>
+                          )}
                         </div>
-
-                        {selectedRecord.notes && (
-                          <div className="mt-2.5 pt-2 border-t border-slate-200/60 text-[11px] text-slate-600 flex items-start gap-1.5 text-left">
-                            <span className="font-semibold text-slate-700 shrink-0">
-                              {isLate ? 'Alasan Terlambat:' : 'Catatan Presensi:'}
-                            </span>
-                            <span className="text-slate-800 break-words font-medium">{selectedRecord.notes}</span>
-                          </div>
-                        )}
                       </div>
                     );
                   })()
@@ -1002,7 +1178,7 @@ export function AdminDashboard({
                           onNavigateTab('clock');
                         }
                       }}
-                      className="w-full py-3 px-4 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.98] text-white text-xs font-bold rounded-2xl shadow-sm border border-[#1E3A8A] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      className="w-full py-3 px-4 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.99] text-white text-xs font-semibold rounded-full transition-colors flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <Clock className="w-4 h-4 text-white" />
                       <span>Presensi Masuk Sekarang</span>
@@ -1055,17 +1231,16 @@ export function AdminDashboard({
               })()}
             </div>
           ) : (
-            <div className="pt-4 mt-4 border-t border-slate-100 space-y-2.5">
+            <div className="mt-4 rounded-3xl border border-slate-200 bg-slate-50/60 p-4 space-y-2.5">
               {/* Header Tanggal Terpilih */}
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-slate-800">
-                  Logbook {formatIndonesianDate(selectedDate)}
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <span className="block text-base font-extrabold text-slate-900 leading-tight">Logbook Harian</span>
+                <span className="block text-xs font-semibold text-slate-500 text-right">{formatIndonesianDateLong(selectedDate)}</span>
               </div>
 
               {/* Satu Text Box Simpel Saja */}
               <textarea
-                rows={3}
+                rows={4}
                 value={logbookText}
                 onChange={(e) => setLogbookText(e.target.value)}
                 disabled={isOffSelectedDate}
@@ -1074,19 +1249,13 @@ export function AdminDashboard({
                     ? `Status tanggal ini OFF (${selectedDateApprovedLeave?.category === 'SICK' ? 'Sakit' : 'Cuti / Izin'}) — Tidak perlu mengisi logbook.`
                     : "Tulis apa yang dikerjakan pada tanggal ini..."
                 }
-                className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-400 focus:bg-white transition-all resize-none shadow-2xs placeholder:text-slate-400 ${
-                  isOffSelectedDate ? 'opacity-60 cursor-not-allowed bg-slate-100 text-slate-500' : ''
+                className={`w-full p-3 bg-white border border-slate-200 rounded-2xl text-sm leading-relaxed text-slate-800 outline-hidden focus:ring-2 focus:ring-[#1E3A8A] resize-none placeholder:text-slate-400 ${
+                  isOffSelectedDate ? 'opacity-60 cursor-not-allowed text-slate-500 bg-slate-100' : ''
                 }`}
               />
 
               {/* Tombol Aksi Logbook: Sama Ukuran & Tanpa Space Kosong */}
               <div className="space-y-2 pt-1 w-full">
-                {savedSuccessMessage && (
-                  <div className="text-xs font-bold text-emerald-600 animate-fadeIn">
-                    {savedSuccessMessage}
-                  </div>
-                )}
-
                 {isOffSelectedDate ? (
                   <Tooltip
                     content={`Status tanggal ini OFF (${selectedDateApprovedLeave?.category === 'SICK' ? 'Sakit' : 'Cuti / Izin'}). Pengisian logbook dinonaktifkan.`}
@@ -1102,44 +1271,29 @@ export function AdminDashboard({
                       <span>Simpan Logbook Tidak Aktif (OFF)</span>
                     </button>
                   </Tooltip>
-                ) : isExistingLog ? (
-                  <div className="grid grid-cols-2 gap-2.5 w-full">
-                    <button
-                      type="button"
-                      onClick={handleDeleteLogbook}
-                      className="w-full py-2.5 px-3 bg-rose-50 hover:bg-rose-100 active:scale-[0.98] text-rose-700 text-xs font-bold rounded-xl border border-rose-200 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
-                    >
-                      <Trash2 className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                      <span className="truncate">Hapus Logbook</span>
-                    </button>
+                ) : (
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 text-xs font-semibold">
+                      {isExistingLog && (
+                        <button
+                          type="button"
+                          onClick={handleDeleteLogbook}
+                          className="text-rose-500 hover:text-rose-700 transition-colors cursor-pointer"
+                        >
+                          Hapus
+                        </button>
+                      )}
+                    </div>
                     <button
                       type="button"
                       onClick={handleSaveLogbook}
-                      className="w-full py-2.5 px-3 bg-blue-50 hover:bg-blue-100 active:scale-[0.98] text-[#1E3A8A] text-xs font-bold rounded-xl border border-blue-200 shadow-2xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="py-2.5 px-7 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.99] text-white text-xs font-bold rounded-full transition-all cursor-pointer"
                     >
-                      <Check className="w-4 h-4 text-[#1E3A8A] shrink-0" />
-                      <span className="truncate">Simpan Perubahan</span>
+                      Simpan
                     </button>
                   </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleSaveLogbook}
-                    className="w-full py-2.5 px-4 bg-blue-50 hover:bg-blue-100 active:scale-[0.98] text-[#1E3A8A] text-xs font-bold rounded-xl border border-blue-200 shadow-2xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Check className="w-4 h-4 text-[#1E3A8A] shrink-0" />
-                    <span>Simpan Logbook</span>
-                  </button>
                 )}
               </div>
-
-              {/* Pesan Sukses Ringkas */}
-              {savedSuccessMessage && (
-                <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold flex items-center gap-1.5 animate-fadeIn">
-                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                  <span>{savedSuccessMessage}</span>
-                </div>
-              )}
             </div>
           )}
         </div>
@@ -1147,31 +1301,31 @@ export function AdminDashboard({
       </div>
 
       {/* 2. TABEL OPERASIONAL: REKAP PRESENSI HARI INI & PERSETUJUAN PERIZINAN (Ukuran Tetap & Sempurna Simetris h-[450px]) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-1 items-stretch">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 pt-1 items-stretch">
         
-        {/* Kolom Kiri: Presensi Masuk Hari Ini */}
-        <div className="bg-white rounded-[28px] border border-slate-200/90 p-6 shadow-xs flex flex-col h-[450px]">
+        {/* Kolom Kiri: Presensi Masuk Hari Ini (Opsi 2) */}
+        <div className="bg-white rounded-3xl p-4 sm:p-6 flex flex-col max-h-[450px] lg:h-[450px]">
           <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-slate-100 shrink-0">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <div className="w-8 h-8 rounded-xl bg-blue-50 text-[#1E3A8A] flex items-center justify-center shrink-0 border border-blue-100/80">
+              <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
                 <UserCheck className="w-4 h-4" />
               </div>
-              <h3 className="font-bold text-sm sm:text-base text-slate-900 truncate">
-                Presensi Masuk Hari Ini ({todayAttendance.length})
+              <h3 className="text-sm xs:text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">
+                Presensi Masuk Hari Ini
               </h3>
             </div>
             <button
               type="button"
               onClick={() => onNavigateTab('history')}
               title="Lihat Rekap"
-              className="inline-flex items-center justify-center gap-1 p-2 sm:p-0 text-xs font-bold text-[#1E3A8A] hover:text-[#172554] bg-slate-50 sm:bg-transparent border border-slate-200 sm:border-0 rounded-xl sm:rounded-none transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1 px-3 py-1 rounded-full bg-blue-50 hover:bg-blue-100 text-xs font-bold text-[#1E3A8A] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
             >
               <span className="hidden sm:inline">Lihat Rekap</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-2.5 custom-scrollbar pt-3">
+          <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-2.5 custom-scrollbar pt-3.5">
             {todayAttendance.length === 0 ? (
               <div className="h-full min-h-[220px] flex flex-col items-center justify-center py-10 px-4 text-center text-slate-400 border border-dashed border-slate-200 rounded-2xl bg-slate-50/50 space-y-2">
                 <Clock className="w-8 h-8 mx-auto text-slate-300" />
@@ -1180,15 +1334,26 @@ export function AdminDashboard({
               </div>
             ) : (
               todayAttendance.map((rec) => {
+                const rawTime = (rec.clockInTime || '').replace(/\s*WIB/i, '').trim();
+                const timeParts = rawTime.split(':');
+                const timeShort = timeParts.length >= 2 ? `${timeParts[0]}:${timeParts[1]}` : rawTime;
+                const initials = (rec.userName || 'K')
+                  .trim()
+                  .split(/\s+/)
+                  .map((p) => p[0])
+                  .join('')
+                  .substring(0, 2)
+                  .toUpperCase();
+
                 return (
                   <div
                     key={rec.id}
                     onClick={() => setSelectedAttendanceDetail(rec)}
-                    className="p-3 sm:p-3.5 rounded-2xl border border-slate-200/80 bg-white shadow-2xs hover:border-slate-300 hover:shadow-xs transition-all text-xs flex items-center justify-between gap-3 cursor-pointer group/card"
+                    className="p-3.5 rounded-2xl bg-slate-50/70 hover:bg-blue-50/30 border border-slate-200/80 hover:border-blue-200 transition-all text-xs flex flex-wrap items-center justify-between gap-x-3 gap-y-2 cursor-pointer group/card"
                     title="Klik untuk melihat detail presensi masuk"
                   >
-                    {/* Kiri: Avatar + Nama Karyawan */}
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                    {/* Kiri: Avatar Inisial / Foto + Nama + Divisi & Jam Masuk */}
+                    <div className="flex items-center gap-3 min-w-0 flex-1 basis-28">
                       <div
                         className="shrink-0 cursor-pointer group/prof"
                         onClick={(e) => {
@@ -1197,21 +1362,30 @@ export function AdminDashboard({
                         }}
                         title="Lihat Foto Profil"
                       >
-                        <img
-                          src={rec.userAvatar}
-                          alt={rec.userName}
-                          className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl object-cover border border-slate-200 shrink-0 group-hover/prof:ring-2 group-hover/prof:ring-blue-300 transition-all"
-                        />
+                        {rec.userAvatar ? (
+                          <img
+                            src={rec.userAvatar}
+                            alt={rec.userName}
+                            className="w-10 h-10 rounded-xl object-cover border border-slate-200 shrink-0 group-hover/prof:ring-2 group-hover/prof:ring-blue-300 transition-all"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-xl bg-[#1E3A8A] text-white text-xs font-bold flex items-center justify-center shrink-0 group-hover/prof:ring-2 group-hover/prof:ring-blue-300 transition-all">
+                            {initials}
+                          </div>
+                        )}
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="font-bold text-slate-900 text-xs sm:text-sm truncate group-hover/card:text-[#1E3A8A] transition-colors leading-snug">
                           {rec.userName}
                         </p>
+                        <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                          <strong className="text-slate-700">{timeShort} WIB</strong> · {rec.department || 'Tim'}
+                        </p>
                       </div>
                     </div>
 
                     {/* Kanan: Badge Status Kehadiran Presisi Pas di Tengah Kartu */}
-                    <div className="shrink-0 my-auto self-center">
+                    <div className="shrink-0 my-auto ml-auto self-center">
                       {(() => {
                         const isRecWfh = rec.workMode === 'WFH' || rec.clockInLocationStatus === 'WFH_APPROVED';
                         const isRecDinas = rec.workMode === 'DINAS' || rec.clockInLocationStatus === 'DINAS_APPROVED' || (rec as any).workMode === 'BUSINESS_TRIP';
@@ -1265,8 +1439,9 @@ export function AdminDashboard({
 
                         return (
                           <span className={`px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold border inline-flex items-center gap-1.5 ${stClass}`}>
-                            {stIcon}
-                            <span>{stText}</span>
+                            <span className="hidden sm:inline-flex">{stIcon}</span>
+                            <span className="sm:hidden">{stText.replace(/Terlambat \((.+)\)/, 'Telat $1')}</span>
+                            <span className="hidden sm:inline">{stText}</span>
                           </span>
                         );
                       })()}
@@ -1278,29 +1453,29 @@ export function AdminDashboard({
           </div>
         </div>
 
-        {/* Kolom Kanan: Permohonan Perizinan Menunggu Approval (Ukuran Tetap h-[450px]) */}
-        <div className="bg-white rounded-[28px] border border-slate-200/90 p-6 shadow-xs flex flex-col h-[450px]">
+        {/* Kolom Kanan: Persetujuan Perizinan (Card A — Simetris Presensi Masuk, tanpa total hari) */}
+        <div className="bg-white rounded-3xl p-4 sm:p-6 flex flex-col max-h-[450px] lg:h-[450px]">
           <div className="flex items-center justify-between gap-2 pb-3.5 border-b border-slate-100 shrink-0">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <div className="w-8 h-8 rounded-xl bg-blue-50 text-[#1E3A8A] flex items-center justify-center shrink-0 border border-blue-100/80">
-                <FileCheck className="w-4 h-4 text-[#1E3A8A]" />
+              <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
+                <FileCheck className="w-4 h-4" />
               </div>
-              <h3 className="font-bold text-sm sm:text-base text-slate-900 truncate">
-                Persetujuan Perizinan ({pendingLeaves.length})
+              <h3 className="text-sm xs:text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">
+                Persetujuan Perizinan
               </h3>
             </div>
             <button
               type="button"
               onClick={() => onNavigateTab('leaves_approval')}
               title="Kelola Izin"
-              className="inline-flex items-center justify-center gap-1 p-2 sm:p-0 text-xs font-bold text-[#1E3A8A] hover:text-[#172554] bg-slate-50 sm:bg-transparent border border-slate-200 sm:border-0 rounded-xl sm:rounded-none transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1 px-3 py-1 rounded-full bg-blue-50 hover:bg-blue-100 text-xs font-bold text-[#1E3A8A] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
             >
               <span className="hidden sm:inline">Kelola Izin</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-2.5 custom-scrollbar pt-3">
+          <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-2.5 custom-scrollbar pt-3.5">
             {pendingLeaves.length === 0 ? (
               <div className="h-full min-h-[220px] flex flex-col items-center justify-center py-10 px-4 text-center text-slate-400 border border-dashed border-slate-200 rounded-2xl bg-slate-50/50 space-y-2">
                 <FileCheck className="w-8 h-8 mx-auto text-slate-300" />
@@ -1313,17 +1488,24 @@ export function AdminDashboard({
               pendingLeaves.map((leave) => {
                 const formattedDate =
                   leave.startDate === leave.endDate
-                    ? `${formatIndonesianDateShort(leave.startDate)} (${leave.totalDays} Hari)`
-                    : `${formatIndonesianDateShort(leave.startDate)} - ${formatIndonesianDateShort(leave.endDate)} (${leave.totalDays} Hari)`;
+                    ? formatIndonesianDateShort(leave.startDate)
+                    : `${formatIndonesianDateShort(leave.startDate)} – ${formatIndonesianDateShort(leave.endDate)}`;
+                const initials = (leave.userName || 'K')
+                  .trim()
+                  .split(/\s+/)
+                  .map((p) => p[0])
+                  .join('')
+                  .substring(0, 2)
+                  .toUpperCase();
 
                 return (
                   <div
                     key={leave.id}
                     onClick={() => setSelectedLeaveDetail(leave)}
-                    className="p-3.5 rounded-2xl border border-slate-200/80 bg-white shadow-2xs hover:border-slate-300 hover:shadow-xs transition-all text-xs flex items-center justify-between gap-3 min-h-[72px] cursor-pointer group/card"
-                    title="Klik untuk melihat detail permohonan perizinan"
+                    className="p-3.5 rounded-2xl bg-slate-50/70 hover:bg-blue-50/30 border border-slate-200/80 hover:border-blue-200 transition-all text-xs flex items-center justify-between gap-3 cursor-pointer group/card"
+                    title="Klik untuk meninjau detail permohonan perizinan"
                   >
-                    {/* Kiri: Avatar + Info Pemohon & Izin */}
+                    {/* Kiri: Avatar Inisial / Foto + Nama & Tanggal */}
                     <div className="flex items-center gap-3 min-w-0 flex-1">
                       <div
                         className="shrink-0 cursor-pointer group/prof"
@@ -1333,67 +1515,43 @@ export function AdminDashboard({
                         }}
                         title="Lihat Foto Profil"
                       >
-                        <img
-                          src={leave.userAvatar}
-                          alt={leave.userName}
-                          className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl object-cover border border-slate-200 shrink-0 group-hover/prof:ring-2 group-hover/prof:ring-blue-300 transition-all"
-                        />
+                        {leave.userAvatar ? (
+                          <img
+                            src={leave.userAvatar}
+                            alt={leave.userName}
+                            className="w-10 h-10 rounded-xl object-cover border border-slate-200 shrink-0 group-hover/prof:ring-2 group-hover/prof:ring-blue-300 transition-all"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-xl bg-[#1E3A8A] text-white text-xs font-bold flex items-center justify-center shrink-0 group-hover/prof:ring-2 group-hover/prof:ring-blue-300 transition-all">
+                            {initials}
+                          </div>
+                        )}
                       </div>
                       <div className="min-w-0 flex-1">
-                        {/* Baris 1: Nama Lengkap & Badge Kategori (WFH / Cuti / dll) di sebelah nama */}
-                        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-                          <p className="font-bold text-slate-900 text-xs sm:text-sm truncate group-hover/card:text-[#1E3A8A] transition-colors leading-snug">
-                            {leave.userName}
-                          </p>
-                          <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${
-                              categoryBadgeColors[leave.category]
-                            }`}
-                          >
-                            {categoryLabels[leave.category] || leave.category}
-                          </span>
-                        </div>
-                        {/* Baris 2: Tanggal & Lampiran (Sejajar di Bawah) */}
-                        <div className="flex items-center gap-2 text-xs text-slate-500 font-normal mt-1">
-                          <span className="font-medium text-slate-600 truncate">{formattedDate}</span>
+                        <p className="font-bold text-slate-900 text-xs sm:text-sm truncate group-hover/card:text-[#1E3A8A] transition-colors leading-snug">
+                          {leave.userName}
+                        </p>
+                        <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-0.5">
+                          <span className="xs:truncate">{formattedDate}</span>
                           {leave.attachmentName && (
-                            <span title={`Lampiran: ${leave.attachmentName}`} className="inline-flex items-center">
-                              <Paperclip className="w-3.5 h-3.5 text-[#1E3A8A] shrink-0" />
+                            <span title={`Lampiran: ${leave.attachmentName}`} className="inline-flex items-center shrink-0">
+                              <Paperclip className="w-3 h-3 text-[#1E3A8A]" />
                             </span>
                           )}
                         </div>
                       </div>
                     </div>
 
-                    {/* Kanan: Tombol Setuju & Tolak Icon Pastel Pas di Tengah Kartu */}
-                    <div className="flex items-center gap-1.5 shrink-0 my-auto self-center" onClick={(e) => e.stopPropagation()}>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onApproveLeave(leave.id);
-                        }}
-                        className="w-8 h-8 rounded-xl bg-[#DCFCE7] hover:bg-[#BBF7D0] text-[#15803D] border border-[#86EFAC] font-bold transition-all cursor-pointer flex items-center justify-center shadow-2xs active:scale-95"
-                        title="Setujui Permohonan"
+                    {/* Kanan: Badge Kategori + Chevron */}
+                    <div className="flex items-center gap-2 shrink-0 my-auto self-center">
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold border shrink-0 ${
+                          categoryBadgeColors[leave.category]
+                        }`}
                       >
-                        <Check className="w-4 h-4 stroke-[2.5]" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setRejectDialog({
-                            isOpen: true,
-                            leaveId: leave.id,
-                            userName: leave.userName,
-                            reason: '',
-                          });
-                        }}
-                        className="w-8 h-8 rounded-xl bg-[#FFE4E6] hover:bg-[#FECDD3] text-[#E11D48] border border-[#FDA4AF] font-bold transition-all cursor-pointer flex items-center justify-center active:scale-95 shadow-2xs"
-                        title="Tolak Permohonan"
-                      >
-                        <X className="w-4 h-4 stroke-[2.5]" />
-                      </button>
+                        {categoryLabels[leave.category] || leave.category}
+                      </span>
+                      <ChevronRight className="hidden sm:block w-4 h-4 text-slate-300 group-hover/card:text-[#1E3A8A] transition-colors shrink-0" />
                     </div>
                   </div>
                 );
@@ -1404,65 +1562,66 @@ export function AdminDashboard({
 
       </div>
 
-      {/* 3. CARD TUGAS SAYA & TIM (Desain Kartu & Tabel Detail) */}
-      <div className="bg-white rounded-[28px] border border-slate-200/90 p-6 shadow-xs space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
-          <div>
-            <div className="flex items-center gap-2">
-              <div className="p-1.5 rounded-xl bg-blue-50 border border-blue-100 text-[#1E3A8A]">
-                <ClipboardList className="w-4 h-4" />
-              </div>
-              <h2 className="text-base font-bold text-slate-900 tracking-tight">
-                Tugas Saya &amp; Tim
-              </h2>
+      {/* 3. CARD TUGAS SAYA (Admin) / TUGAS TIM (Super Admin) */}
+      <div className="bg-white rounded-3xl p-4 sm:p-6 space-y-5">
+        <div className="flex items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
+              <ClipboardList className="w-4 h-4" />
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Menampilkan 1 tugas terbaru dari tiap proses
-            </p>
+            <h2 className="text-base xs:text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">
+              {isSuperAdmin ? 'Tugas Tim' : 'Tugas Saya'}
+            </h2>
           </div>
 
-          <div className="flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2 w-full sm:w-auto shrink-0">
-            {/* View Switcher: Kartu Grid vs Tabel Detail */}
-            <div className="flex items-center p-1 bg-slate-100/80 rounded-xl border border-slate-200/80 text-xs font-semibold shrink-0">
+          <div className="flex items-center shrink-0">
+            {/* Unified Toolbar: Ikon Switcher + Lihat Semua */}
+            <div className="inline-flex items-center bg-slate-50 border border-slate-200/90 rounded-full p-1 shrink-0">
               <button
                 type="button"
                 onClick={() => setTaskViewMode('CARDS')}
-                className={`px-2.5 sm:px-3 py-1.5 rounded-lg whitespace-nowrap transition-all cursor-pointer ${
+                title="Tampilan Kartu"
+                aria-label="Tampilan Kartu"
+                className={`w-8 h-8 rounded-full flex items-center justify-center transition-all cursor-pointer ${
                   taskViewMode === 'CARDS'
-                    ? 'bg-white text-slate-900 shadow-2xs font-bold'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white text-[#1E3A8A] shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
-                Kartu Grid
+                <LayoutGrid className="w-4 h-4" />
               </button>
               <button
                 type="button"
                 onClick={() => setTaskViewMode('TABLE')}
-                className={`px-2.5 sm:px-3 py-1.5 rounded-lg whitespace-nowrap transition-all cursor-pointer ${
+                title="Tampilan Tabel"
+                aria-label="Tampilan Tabel"
+                className={`w-8 h-8 rounded-full flex items-center justify-center transition-all cursor-pointer ${
                   taskViewMode === 'TABLE'
-                    ? 'bg-white text-slate-900 shadow-2xs font-bold'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white text-[#1E3A8A] shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
-                Tabel Detail
+                <List className="w-4 h-4" />
+              </button>
+
+              <span className="hidden sm:block w-px h-4 bg-slate-200 mx-1.5" />
+
+              <button
+                type="button"
+                onClick={() => onNavigateTab(isSuperAdmin ? 'tasks_team' : 'tasks_my')}
+                title={isSuperAdmin ? 'Buka Tugas Tim' : 'Buka Tugas Saya'}
+                className="hidden sm:inline-flex items-center gap-1.5 pl-1.5 pr-3 py-1 text-xs font-bold text-[#1E3A8A] hover:text-[#172554] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <span>Lihat Semua</span>
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={() => onNavigateTab('tasks_my')}
-              title="Buka Tugas Saya"
-              className="inline-flex items-center justify-center gap-1.5 p-2 sm:px-3 sm:py-1.5 text-xs font-bold text-slate-700 hover:text-[#1E3A8A] bg-slate-50 border border-slate-200 rounded-xl transition-colors cursor-pointer shrink-0 ml-auto sm:ml-0"
-            >
-              <span className="hidden sm:inline">Buka Tugas Saya</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
           </div>
         </div>
 
         {/* TAMPILAN 1: 4 KOLOM PROSES (Hanya 1 Tugas Terbaru dari Tiap-Tiap Proses) */}
         {taskViewMode === 'CARDS' ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 items-start">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-3 xl:gap-5 items-start">
             {[
               {
                 id: 'TODO' as TaskStatus,
@@ -1485,7 +1644,7 @@ export function AdminDashboard({
                 headerStyle: 'bg-emerald-100 text-emerald-800 border-emerald-200 font-bold shadow-2xs',
               },
             ].map((col) => {
-              const allColumnTasks = myCreatedTasks.filter((t) => t.status === col.id);
+              const allColumnTasks = dashboardTasks.filter((t) => t.status === col.id);
               const sortedTasks = [...allColumnTasks].sort((a, b) => {
                 const dateA = a.updatedAt || a.createdAt || '';
                 const dateB = b.updatedAt || b.createdAt || '';
@@ -1513,17 +1672,24 @@ export function AdminDashboard({
                     ) : (
                       displayedTasks.map((task) => {
                         const isMyTask = task.assignedTo === currentUser.id || Boolean(task.assignees?.some((a) => a.id === currentUser.id));
-                        const isPIC = true; // Admin/Super Admin is always PIC
+                        const isPIC = isSuperAdmin; // Admin hanya pelaksana di sini; ACC/Revisi dilakukan di halaman Tugas Tim
 
-                        // Warna border kartu sesuai dengan warna border proses pengerjaan
-                        const cardProcessBorder =
-                          task.status === 'REVIEWED'
-                            ? 'border-emerald-300 hover:border-emerald-500 hover:shadow-emerald-500/10'
-                            : task.status === 'DONE'
-                            ? 'border-amber-400 hover:border-amber-500 hover:shadow-amber-500/15'
-                            : task.status === 'IN_PROGRESS'
-                            ? 'border-sky-300 hover:border-sky-500 hover:shadow-sky-500/10'
-                            : 'border-slate-300 hover:border-slate-400 hover:shadow-slate-500/5';
+                        const deadlineMeta = getDeadlineMeta(task.dueDate, task.status === 'REVIEWED');
+                        const isRevisedInProgress = task.status === 'IN_PROGRESS' && Boolean(task.reviewNotes);
+                        const avatarPalette = ['bg-[#1E3A8A]', 'bg-teal-600', 'bg-indigo-600'];
+
+                        // Variasi 2: Soft Tinted Border per Status (+ merah lembut saat Lewat Deadline / Revisi)
+                        const cardProcessBorder = deadlineMeta.isOverdue
+                          ? 'border-rose-300 bg-rose-50/20 hover:border-rose-400 hover:shadow-rose-500/10'
+                          : isRevisedInProgress
+                          ? 'border-rose-200 bg-white hover:border-rose-300 hover:shadow-rose-500/10'
+                          : task.status === 'REVIEWED'
+                          ? 'border-emerald-200 bg-white hover:border-emerald-300 hover:shadow-emerald-500/10'
+                          : task.status === 'DONE'
+                          ? 'border-amber-200 bg-white hover:border-amber-300 hover:shadow-amber-500/10'
+                          : task.status === 'IN_PROGRESS'
+                          ? 'border-blue-200 bg-white hover:border-blue-300 hover:shadow-blue-500/10'
+                          : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-slate-500/5';
 
                         return (
                           <div
@@ -1532,28 +1698,38 @@ export function AdminDashboard({
                               if (task.status === 'TODO') return;
                               setSelectedTaskForDetail(task);
                             }}
-                            className={`bg-white rounded-2xl p-5 border ${cardProcessBorder} shadow-2xs hover:shadow-md transition-all duration-200 ${
+                            className={`rounded-2xl p-4 sm:p-5 lg:p-3 xl:p-5 border ${cardProcessBorder} shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08)] hover:shadow-[0_10px_24px_-6px_rgba(15,23,42,0.12)] transition-all duration-200 ${
                               task.status === 'TODO' ? 'cursor-default' : 'cursor-pointer'
-                            } space-y-3.5 group`}
+                            } space-y-3 group`}
                           >
-                            {/* Baris Atas: Priority Badge & Button Hapus PIC */}
+                            {/* Baris Atas: Priority Badge, Revisi Badge & Ikon Sampah (khusus status Selesai) */}
                             <div className="flex items-center justify-between gap-2">
-                              <div>
+                              <div className="flex items-center gap-1.5 flex-wrap">
                                 {getPriorityBadge(task.priority)}
+                                {isRevisedInProgress && (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-600">
+                                    <RotateCcw className="w-3 h-3 stroke-[2.2]" />
+                                    Revisi
+                                  </span>
+                                )}
                               </div>
 
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  AppStorage.deleteTask(task.id);
-                                  setTasksState(AppStorage.getTasks());
-                                }}
-                                className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer transition-colors"
-                                title="Hapus Tugas"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
+                              {task.status === 'REVIEWED' && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    AppStorage.deleteTask(task.id);
+                                    setTasksState(AppStorage.getTasks());
+                                    if (onRefreshData) onRefreshData();
+                                  }}
+                                  className="w-7 h-7 rounded-full bg-rose-50 text-rose-500 hover:text-rose-700 hover:bg-rose-100 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                                  title="Hapus Tugas Selesai"
+                                  aria-label="Hapus Tugas Selesai"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                             </div>
 
                             {/* Judul Tugas */}
@@ -1568,23 +1744,19 @@ export function AdminDashboard({
                               </p>
                             )}
 
-                            {/* Banner Peringatan Revisi jika sedang IN_PROGRESS dan ada catatan perbaikan */}
-                            {task.status === 'IN_PROGRESS' && task.reviewNotes && (
-                              <div className="p-2.5 bg-rose-50 border border-rose-200/80 rounded-xl text-[11px] text-rose-800 space-y-1">
-                                <div className="flex items-center gap-1.5 font-bold text-rose-900">
-                                  <RotateCcw className="w-3 h-3 text-rose-600 shrink-0" />
-                                  <span>Perlu Revisi dari PIC:</span>
-                                </div>
-                                <p className="line-clamp-2 text-rose-700 italic font-medium leading-relaxed">
+                            {/* Catatan Revisi (Opsi 1: Garis Kutipan Tipis) */}
+                            {isRevisedInProgress && task.reviewNotes && (
+                              <div className="border-l-2 border-rose-400 pl-3 py-0.5">
+                                <p className="text-[11px] text-slate-600 line-clamp-2 leading-relaxed">
                                   "{task.reviewNotes}"
                                 </p>
                               </div>
                             )}
 
                             {/* Hairline Divider */}
-                            <div className="border-t border-slate-100 pt-2" />
+                            <div className={`border-t pt-2 ${deadlineMeta.isOverdue ? 'border-rose-100' : 'border-slate-100'}`} />
 
-                            {/* Footer: Overlapping Assignee Avatars (Kiri) & Deadline Date (Kanan) */}
+                            {/* Footer: Overlapping Assignee Avatars (Kiri) & Deadline Date berikon Kalender (Kanan) */}
                             <div className="flex items-center justify-between gap-2 text-xs">
                               {task.assignees && task.assignees.length > 0 ? (
                                 <div className="flex items-center -space-x-2">
@@ -1600,7 +1772,7 @@ export function AdminDashboard({
                                     ) : (
                                       <div
                                         key={idx}
-                                        className="w-7 h-7 rounded-full bg-amber-400 text-slate-900 border-2 border-white font-extrabold text-[10px] flex items-center justify-center shadow-2xs"
+                                        className={`w-7 h-7 rounded-full ${avatarPalette[idx % avatarPalette.length]} text-white border-2 border-white font-bold text-[10px] flex items-center justify-center shadow-2xs`}
                                         title={`Pelaksana: ${a.name}`}
                                       >
                                         {a.name.substring(0, 2).toUpperCase()}
@@ -1618,7 +1790,7 @@ export function AdminDashboard({
                                 </div>
                               ) : (
                                 <div className="flex items-center -space-x-2">
-                                  <div className="w-7 h-7 rounded-full bg-amber-400 text-slate-900 border-2 border-white font-extrabold text-[10px] flex items-center justify-center shadow-2xs" title={`Pelaksana: ${task.assignedName}`}>
+                                  <div className="w-7 h-7 rounded-full bg-[#1E3A8A] text-white border-2 border-white font-bold text-[10px] flex items-center justify-center shadow-2xs" title={`Pelaksana: ${task.assignedName}`}>
                                     {task.assignedName ? task.assignedName.substring(0, 2).toUpperCase() : 'AU'}
                                   </div>
                                   {task.assignedAvatar && (
@@ -1632,9 +1804,25 @@ export function AdminDashboard({
                                 </div>
                               )}
 
-                              <span className="text-xs text-slate-400 font-normal">
-                                {task.dueDate}
-                              </span>
+                              {deadlineMeta.isOverdue ? (
+                                <span
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10.5px] font-extrabold shrink-0 whitespace-nowrap"
+                                  title={`Melewati deadline ${deadlineMeta.overdueDays} hari (${task.dueDate})`}
+                                >
+                                  <AlertTriangle className="w-3 h-3 shrink-0" />
+                                  <span>Terlambat</span>
+                                </span>
+                              ) : (
+                                <span
+                                  className={`inline-flex items-center gap-1 text-[11px] font-semibold shrink-0 whitespace-nowrap ${
+                                    task.status === 'REVIEWED' ? 'text-slate-400' : 'text-slate-500'
+                                  }`}
+                                  title={`Deadline: ${task.dueDate}`}
+                                >
+                                  <Calendar className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                                  <span>{deadlineMeta.label}</span>
+                                </span>
+                              )}
                             </div>
 
                             {/* Tombol Aksi Sesuai Flow Penugasan */}
@@ -1647,14 +1835,14 @@ export function AdminDashboard({
                                     e.stopPropagation();
                                     handleUpdateTaskStatus(task.id, 'IN_PROGRESS');
                                   }}
-                                  className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold rounded-xl text-center transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
+                                  className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold rounded-full text-center transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
                                 >
                                   <span>Mulai Mengerjakan</span>
                                   <ArrowRight className="w-3.5 h-3.5" />
                                 </button>
                               )}
 
-                              {/* 2. IN_PROGRESS: Kirim Hasil Tugas (Jika tugas ini ditugaskan ke admin/karyawan saat ini) */}
+                              {/* 2. IN_PROGRESS: Kirim Hasil Tugas / Kirim Revisi */}
                               {task.status === 'IN_PROGRESS' && isMyTask && (
                                 <button
                                   type="button"
@@ -1662,28 +1850,32 @@ export function AdminDashboard({
                                     e.stopPropagation();
                                     setSelectedTaskForDetail(task);
                                   }}
-                                  className="w-full py-2 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-xl text-center transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
-                                  title="Buka Chat untuk Upload Bukti & Kirim Preview"
+                                  className={`w-full py-2 text-white font-bold rounded-full text-center transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs ${
+                                    isRevisedInProgress
+                                      ? 'bg-rose-600 hover:bg-rose-700'
+                                      : 'bg-[#1E3A8A] hover:bg-[#172554]'
+                                  }`}
+                                  title={isRevisedInProgress ? 'Buka Detail untuk Lihat Arahan Revisi & Kirim Revisi' : 'Buka Detail untuk Upload Bukti & Kirim Hasil'}
                                 >
                                   <Send className="w-3.5 h-3.5 text-white" />
-                                  <span>Kirim Hasil Tugas</span>
+                                  <span>{isRevisedInProgress ? 'Kirim Revisi' : 'Kirim Hasil Tugas'}</span>
                                 </button>
                               )}
 
                               {/* 3. PREVIEW (DONE): Otoritas PIC vs Karyawan */}
                               {task.status === 'DONE' && (
                                 isPIC ? (
-                                  <div className="grid grid-cols-2 gap-1.5 w-full">
+                                  <div className="grid grid-cols-2 gap-2 w-full">
                                     <button
                                       type="button"
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         handleUpdateTaskStatus(task.id, 'REVIEWED');
                                       }}
-                                      className="py-1.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300 font-bold rounded-xl text-center transition-all shadow-2xs cursor-pointer flex items-center justify-center gap-1"
+                                      className="py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-full text-xs text-center transition-all shadow-2xs cursor-pointer flex items-center justify-center gap-1.5"
                                       title="Setujui Hasil Kerja (ACC)"
                                     >
-                                      <Check className="w-3.5 h-3.5 text-emerald-700" />
+                                      <Check className="w-3.5 h-3.5 shrink-0" />
                                       <span>ACC</span>
                                     </button>
 
@@ -1693,10 +1885,10 @@ export function AdminDashboard({
                                         e.stopPropagation();
                                         setSelectedTaskForDetail(task);
                                       }}
-                                      className="py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold rounded-xl text-center transition-all cursor-pointer flex items-center justify-center gap-1"
+                                      className="py-2 border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold rounded-full text-xs text-center transition-all cursor-pointer flex items-center justify-center gap-1.5"
                                       title="Revisi"
                                     >
-                                      <MessageSquare className="w-3.5 h-3.5 text-amber-700" />
+                                      <RotateCcw className="w-3.5 h-3.5 shrink-0" />
                                       <span>Revisi</span>
                                     </button>
                                   </div>
@@ -1707,7 +1899,7 @@ export function AdminDashboard({
                                       e.stopPropagation();
                                       setSelectedTaskForDetail(task);
                                     }}
-                                    className="w-full py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold rounded-xl text-center text-xs flex items-center justify-center gap-1.5 border border-amber-200/90 cursor-pointer shadow-2xs"
+                                    className="w-full py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold rounded-full text-center text-xs flex items-center justify-center gap-1.5 border border-amber-200/90 cursor-pointer shadow-2xs"
                                     title="Menunggu Review PIC"
                                   >
                                     <Clock className="w-3.5 h-3.5 text-amber-600 animate-pulse" />
@@ -1724,7 +1916,7 @@ export function AdminDashboard({
                                     e.stopPropagation();
                                     setSelectedTaskForDetail(task);
                                   }}
-                                  className="w-full py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold rounded-xl text-center text-xs flex items-center justify-center gap-1.5 border border-emerald-200/90 cursor-pointer shadow-2xs"
+                                  className="w-full py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold rounded-full text-center text-xs flex items-center justify-center gap-1.5 border border-emerald-200/90 cursor-pointer shadow-2xs"
                                   title="Tugas Selesai"
                                 >
                                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
@@ -1756,7 +1948,7 @@ export function AdminDashboard({
           /* TAMPILAN 2: TABEL DETAIL (Sesuai Halaman Tugas Saya) */
           <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse min-w-[650px]">
+              <table className="w-full text-left text-xs border-collapse min-w-[650px] table-cards">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/80 text-slate-700 font-bold">
                     <th className="py-3 px-4 font-bold">Tugas</th>
@@ -1766,31 +1958,37 @@ export function AdminDashboard({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-medium">
-                  {myCreatedTasks.length === 0 ? (
+                  {dashboardTasks.length === 0 ? (
                     <tr>
                       <td colSpan={4} className="py-10 text-center text-slate-400 font-medium">
                         Tidak ada data tugas yang tersedia.
                       </td>
                     </tr>
                   ) : (
-                    myCreatedTasks.map((task) => {
-                      const stageLabel =
-                        task.status === 'TODO'
-                          ? 'Penugasan'
-                          : task.status === 'IN_PROGRESS'
-                          ? 'Dalam Proses'
-                          : task.status === 'DONE'
-                          ? 'Preview Tugas'
-                          : 'Selesai';
-
-                      const stageBadgeColor =
-                        task.status === 'REVIEWED'
-                          ? 'bg-emerald-600 text-white'
-                          : task.status === 'DONE'
-                          ? 'bg-amber-500 text-white'
-                          : task.status === 'IN_PROGRESS'
-                          ? 'bg-blue-600 text-white'
-                          : 'bg-slate-600 text-white';
+                    dashboardTasks.map((task) => {
+                      const normalizedStatus = String(task.status || 'TODO').trim().toUpperCase();
+                      const stageMeta =
+                        normalizedStatus === 'TODO'
+                          ? {
+                              label: 'Penugasan',
+                              color: 'bg-slate-100 text-slate-700 border border-slate-200',
+                            }
+                          : normalizedStatus === 'IN_PROGRESS'
+                          ? {
+                              label: 'Dalam Proses',
+                              color: 'bg-sky-100 text-sky-800 border border-sky-200',
+                            }
+                          : normalizedStatus === 'DONE'
+                          ? {
+                              label: 'Tinjauan Tugas',
+                              color: 'bg-amber-100 text-amber-800 border border-amber-200',
+                            }
+                          : {
+                              label: 'Selesai',
+                              color: 'bg-emerald-100 text-emerald-800 border border-emerald-200',
+                            };
+                      const stageLabel = stageMeta.label;
+                      const stageBadgeColor = stageMeta.color;
 
                       return (
                         <tr
@@ -1803,7 +2001,7 @@ export function AdminDashboard({
                             task.status === 'TODO' ? 'cursor-default' : 'cursor-pointer'
                           } group`}
                         >
-                          <td className="py-3.5 px-4 max-w-[280px]">
+                          <td className="cell-full py-3.5 px-4 max-w-[280px]">
                             <div className="font-bold text-slate-900 leading-snug group-hover:text-indigo-600 transition-colors">
                               {task.title}
                             </div>
@@ -1832,12 +2030,12 @@ export function AdminDashboard({
                               </span>
                             </div>
                           </td>
-                          <td className="py-3 px-3.5">
+                          <td className="cell-end py-3 px-3.5 whitespace-nowrap">
                             <span className={`inline-block text-[10px] font-bold px-2.5 py-1 rounded-full ${stageBadgeColor}`}>
                               {stageLabel}
                             </span>
                           </td>
-                          <td className="py-3 px-3.5 text-slate-700 text-xs whitespace-nowrap">
+                          <td className="cell-full cell-label py-3 px-3.5 text-slate-700 text-xs whitespace-nowrap" data-label="Tenggat Waktu">
                             {task.dueDate || '-'}
                           </td>
                         </tr>
@@ -1849,6 +2047,16 @@ export function AdminDashboard({
             </div>
           </div>
         )}
+
+        {/* Di ponsel, "Lihat Semua" pindah ke bawah kartu supaya judul dan tombol tampilan muat sebaris */}
+        <button
+          type="button"
+          onClick={() => onNavigateTab(isSuperAdmin ? 'tasks_team' : 'tasks_my')}
+          className="sm:hidden w-full min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-50 border border-slate-200/90 text-xs font-bold text-[#1E3A8A] active:bg-slate-100 transition-colors cursor-pointer"
+        >
+          <span>Lihat Semua</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
       </div>
 
       {/* Detail View Karyawan Drawer */}
@@ -1881,7 +2089,7 @@ export function AdminDashboard({
             className={`relative z-10 bg-white shadow-2xl flex flex-col min-h-0 overflow-hidden transition-all duration-300 font-sans ${
               isRejectModalFullScreen
                 ? 'w-full h-full max-w-none max-h-none rounded-none border-0'
-                : 'w-full max-w-sm sm:max-w-md h-full max-h-[calc(100vh-1.25rem)] sm:max-h-[calc(100vh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
+                : 'w-full max-w-md sm:max-w-lg h-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
             }`}
           >
             <div className="px-6 py-5 border-b border-slate-100 bg-white flex items-center justify-between gap-3 shrink-0">
@@ -1938,7 +2146,7 @@ export function AdminDashboard({
                   onRejectLeave(rejectDialog.leaveId, rejectDialog.reason || 'Ditolak');
                   setRejectDialog({ isOpen: false, leaveId: '', userName: '', reason: '' });
                 }}
-                className="px-6 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-xl text-xs shadow-xs cursor-pointer active:scale-95 transition-all"
+                className="px-6 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-full text-xs shadow-xs cursor-pointer active:scale-95 transition-all"
               >
                 Tolak Izin
               </button>
@@ -1957,519 +2165,529 @@ export function AdminDashboard({
         />
       )}
 
-      {/* MODAL RINCIAN PRESENSI MASUK HARI INI */}
-      {selectedAttendanceDetail && (
-        <div
-          className={`fixed inset-0 z-50 flex animate-in fade-in duration-200 ${
-            isAttendanceModalFullScreen
-              ? 'items-center justify-center p-0'
-              : 'justify-end items-center p-2.5 sm:p-4 md:p-5'
-          }`}
-        >
+      {/* MODAL RINCIAN PRESENSI MASUK HARI INI (Opsi R1: Two-Tone Drawer #F5F7FB, Ukuran Seragam) */}
+      {selectedAttendanceDetail && (() => {
+        const leavesList = AppStorage.getLeaveRequests();
+        const approvedLeave = getApprovedLeaveForDate(
+          leavesList,
+          { id: selectedAttendanceDetail.userId, name: selectedAttendanceDetail.userName },
+          selectedAttendanceDetail.date
+        );
+        const isSick = approvedLeave?.category === 'SICK';
+        const isLeave = approvedLeave?.category === 'LEAVE';
+        const isOff = isSick || isLeave;
+
+        const isWfh = !isOff && (selectedAttendanceDetail.workMode === 'WFH' || selectedAttendanceDetail.clockInLocationStatus === 'WFH_APPROVED' || approvedLeave?.category === 'WFH');
+        const isDinas = !isOff && (selectedAttendanceDetail.workMode === 'DINAS' || selectedAttendanceDetail.clockInLocationStatus === 'DINAS_APPROVED' || approvedLeave?.category === 'BUSINESS_TRIP');
+        const isLate = !isOff && selectedAttendanceDetail.clockInStatus === 'LATE';
+        const lateMin = selectedAttendanceDetail.clockInLateMinutes || 0;
+
+        let formattedLate = `${lateMin}m`;
+        if (lateMin >= 60) {
+          const hours = Math.floor(lateMin / 60);
+          const mins = lateMin % 60;
+          formattedLate = mins > 0 ? `${hours}j ${mins}m` : `${hours}j`;
+        }
+
+        const rawTime = (selectedAttendanceDetail.clockInTime || '').replace(/\s*WIB/i, '').trim();
+        const timeParts = rawTime.split(':');
+        const timeShort = timeParts.length >= 2 ? `${timeParts[0]}:${timeParts[1]}` : rawTime;
+
+        const initials = (selectedAttendanceDetail.userName || 'K')
+          .trim()
+          .split(/\s+/)
+          .map((p) => p[0])
+          .join('')
+          .substring(0, 2)
+          .toUpperCase();
+
+        const distanceLabel =
+          selectedAttendanceDetail.clockInDistanceMeter > 0
+            ? `${Math.round(selectedAttendanceDetail.clockInDistanceMeter).toLocaleString('id-ID')} m`
+            : null;
+
+        const statusPill = isSick
+          ? { label: 'Sakit', cls: 'bg-rose-50 text-rose-700 border-rose-200/80', dot: 'bg-rose-500' }
+          : isLeave
+          ? { label: 'Cuti / Izin', cls: 'bg-sky-50 text-sky-700 border-sky-200/80', dot: 'bg-sky-500' }
+          : isLate
+          ? { label: 'Terlambat', cls: 'bg-amber-50 text-amber-700 border-amber-200/80', dot: 'bg-amber-500' }
+          : { label: 'Tepat Waktu', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200/80', dot: 'bg-emerald-500' };
+
+        const locBadge = isOff
+          ? null
+          : isWfh
+          ? { label: 'WFH', cls: 'bg-blue-50 text-[#1E3A8A] border-blue-200/80' }
+          : isDinas
+          ? { label: 'Dinas Luar', cls: 'bg-purple-50 text-purple-700 border-purple-200/80' }
+          : selectedAttendanceDetail.clockInLocationStatus === 'IN_OFFICE'
+          ? { label: 'Di Kantor', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200/80' }
+          : { label: 'Luar Kantor', cls: 'bg-rose-50 text-rose-600 border-rose-200/80' };
+
+        const locationMain = isOff
+          ? 'Bebas Presensi'
+          : isWfh
+          ? 'Rumah / WFH'
+          : isDinas
+          ? 'Dinas Luar'
+          : selectedAttendanceDetail.clockInLocationStatus === 'IN_OFFICE'
+          ? 'Dalam Radius'
+          : 'Luar Radius';
+
+        const locationSub = isOff
+          ? 'OFF'
+          : distanceLabel || (selectedAttendanceDetail.clockInLocationStatus === 'IN_OFFICE' ? 'Area Kantor' : 'Di Lokasi');
+
+        const statusMain = isSick
+          ? 'Sakit'
+          : isLeave
+          ? 'Cuti / Izin'
+          : isLate
+          ? 'Terlambat'
+          : 'Tepat Waktu';
+
+        const statusSub = isOff
+          ? 'Disetujui'
+          : isLate
+          ? lateMin > 0
+            ? formattedLate
+            : 'Lewat jam'
+          : isWfh
+          ? 'Mode WFH'
+          : 'On-time';
+
+        const statusBg = isOff
+          ? 'bg-sky-50/60'
+          : isLate
+          ? 'bg-amber-50/60'
+          : 'bg-emerald-50/60';
+        const statusLabelCls = isOff
+          ? 'text-sky-700/80'
+          : isLate
+          ? 'text-amber-700/80'
+          : 'text-emerald-700/80';
+        const statusValCls = isOff
+          ? 'text-sky-900'
+          : isLate
+          ? 'text-amber-900'
+          : 'text-emerald-900';
+        const statusSubCls = isOff
+          ? 'text-sky-700'
+          : isLate
+          ? 'text-amber-700 font-bold'
+          : 'text-emerald-700 font-semibold';
+
+        const staffLog = AppStorage.getDailyTasks().find(
+          (t) =>
+            (t.userId === selectedAttendanceDetail.userId ||
+              t.userName.toLowerCase() === selectedAttendanceDetail.userName.toLowerCase()) &&
+            t.date === selectedAttendanceDetail.date
+        );
+        const dailyTasksList: string[] =
+          staffLog?.tasks && staffLog.tasks.length > 0
+            ? staffLog.tasks
+            : selectedAttendanceDetail.tasksDoneSummary && selectedAttendanceDetail.tasksDoneSummary.length > 0
+            ? selectedAttendanceDetail.tasksDoneSummary
+            : [];
+
+        return (
           <div
-            className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs transition-opacity cursor-pointer"
-            onClick={() => setSelectedAttendanceDetail(null)}
-          />
-          <div
-            className={`relative z-10 bg-white shadow-2xl flex flex-col min-h-0 overflow-hidden transition-all duration-300 font-sans ${
+            className={`fixed inset-0 z-50 flex animate-in fade-in duration-200 ${
               isAttendanceModalFullScreen
-                ? 'w-full h-full max-w-none max-h-none rounded-none border-0'
-                : 'w-full max-w-xl max-h-[92vh] rounded-[28px] border border-slate-200/90 animate-in slide-in-from-right duration-200'
+                ? 'items-center justify-center p-0'
+                : 'justify-end items-center p-2.5 sm:p-4 md:p-5'
             }`}
           >
-            {/* Modal Header */}
-            <div className="px-5 sm:px-6 py-4 border-b border-slate-100 bg-white flex items-center justify-between gap-3 shrink-0">
-              {/* Tombol Maximize di pojok kiri atas (menggantikan icon user) */}
-              <div className="w-9 shrink-0 flex items-center justify-start">
-                <button
-                  type="button"
-                  onClick={() => setIsAttendanceModalFullScreen(!isAttendanceModalFullScreen)}
-                  className="p-1.5 sm:p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl border border-slate-200/80 transition-colors cursor-pointer shrink-0 mt-0.5"
-                  title={isAttendanceModalFullScreen ? "Perkecil Tampilan" : "Perbesar Layar Penuh"}
-                >
-                  {isAttendanceModalFullScreen ? (
-                    <Minimize2 className="w-4 h-4 text-slate-600" />
-                  ) : (
-                    <Maximize2 className="w-4 h-4 text-slate-600" />
+            <div
+              className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs transition-opacity cursor-pointer"
+              onClick={() => setSelectedAttendanceDetail(null)}
+            />
+            <div
+              className={`relative z-10 bg-[#F5F7FB] shadow-2xl flex flex-col min-h-0 overflow-hidden transition-all duration-300 font-sans ${
+                isAttendanceModalFullScreen
+                  ? 'w-full h-full max-w-none max-h-none rounded-none border-0'
+                  : 'w-full max-w-md sm:max-w-lg h-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
+              }`}
+            >
+              {/* Top Bar (Opsi R1: Status + Lokasi Pill di kiri, Expand & Close di kanan) */}
+              <div className="px-5 py-3.5 bg-white border-b border-slate-100 flex items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                  <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-semibold ${statusPill.cls}`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${statusPill.dot}`} />
+                    <span>{statusPill.label}</span>
+                  </span>
+                  {locBadge && (
+                    <span className={`inline-flex items-center px-2.5 py-1 rounded-full border text-xs font-semibold ${locBadge.cls}`}>
+                      {locBadge.label}
+                    </span>
                   )}
-                </button>
-              </div>
+                </div>
 
-              {/* Judul & Subjudul diposisikan di tengah persis */}
-              <div className="flex-1 min-w-0 text-center px-1 sm:px-3 space-y-0.5 flex flex-col items-center justify-center pt-0.5">
-                <h3 className="font-bold text-slate-900 text-base sm:text-lg tracking-tight truncate leading-snug">
-                  Rincian Presensi Masuk
-                </h3>
-                <p className="text-xs text-slate-500 font-medium leading-normal truncate">
-                  Detail catatan presensi masuk staf hari ini
-                </p>
-              </div>
-
-              {/* Tombol Tutup X di pojok kanan atas */}
-              <div className="w-9 shrink-0 flex items-center justify-end">
-                <button
-                  type="button"
-                  onClick={() => setSelectedAttendanceDetail(null)}
-                  className="p-1.5 sm:p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full border border-slate-200 transition-colors cursor-pointer shrink-0 mt-0.5"
-                  title="Tutup"
-                >
-                  <X className="w-4 h-4 sm:w-5 sm:h-5 text-slate-600" />
-                </button>
-              </div>
-            </div>
-
-            {/* Modal Content */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-4 text-xs sm:text-sm">
-              {/* Profil Karyawan Card (Tulisan Lihat Profil Dihapus) */}
-              <div
-                className="p-3.5 bg-slate-50 hover:bg-blue-50/50 rounded-2xl border border-slate-200 flex items-center justify-between gap-3 cursor-pointer group transition-colors"
-                onClick={() => setSimpleProfilePopup({ name: selectedAttendanceDetail.userName, avatar: selectedAttendanceDetail.userAvatar })}
-                title="Klik untuk melihat foto profil"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <img
-                    src={selectedAttendanceDetail.userAvatar}
-                    alt={selectedAttendanceDetail.userName}
-                    className="w-12 h-12 rounded-xl object-cover border border-slate-200 group-hover:scale-105 transition-transform shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <p className="font-bold text-slate-900 text-sm group-hover:text-[#1E3A8A] transition-colors truncate">
-                      {selectedAttendanceDetail.userName}
-                    </p>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {selectedAttendanceDetail.department || 'Divisi Tim'} &bull; {EMPLOYMENT_TYPE_LABELS[selectedAttendanceDetail.employmentType] || selectedAttendanceDetail.employmentType || 'Karyawan'}
-                    </p>
-                  </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setIsAttendanceModalFullScreen(!isAttendanceModalFullScreen)}
+                    className="w-8 h-8 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer"
+                    title={isAttendanceModalFullScreen ? 'Perkecil Tampilan' : 'Perbesar Layar Penuh'}
+                  >
+                    {isAttendanceModalFullScreen ? (
+                      <Minimize2 className="w-4 h-4" />
+                    ) : (
+                      <Maximize2 className="w-4 h-4" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedAttendanceDetail(null)}
+                    className="w-8 h-8 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer"
+                    title="Tutup"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
 
-              {/* Grid Status, Waktu, & Lokasi (Sinkron dengan Izin/Sakit/Cuti & Presensi Edit) */}
-              {(() => {
-                const leaves = AppStorage.getLeaveRequests();
-                const approvedLeave = getApprovedLeaveForDate(
-                  leaves,
-                  { id: selectedAttendanceDetail.userId, name: selectedAttendanceDetail.userName },
-                  selectedAttendanceDetail.date
-                );
-                const isSick = approvedLeave?.category === 'SICK';
-                const isLeave = approvedLeave?.category === 'LEAVE';
-                const isOff = isSick || isLeave;
-
-                const isWfh = !isOff && (selectedAttendanceDetail.workMode === 'WFH' || selectedAttendanceDetail.clockInLocationStatus === 'WFH_APPROVED' || approvedLeave?.category === 'WFH');
-                const isDinas = !isOff && (selectedAttendanceDetail.workMode === 'DINAS' || selectedAttendanceDetail.clockInLocationStatus === 'DINAS_APPROVED' || approvedLeave?.category === 'BUSINESS_TRIP');
-                const isLate = !isOff && selectedAttendanceDetail.clockInStatus === 'LATE';
-                const lateMin = selectedAttendanceDetail.clockInLateMinutes || 0;
-
-                return (
-                  <>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Jam Presensi Masuk</span>
-                        <p className="font-bold text-slate-900 text-sm">
-                          {isOff ? 'Bebas Presensi (OFF)' : `${selectedAttendanceDetail.clockInTime} WIB`}
+              {/* Body Two-Tone (#F5F7FB + Kartu Putih Mengambang) */}
+              <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar">
+                <div className={`${isAttendanceModalFullScreen ? 'max-w-2xl mx-auto p-6 sm:p-8' : 'p-4'} space-y-3.5`}>
+                  {/* Kartu 1: Profil + Strip 3 Kolom */}
+                  <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.06)] space-y-4">
+                    <div
+                      className="flex items-center gap-3 cursor-pointer group"
+                      onClick={() => setSimpleProfilePopup({ name: selectedAttendanceDetail.userName, avatar: selectedAttendanceDetail.userAvatar })}
+                      title="Klik untuk melihat foto profil"
+                    >
+                      {selectedAttendanceDetail.userAvatar ? (
+                        <img
+                          src={selectedAttendanceDetail.userAvatar}
+                          alt={selectedAttendanceDetail.userName}
+                          className="w-11 h-11 rounded-2xl object-cover border border-slate-200 shrink-0 group-hover:ring-2 group-hover:ring-blue-200 transition-all"
+                        />
+                      ) : (
+                        <div className="w-11 h-11 rounded-2xl bg-[#1E3A8A] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                          {initials}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-sm sm:text-base font-extrabold text-slate-900 group-hover:text-[#1E3A8A] transition-colors truncate">
+                          {selectedAttendanceDetail.userName}
                         </p>
-                        <p className="text-[11px] text-slate-500">{formatIndonesianDate(selectedAttendanceDetail.date)}</p>
+                        <p className="text-[11px] text-slate-500 truncate">
+                          {selectedAttendanceDetail.department || 'Divisi Tim'} · {EMPLOYMENT_TYPE_LABELS[selectedAttendanceDetail.employmentType] || selectedAttendanceDetail.employmentType || 'Karyawan'}
+                        </p>
+                        <p className="text-[11px] text-slate-400 mt-0.5">
+                          {formatIndonesianDateLong(selectedAttendanceDetail.date)}
+                        </p>
                       </div>
+                    </div>
 
-                      <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Status Kehadiran</span>
-                        <div>
-                          {isSick ? (
-                            <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 inline-flex items-center gap-1">
-                              <span>Sakit</span>
-                            </span>
-                          ) : isLeave ? (
-                            <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200 inline-flex items-center gap-1">
-                              <span>Cuti / Izin</span>
-                            </span>
-                          ) : isWfh ? (
-                            <span className={`px-2.5 py-1 rounded-full text-xs font-semibold inline-flex items-center gap-1 ${
-                              isLate && lateMin > 0
-                                ? 'bg-[#FEF3C7] text-[#B45309] border border-amber-300'
-                                : 'bg-[#E0E7FF] text-[#4338CA] border border-indigo-200'
-                            }`}>
-                              <span>WFH</span>
-                              {isLate && lateMin > 0 ? (
-                                <span className="text-[10px] font-extrabold text-amber-900 bg-amber-200/90 px-1.5 py-0.5 rounded-md">
-                                  • Terlambat ({lateMin}m)
-                                </span>
-                              ) : null}
-                            </span>
-                          ) : isDinas ? (
-                            <span className={`px-2.5 py-1 rounded-full text-xs font-semibold inline-flex items-center gap-1 ${
-                              isLate && lateMin > 0
-                                ? 'bg-[#FEF3C7] text-[#B45309] border border-amber-300'
-                                : 'bg-purple-50 text-purple-800 border border-purple-200'
-                            }`}>
-                              <span>Dinas Luar</span>
-                              {isLate && lateMin > 0 ? (
-                                <span className="text-[10px] font-extrabold text-amber-900 bg-amber-200/90 px-1.5 py-0.5 rounded-md">
-                                  • Terlambat ({lateMin}m)
-                                </span>
-                              ) : null}
-                            </span>
-                          ) : isLate ? (
-                            <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A] inline-flex items-center gap-1">
-                              <Clock className="w-3.5 h-3.5 text-[#B45309]" />
-                              <span>Terlambat {lateMin > 0 ? `(${lateMin}m)` : ''}</span>
-                            </span>
-                          ) : (
-                            <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC] inline-flex items-center gap-1">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-[#15803D]" />
-                              <span>Hadir</span>
-                            </span>
-                          )}
+                    <div className="grid grid-cols-3 divide-x divide-slate-200/80 rounded-2xl border border-slate-200/90 bg-white overflow-hidden">
+                      <div className="p-3 min-w-0">
+                        <p className="text-[10px] font-medium text-slate-400">Masuk</p>
+                        <p className="text-sm sm:text-base font-extrabold text-slate-900 mt-1 leading-none">
+                          {isOff ? 'OFF' : timeShort}
+                        </p>
+                        <p className="text-[10px] text-slate-400 mt-1">
+                          {isOff ? 'Bebas presensi' : 'WIB'}
+                        </p>
+                      </div>
+                      <div className="p-3 min-w-0">
+                        <p className="text-[10px] font-medium text-slate-400">Lokasi</p>
+                        <p className="text-[11px] sm:text-xs font-extrabold text-slate-900 mt-1 truncate" title={locationMain}>
+                          {locationMain}
+                        </p>
+                        <p className="text-[10px] text-slate-400 mt-1 truncate">
+                          {locationSub}
+                        </p>
+                      </div>
+                      <div className={`p-3 min-w-0 ${statusBg}`}>
+                        <p className={`text-[10px] font-medium ${statusLabelCls}`}>Status</p>
+                        <p className={`text-[11px] sm:text-xs font-extrabold mt-1 truncate ${statusValCls}`}>
+                          {statusMain}
+                        </p>
+                        <p className={`text-[10px] mt-1 truncate ${statusSubCls}`}>
+                          {statusSub}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Kartu 2: Catatan Keterlambatan / Presensi (Jika Ada) */}
+                  {selectedAttendanceDetail.notes && (
+                    <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.06)] space-y-1.5">
+                      <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                        {selectedAttendanceDetail.clockInStatus === 'LATE' ? 'Catatan Keterlambatan' : 'Catatan Presensi'}
+                      </p>
+                      <div className="border-l-2 border-amber-400 pl-3 py-0.5">
+                        <p className="text-xs text-slate-700 leading-relaxed">
+                          {selectedAttendanceDetail.notes}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Kartu 3: Logbook Harian (Jika Ada) */}
+                  {dailyTasksList.length > 0 && (
+                    <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.06)] space-y-2">
+                      <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                        Logbook Harian
+                      </p>
+                      <ul className="space-y-1 pl-4 list-disc text-xs text-slate-600">
+                        {dailyTasksList.map((tsk: string, i: number) => (
+                          <li key={i}>{tsk}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Kartu 4: Foto Bukti Presensi (Jika Ada) */}
+                  {selectedAttendanceDetail.clockInPhoto && (
+                    <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.06)] space-y-2">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Foto Bukti Presensi</p>
+                        <span className="text-[10px] text-[#1E3A8A] font-semibold">Klik perbesar</span>
+                      </div>
+                      <div
+                        onClick={() => setMediaPreview({
+                          url: selectedAttendanceDetail.clockInPhoto!,
+                          name: `Foto Bukti Presensi - ${selectedAttendanceDetail.userName}`,
+                          type: 'FILE',
+                          fileType: 'image/jpeg',
+                        })}
+                        className="rounded-xl overflow-hidden border border-slate-200 max-h-60 bg-black flex items-center justify-center cursor-pointer group relative"
+                        title="Klik untuk melihat foto ukuran penuh"
+                      >
+                        <img
+                          src={selectedAttendanceDetail.clockInPhoto}
+                          alt={`Foto Bukti ${selectedAttendanceDetail.userName}`}
+                          className="w-full h-full max-h-60 object-contain group-hover:scale-105 transition-transform"
+                        />
+                        <div className="absolute inset-0 bg-slate-950/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1">
+                          <Maximize2 className="w-4 h-4 text-white" />
+                          <span>Buka Foto Penuh</span>
                         </div>
                       </div>
                     </div>
-
-                    {/* Mode Kerja & Lokasi Geofence */}
-                    <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Mode Kerja &amp; Lokasi</span>
-                        {isSick ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-800 border border-rose-200">
-                            <span>Sakit</span>
-                          </span>
-                        ) : isLeave ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-800 border border-sky-200">
-                            <span>Cuti / Izin</span>
-                          </span>
-                        ) : isWfh ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-800 border border-sky-200">
-                            <Laptop className="w-3 h-3 text-sky-600" />
-                            <span>Rumah / WFH</span>
-                          </span>
-                        ) : isDinas ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                            <MapPin className="w-3 h-3 text-amber-600" />
-                            <span>Dinas Luar</span>
-                          </span>
-                        ) : selectedAttendanceDetail.clockInLocationStatus === 'IN_OFFICE' ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
-                            <Building2 className="w-3 h-3 text-teal-600" />
-                            <span>Di Kantor</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-800 border border-rose-200">
-                            <MapPin className="w-3 h-3 text-rose-600" />
-                            <span>Di Luar Kantor</span>
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-xs text-slate-600 flex items-center gap-2">
-                        <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
-                        <span>
-                          {isSick
-                            ? 'Karyawan sedang sakit (bebas presensi)'
-                            : isLeave
-                            ? 'Karyawan sedang cuti / izin resmi (bebas presensi)'
-                            : isWfh
-                            ? `Lokasi WFH Terdaftar${selectedAttendanceDetail.clockInDistanceMeter > 0 ? ` (${Math.round(selectedAttendanceDetail.clockInDistanceMeter)}m dari kantor)` : ''}`
-                            : isDinas
-                            ? 'Lokasi Tugas Dinas Luar Terdaftar'
-                            : selectedAttendanceDetail.clockInLocationStatus === 'IN_OFFICE'
-                            ? `Dalam Radius Geofence Kantor${selectedAttendanceDetail.clockInDistanceMeter > 0 ? ` (${Math.round(selectedAttendanceDetail.clockInDistanceMeter)}m)` : ''}`
-                            : `Di Luar Radius Kantor${selectedAttendanceDetail.clockInDistanceMeter > 0 ? ` (${Math.round(selectedAttendanceDetail.clockInDistanceMeter)}m)` : ''}`}
-                        </span>
-                      </div>
-                    </div>
-                  </>
-                );
-              })()}
-
-              {/* Bukti Foto Selfie Presensi Masuk (Jika Ada) */}
-              {selectedAttendanceDetail.clockInPhoto && (
-                <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Foto Bukti Presensi Masuk</span>
-                    <span className="text-[10px] text-blue-600 font-medium">Klik untuk perbesar</span>
-                  </div>
-                  <div
-                    onClick={() => setMediaPreview({
-                      url: selectedAttendanceDetail.clockInPhoto!,
-                      name: `Foto Bukti Presensi - ${selectedAttendanceDetail.userName}`,
-                      type: 'FILE',
-                      fileType: 'image/jpeg',
-                    })}
-                    className="rounded-xl overflow-hidden border border-slate-200 max-h-60 bg-black flex items-center justify-center cursor-pointer group relative"
-                    title="Klik untuk melihat foto ukuran penuh"
-                  >
-                    <img
-                      src={selectedAttendanceDetail.clockInPhoto}
-                      alt={`Foto Bukti ${selectedAttendanceDetail.userName}`}
-                      className="w-full h-full max-h-60 object-contain group-hover:scale-105 transition-transform"
-                    />
-                    <div className="absolute inset-0 bg-slate-950/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-bold gap-1">
-                      <Maximize2 className="w-4 h-4 text-white" />
-                      <span>Buka Foto Penuh</span>
-                    </div>
-                  </div>
+                  )}
                 </div>
-              )}
-
-              {/* Catatan Presensi Masuk / Alasan Keterlambatan (Jika Ada) */}
-              {selectedAttendanceDetail.notes && (
-                <div className={`p-3.5 rounded-xl border space-y-1 ${
-                  selectedAttendanceDetail.clockInStatus === 'LATE'
-                    ? 'bg-amber-50/80 border-amber-200/90 text-amber-950'
-                    : 'bg-slate-50 border-slate-200'
-                }`}>
-                  <div className="flex items-center justify-between">
-                    <span className={`text-[10px] font-bold uppercase tracking-wider block ${
-                      selectedAttendanceDetail.clockInStatus === 'LATE' ? 'text-amber-800' : 'text-slate-400'
-                    }`}>
-                      {selectedAttendanceDetail.clockInStatus === 'LATE' ? 'Alasan Keterlambatan' : 'Catatan Tambahan'}
-                    </span>
-                    {selectedAttendanceDetail.clockInStatus === 'LATE' && (
-                      <span className="text-[10px] bg-amber-100 text-amber-800 font-semibold px-2 py-0.5 rounded-full border border-amber-200/80">
-                        Terlambat {selectedAttendanceDetail.clockInLateMinutes ? `(${selectedAttendanceDetail.clockInLateMinutes}m)` : ''}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-slate-800 font-medium text-xs leading-relaxed">
-                    {selectedAttendanceDetail.notes}
-                  </p>
-                </div>
-              )}
-
-              {/* Logbook / Tugas Harian (Hanya Muncul Jika Sudah Diisi oleh Staf) */}
-              {(() => {
-                const staffLog = AppStorage.getDailyTasks().find(
-                  (t) =>
-                    (t.userId === selectedAttendanceDetail.userId ||
-                      t.userName.toLowerCase() === selectedAttendanceDetail.userName.toLowerCase()) &&
-                    t.date === selectedAttendanceDetail.date
-                );
-                const tasks: string[] =
-                  staffLog?.tasks && staffLog.tasks.length > 0
-                    ? staffLog.tasks
-                    : selectedAttendanceDetail.tasksDoneSummary && selectedAttendanceDetail.tasksDoneSummary.length > 0
-                    ? selectedAttendanceDetail.tasksDoneSummary
-                    : [];
-
-                if (tasks.length === 0) return null;
-
-                return (
-                  <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                      <ClipboardList className="w-3.5 h-3.5 text-[#1E3A8A]" />
-                      <span>Logbook / Tugas Harian</span>
-                    </div>
-                    <ul className="space-y-1 pl-4 list-disc text-xs text-slate-600">
-                      {tasks.map((tsk: string, i: number) => (
-                        <li key={i}>{tsk}</li>
-                      ))}
-                    </ul>
-                  </div>
-                );
-              })()}
-            </div>
-
-            {/* Footer Modal: Tombol Edit Status Presensi di Kanan (Hanya untuk presensi staf lain, tanpa button penjelasan jika presensi sendiri) */}
-            {!(selectedAttendanceDetail.userId === currentUser.id ||
-               selectedAttendanceDetail.userName.toLowerCase() === currentUser.name.toLowerCase()) && (
-              <div className="px-5 sm:px-6 py-4 border-t border-slate-100 bg-white flex items-center justify-end gap-3 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setReturnToAttendanceDetailOnClose(selectedAttendanceDetail);
-                    setEditingAttendanceRecord(selectedAttendanceDetail);
-                    setSelectedAttendanceDetail(null);
-                  }}
-                  className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs sm:text-sm cursor-pointer shadow-xs active:scale-95 transition-all inline-flex items-center gap-1.5"
-                >
-                  <Edit3 className="w-4 h-4" />
-                  <span>Edit Status Presensi</span>
-                </button>
               </div>
-            )}
-          </div>
-        </div>
-      )}
 
-      {/* MODAL RINCIAN PERSETUJUAN PERIZINAN */}
-      {selectedLeaveDetail && (
-        <div
-          className={`fixed inset-0 z-50 flex animate-in fade-in duration-200 ${
-            isLeaveModalFullScreen
-              ? 'items-center justify-center p-0'
-              : 'items-center justify-center p-3 sm:p-5 md:p-6'
-          }`}
-        >
+              {/* Footer Putih Sticky (Hanya tampil jika tombol Edit Status Presensi tersedia — tanpa tombol Tutup karena sudah ada ikon silang) */}
+              {!(selectedAttendanceDetail.userId === currentUser.id ||
+                 selectedAttendanceDetail.userName.toLowerCase() === currentUser.name.toLowerCase()) && (
+                <div className="px-5 py-3.5 bg-white border-t border-slate-100 flex items-center justify-end shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReturnToAttendanceDetailOnClose(selectedAttendanceDetail);
+                      setEditingAttendanceRecord(selectedAttendanceDetail);
+                      setSelectedAttendanceDetail(null);
+                    }}
+                    className="px-5 py-2 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-full text-xs cursor-pointer shadow-xs active:scale-95 transition-all inline-flex items-center gap-1.5"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>Edit Status Presensi</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* MODAL RINCIAN PERSETUJUAN PERIZINAN (Opsi P1 — Senada Rincian Presensi Masuk, tanpa total hari) */}
+      {selectedLeaveDetail && (() => {
+        const initials = (selectedLeaveDetail.userName || 'K')
+          .trim()
+          .split(/\s+/)
+          .map((p) => p[0])
+          .join('')
+          .substring(0, 2)
+          .toUpperCase();
+
+        const leaveStatus = selectedLeaveDetail.status || 'PENDING';
+        const statusPillClass =
+          leaveStatus === 'APPROVED'
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+            : leaveStatus === 'REJECTED'
+              ? 'bg-rose-50 text-rose-700 border-rose-200/80'
+              : 'bg-amber-50 text-amber-800 border-amber-200/80';
+        const statusDotClass =
+          leaveStatus === 'APPROVED'
+            ? 'bg-emerald-500'
+            : leaveStatus === 'REJECTED'
+              ? 'bg-rose-500'
+              : 'bg-amber-500';
+        const statusLabel =
+          leaveStatus === 'APPROVED'
+            ? 'Disetujui'
+            : leaveStatus === 'REJECTED'
+              ? 'Ditolak'
+              : 'Menunggu';
+
+        const formattedPeriod =
+          selectedLeaveDetail.startDate === selectedLeaveDetail.endDate
+            ? formatIndonesianDateLong(selectedLeaveDetail.startDate)
+            : `${formatIndonesianDate(selectedLeaveDetail.startDate)} – ${formatIndonesianDate(selectedLeaveDetail.endDate)}`;
+
+        return (
           <div
-            className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs transition-opacity cursor-pointer"
-            onClick={() => setSelectedLeaveDetail(null)}
-          />
-          <div
-            className={`relative z-10 bg-white shadow-2xl flex flex-col min-h-0 overflow-hidden transition-all duration-300 font-sans ${
+            className={`fixed inset-0 z-50 flex animate-in fade-in duration-200 ${
               isLeaveModalFullScreen
-                ? 'w-full h-full max-w-none max-h-none rounded-none border-0'
-                : 'w-full max-w-xl max-h-[92vh] rounded-[28px] border border-slate-200/90 animate-in zoom-in-95 duration-200'
+                ? 'items-center justify-center p-0'
+                : 'justify-end items-center p-2.5 sm:p-4 md:p-5'
             }`}
           >
-            {/* Header Modal */}
-            <div className="px-5 sm:px-6 py-4.5 border-b border-slate-100 bg-white flex items-center justify-between gap-3 shrink-0">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-100 flex items-center justify-center shrink-0">
-                  <FileCheck className="w-5 h-5 text-emerald-700" />
+            <div
+              className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs transition-opacity cursor-pointer"
+              onClick={() => setSelectedLeaveDetail(null)}
+            />
+            <div
+              className={`relative z-10 bg-[#F5F7FB] shadow-2xl flex flex-col min-h-0 overflow-hidden transition-all duration-300 font-sans ${
+                isLeaveModalFullScreen
+                  ? 'w-full h-full max-w-none max-h-none rounded-none border-0'
+                  : 'w-full max-w-md sm:max-w-lg h-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
+              }`}
+            >
+              {/* Top Bar Putih (Status + Kategori di kiri, Expand & Close di kanan) */}
+              <div className="px-5 py-3.5 bg-white border-b border-slate-100 flex items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-2 flex-wrap min-w-0">
+                  <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border inline-flex items-center gap-1.5 ${statusPillClass}`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${statusDotClass}`} />
+                    <span>{statusLabel}</span>
+                  </span>
+                  <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${categoryBadgeColors[selectedLeaveDetail.category]}`}>
+                    {categoryLabels[selectedLeaveDetail.category] || selectedLeaveDetail.category}
+                  </span>
                 </div>
-                <div className="min-w-0">
-                  <h3 className="font-bold text-slate-900 text-base sm:text-lg tracking-tight truncate">Rincian Permohonan Izin</h3>
-                  <p className="text-xs text-slate-500 mt-0.5 truncate">Tinjau permohonan dan berikan keputusan</p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setIsLeaveModalFullScreen(!isLeaveModalFullScreen)}
-                  className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl border border-slate-200/80 transition-colors cursor-pointer"
-                  title={isLeaveModalFullScreen ? "Perkecil Tampilan" : "Perbesar Layar Penuh"}
-                >
-                  {isLeaveModalFullScreen ? (
-                    <Minimize2 className="w-4 h-4 text-slate-600" />
-                  ) : (
-                    <Maximize2 className="w-4 h-4 text-slate-600" />
-                  )}
-                </button>
                 <button
                   type="button"
                   onClick={() => setSelectedLeaveDetail(null)}
-                  className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full border border-slate-200 transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer shrink-0"
                   title="Tutup"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-            </div>
 
-            {/* Content */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-4 text-xs sm:text-sm">
-              {/* Profil Pemohon */}
-              <div
-                className="p-3.5 bg-slate-50 hover:bg-blue-50/50 rounded-2xl border border-slate-200 flex items-center justify-between gap-3 cursor-pointer group transition-colors"
-                onClick={() => setSimpleProfilePopup({ name: selectedLeaveDetail.userName, avatar: selectedLeaveDetail.userAvatar })}
-                title="Klik untuk melihat foto profil"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <img
-                    src={selectedLeaveDetail.userAvatar}
-                    alt={selectedLeaveDetail.userName}
-                    className="w-12 h-12 rounded-xl object-cover border border-slate-200 group-hover:scale-105 transition-transform shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <p className="font-bold text-slate-900 text-sm group-hover:text-[#1E3A8A] transition-colors truncate">
-                      {selectedLeaveDetail.userName}
-                    </p>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {selectedLeaveDetail.department || 'Divisi Tim'} &bull; {EMPLOYMENT_TYPE_LABELS[selectedLeaveDetail.employmentType] || selectedLeaveDetail.employmentType || 'Karyawan'}
-                    </p>
+              {/* Body Two-Tone (#F5F7FB + Kartu Putih Mengambang) */}
+              <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar">
+                <div className={`${isLeaveModalFullScreen ? 'max-w-2xl mx-auto p-6 sm:p-8' : 'p-4'} space-y-3.5`}>
+                  {/* Kartu 1: Profil Pemohon + Periode Izin */}
+                  <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.06)] space-y-4">
+                    <div
+                      className="flex items-center justify-between gap-3 cursor-pointer group"
+                      onClick={() => setSimpleProfilePopup({ name: selectedLeaveDetail.userName, avatar: selectedLeaveDetail.userAvatar })}
+                      title="Klik untuk melihat foto profil"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        {selectedLeaveDetail.userAvatar ? (
+                          <img
+                            src={selectedLeaveDetail.userAvatar}
+                            alt={selectedLeaveDetail.userName}
+                            className="w-11 h-11 rounded-2xl object-cover border border-slate-200 shrink-0 group-hover:ring-2 group-hover:ring-blue-200 transition-all"
+                          />
+                        ) : (
+                          <div className="w-11 h-11 rounded-2xl bg-[#1E3A8A] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                            {initials}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="text-sm sm:text-base font-extrabold text-slate-900 group-hover:text-[#1E3A8A] transition-colors truncate">
+                            {selectedLeaveDetail.userName}
+                          </p>
+                          <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                            {selectedLeaveDetail.department || 'Divisi Tim'} · {EMPLOYMENT_TYPE_LABELS[selectedLeaveDetail.employmentType] || selectedLeaveDetail.employmentType || 'Karyawan'}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/60 space-y-1">
+                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Periode Izin</p>
+                      <p className="text-xs sm:text-sm font-extrabold text-slate-900">{formattedPeriod}</p>
+                    </div>
+                  </div>
+
+                  {/* Kartu 2: Alasan Pengajuan (+ Lampiran jika ada) */}
+                  <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.06)] space-y-3.5">
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Alasan Pengajuan</p>
+                      <div className="border-l-2 border-[#1E3A8A]/40 pl-3 py-0.5">
+                        <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                          {selectedLeaveDetail.reason}
+                        </p>
+                      </div>
+                    </div>
+
+                    {selectedLeaveDetail.attachmentName && (
+                      <div className="pt-3 border-t border-slate-100 space-y-1.5">
+                        <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Lampiran Dokumen</p>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const pdfSource = selectedLeaveDetail.attachmentData;
+                            if (pdfSource) {
+                              openAttachmentDirectly({
+                                url: pdfSource,
+                                name: selectedLeaveDetail.attachmentName,
+                                type: 'FILE',
+                              });
+                            }
+                          }}
+                          className="w-full p-2.5 rounded-xl bg-slate-50 hover:bg-blue-50/50 border border-slate-200/80 hover:border-blue-200 flex items-center justify-between gap-2 text-xs font-bold text-[#1E3A8A] transition-colors cursor-pointer group"
+                        >
+                          <span className="inline-flex items-center gap-2 min-w-0">
+                            <Paperclip className="w-3.5 h-3.5 text-[#1E3A8A] shrink-0" />
+                            <span className="truncate">{selectedLeaveDetail.attachmentName}</span>
+                          </span>
+                          <ExternalLink className="w-3.5 h-3.5 text-[#1E3A8A]/70 group-hover:text-[#1E3A8A] shrink-0" />
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </div>
-                <span className="text-[11px] font-semibold text-[#1E3A8A] bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200 shrink-0">
-                  Lihat Profil
-                </span>
               </div>
 
-              {/* Grid Kategori & Status */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Kategori Izin</span>
-                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold inline-block border ${categoryBadgeColors[selectedLeaveDetail.category]}`}>
-                    {categoryLabels[selectedLeaveDetail.category] || selectedLeaveDetail.category}
-                  </span>
-                </div>
-
-                <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Status Permohonan</span>
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold inline-flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200">
-                    <Clock className="w-3.5 h-3.5 text-amber-600" />
-                    Menunggu Persetujuan
-                  </span>
-                </div>
-              </div>
-
-              {/* Periode & Durasi */}
-              <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Periode Tanggal &amp; Durasi</span>
-                <p className="font-bold text-slate-900 text-sm">
-                  {selectedLeaveDetail.startDate === selectedLeaveDetail.endDate
-                    ? `${formatIndonesianDate(selectedLeaveDetail.startDate)} (Durasi ${selectedLeaveDetail.totalDays} Hari)`
-                    : `${formatIndonesianDate(selectedLeaveDetail.startDate)} s/d ${formatIndonesianDate(selectedLeaveDetail.endDate)} (Total ${selectedLeaveDetail.totalDays} Hari)`}
-                </p>
-              </div>
-
-              {/* Alasan Lengkap */}
-              <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Alasan Pengajuan Lengkap</span>
-                <p className="text-slate-800 font-medium leading-relaxed">"{selectedLeaveDetail.reason}"</p>
-              </div>
-
-              {/* Lampiran Surat / Bukti */}
-              {selectedLeaveDetail.attachmentName && (
-                <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Lampiran Dokumen Surat</span>
+              {/* Footer Putih Sticky (Hanya saat status PENDING, tanpa tombol Tutup) */}
+              {leaveStatus === 'PENDING' && (
+                <div className="px-5 py-3.5 bg-white border-t border-slate-100 grid grid-cols-2 gap-2.5 shrink-0">
                   <button
                     type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      const pdfSource = selectedLeaveDetail.attachmentData;
-                      if (pdfSource) {
-                        openAttachmentDirectly({
-                          url: pdfSource,
-                          name: selectedLeaveDetail.attachmentName,
-                          type: 'FILE',
-                        });
-                      }
+                    onClick={() => {
+                      const lId = selectedLeaveDetail.id;
+                      const uName = selectedLeaveDetail.userName;
+                      setSelectedLeaveDetail(null);
+                      setRejectDialog({
+                        isOpen: true,
+                        leaveId: lId,
+                        userName: uName,
+                        reason: '',
+                      });
                     }}
-                    className="inline-flex items-center gap-2 text-xs font-bold text-[#1E3A8A] hover:text-[#172554] hover:underline cursor-pointer group"
+                    className="h-10 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/80 font-bold text-xs transition-colors cursor-pointer active:scale-95 inline-flex items-center justify-center gap-1.5"
                   >
-                    <Paperclip className="w-3.5 h-3.5 text-[#1E3A8A] group-hover:scale-110 transition-transform" />
-                    <span>{selectedLeaveDetail.attachmentName}</span>
-                    <ExternalLink className="w-3.5 h-3.5 text-[#1E3A8A]/70 group-hover:text-[#1E3A8A]" />
+                    <X className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <span>Tolak</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onApproveLeave(selectedLeaveDetail.id);
+                      setSelectedLeaveDetail(null);
+                    }}
+                    className="h-10 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors cursor-pointer shadow-xs active:scale-95 inline-flex items-center justify-center gap-1.5"
+                  >
+                    <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <span>Setujui</span>
                   </button>
                 </div>
               )}
             </div>
-
-            {/* Footer Modal: Tombol Aksi */}
-            <div className="px-6 py-4.5 border-t border-slate-100 bg-white flex items-center justify-end gap-3 shrink-0">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const lId = selectedLeaveDetail.id;
-                    const uName = selectedLeaveDetail.userName;
-                    setSelectedLeaveDetail(null);
-                    setRejectDialog({
-                      isOpen: true,
-                      leaveId: lId,
-                      userName: uName,
-                      reason: '',
-                    });
-                  }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-[#FFE4E6] hover:bg-[#FECDD3] text-[#E11D48] border border-[#FDA4AF] font-bold rounded-xl text-xs transition-colors cursor-pointer active:scale-95 shadow-2xs"
-                >
-                  <X className="w-4 h-4 stroke-[2.5]" />
-                  <span>Tolak Permohonan</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onApproveLeave(selectedLeaveDetail.id);
-                    setSelectedLeaveDetail(null);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#DCFCE7] hover:bg-[#BBF7D0] text-[#15803D] border border-[#86EFAC] font-bold rounded-xl text-xs transition-colors cursor-pointer shadow-2xs active:scale-95"
-                >
-                  <Check className="w-4 h-4 stroke-[2.5]" />
-                  <span>Setujui Permohonan</span>
-                </button>
-              </div>
-            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Pop Up Dialog Konfirmasi Simpel (Tanpa default browser alert/confirm localhost) */}
       <ModernConfirmDialog

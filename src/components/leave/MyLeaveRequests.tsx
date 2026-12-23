@@ -35,6 +35,7 @@ import { ModernConfirmDialog } from '../common/ModernConfirmDialog.tsx';
 import { SimpleProfileModal, SimpleProfileData } from '../common/SimpleProfileModal.tsx';
 import { openAttachmentDirectly } from '../../lib/open-media.ts';
 import { findConflictingLeave, LEAVE_CATEGORY_LABEL, countWorkingDays } from '../../lib/attendance-status.ts';
+import { EMPLOYMENT_TYPE_LABELS } from '../../lib/whatsapp-recap.ts';
 
 interface MyLeaveRequestsProps {
   currentUser: User;
@@ -110,6 +111,23 @@ export function MyLeaveRequests({
     }
     const e = formatShortDate(end);
     return `${s} – ${e} • ${days} Hari`;
+  };
+
+  const formatCompactPeriod = (start: string, end: string) => {
+    const s = formatShortDate(start);
+    if (!end || start === end) return s;
+    const e = formatShortDate(end);
+    const sp = s.split(' ');
+    const ep = e.split(' ');
+    if (sp.length === 3 && ep.length === 3) {
+      if (sp[1] === ep[1] && sp[2] === ep[2]) {
+        return `${sp[0]}–${ep[0]} ${ep[1]} ${ep[2]}`;
+      }
+      if (sp[2] === ep[2]) {
+        return `${sp[0]} ${sp[1]} – ${ep[0]} ${ep[1]} ${ep[2]}`;
+      }
+    }
+    return `${s} – ${e}`;
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -315,7 +333,7 @@ export function MyLeaveRequests({
     <div className="space-y-4 font-sans antialiased">
 
       {currentUser.role === 'SUPER_ADMIN' && (
-        <div className="bg-gradient-to-r from-[#1E3A8A] to-indigo-900 rounded-2xl p-4 text-white shadow-2xs flex items-center gap-3">
+        <div className="bg-[#1E3A8A] rounded-2xl p-4 text-white shadow-2xs flex items-center gap-3">
           <div className="p-2 rounded-xl bg-amber-400/20 text-amber-300 shrink-0 border border-amber-400/30">
             <ShieldCheck className="w-5 h-5" />
           </div>
@@ -330,35 +348,65 @@ export function MyLeaveRequests({
         </div>
       )}
 
-      {/* HEADER ATAS: TOOLBAR PENGAJUAN & FILTER (Desktop 1 baris ramping, Mobile 2 baris proporsional) */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-3 sm:p-3.5">
-        {/* DESKTOP LAYOUT (md:flex hidden): 1 Baris Rapih & Proporsional Ala Desktop */}
-        <div className="hidden md:flex items-center justify-between gap-3">
-          {/* Group Filter di Sisi Kiri: Pilih Tanggal + Status + Spreadsheet */}
-          <div className="flex items-center gap-2.5">
-            {/* Tombol Pilih Tanggal Desktop */}
-            <div className="relative">
+      {/* HEADER ATAS: OPSI 7D — Ukuran card & kontrol disamakan dengan toolbar Tugas Saya */}
+      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs relative z-20 p-3 sm:p-3.5">
+        {/* Satu desain untuk semua layar: 1 baris di tablet & desktop, di ponsel tombol turun ke baris kedua */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 md:gap-3 w-full">
+          {/* Kapsul 3 Filter (h-10 rounded-full) */}
+          <div className="w-full md:w-auto md:flex-1 min-w-0 flex items-center h-10 bg-[#F8FAFC] hover:bg-white border border-slate-200 rounded-full pl-2 pr-1 gap-0.5 xl:pl-3.5 xl:pr-2 xl:gap-1.5 transition-all">
+            {/* Filter 1: Kategori */}
+            <div className="relative flex items-center justify-center flex-1 min-w-0 md:flex-none md:shrink-0">
+              {/* Di ponsel label ringkas; pilihan aslinya tetap dibuka oleh select di atasnya */}
+              <span
+                aria-hidden="true"
+                className={`md:hidden h-8 w-full min-w-0 pl-2 pr-6 inline-flex items-center justify-center rounded-full text-xs font-bold ${
+                  filterCategory !== 'ALL' ? 'bg-blue-50 text-[#1E3A8A]' : 'text-slate-700'
+                }`}
+              >
+                <span className="truncate">{filterCategory === 'ALL' ? 'Kategori' : categoryLabels[filterCategory as keyof typeof categoryLabels]}</span>
+              </span>
+              <select
+                value={filterCategory}
+                onChange={(e) => setFilterCategory(e.target.value)}
+                className={`absolute inset-0 w-full opacity-0 md:static md:w-auto md:opacity-100 h-8 pl-2.5 pr-7 rounded-full text-xs font-bold outline-none cursor-pointer appearance-none transition-colors ${
+                  filterCategory !== 'ALL'
+                    ? 'bg-blue-50 text-[#1E3A8A]'
+                    : 'bg-transparent text-slate-700 hover:bg-slate-100'
+                }`}
+                title="Filter berdasarkan kategori"
+              >
+                <option value="ALL">Kategori: Semua ({categoryCounts.all})</option>
+                <option value="LEAVE">Izin / Cuti ({categoryCounts.leave})</option>
+                <option value="WFH">WFH ({categoryCounts.wfh})</option>
+                <option value="SICK">Sakit ({categoryCounts.sick})</option>
+                <option value="BUSINESS_TRIP">Dinas Luar ({categoryCounts.businessTrip})</option>
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 pointer-events-none" />
+            </div>
+
+            <span className="w-px h-5 bg-slate-200 mx-0.5 xl:mx-1 shrink-0" />
+
+            {/* Filter 2: Pilih Tanggal */}
+            <div className="relative shrink-0">
               <button
                 type="button"
                 onClick={() => setDateFilterOpen(!dateFilterOpen)}
-                className={`flex items-center justify-between gap-2 font-semibold text-xs px-3.5 h-10 rounded-xl transition-all cursor-pointer shadow-2xs min-w-[145px] border ${
+                className={`h-8 px-2.5 inline-flex items-center gap-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                   specificDateFilter
-                    ? 'bg-blue-50 border-blue-300 text-[#1E3A8A] font-bold ring-1 ring-blue-300/40'
-                    : 'bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border-slate-200'
+                    ? 'bg-blue-50 text-[#1E3A8A]'
+                    : 'text-slate-700 hover:bg-slate-100'
                 }`}
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  <Calendar className={`w-3.5 h-3.5 shrink-0 ${specificDateFilter ? 'text-[#1E3A8A]' : 'text-slate-500'}`} />
-                  <span className="truncate">
-                    {specificDateFilter
-                      ? `${specificDateFilter.split('-').reverse().join('/')}`
-                      : 'Pilih Tanggal'}
-                  </span>
-                </div>
+                <Calendar className="hidden sm:block w-3.5 h-3.5 text-[#1E3A8A] shrink-0" />
+                <span>
+                  {specificDateFilter
+                    ? specificDateFilter.split('-').reverse().join('/')
+                    : 'Tanggal'}
+                </span>
                 <ChevronDown
-                  className={`w-3.5 h-3.5 transition-transform duration-200 shrink-0 ${
+                  className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 shrink-0 ${
                     dateFilterOpen ? 'rotate-180' : ''
-                  } ${specificDateFilter ? 'text-[#1E3A8A]' : 'text-slate-500'}`}
+                  }`}
                 />
               </button>
 
@@ -368,7 +416,7 @@ export function MyLeaveRequests({
                     className="fixed inset-0 z-30"
                     onClick={() => setDateFilterOpen(false)}
                   />
-                  <div className="absolute left-0 mt-2 w-72 max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-slate-200 shadow-xl p-3.5 z-40 text-xs animate-in fade-in zoom-in-95 duration-150 space-y-2.5">
+                  <div className="absolute left-1/2 -translate-x-1/2 md:left-0 md:translate-x-0 mt-2.5 w-72 max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-slate-200 shadow-lg p-3.5 z-40 text-xs animate-in fade-in zoom-in-95 duration-150 space-y-2.5">
                     <div>
                       <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
                         Cari Berdasarkan Tanggal
@@ -429,384 +477,161 @@ export function MyLeaveRequests({
               )}
             </div>
 
-            {/* Filter Status Desktop */}
-            <div
-              className={`relative flex items-center h-10 rounded-xl border transition-all shadow-2xs min-w-[135px] ${
-                filterStatus !== 'ALL'
-                  ? 'bg-blue-50 border-blue-300 text-[#1E3A8A] font-bold ring-1 ring-blue-300/40'
-                  : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
-              }`}
-            >
+            <span className="w-px h-5 bg-slate-200 mx-0.5 xl:mx-1 shrink-0" />
+
+            {/* Filter 3: Status */}
+            <div className="relative flex items-center justify-center flex-1 min-w-0 md:flex-none md:shrink-0">
+              {/* Di ponsel label ringkas; pilihan aslinya tetap dibuka oleh select di atasnya */}
+              <span
+                aria-hidden="true"
+                className={`md:hidden h-8 w-full min-w-0 pl-2 pr-6 inline-flex items-center justify-center rounded-full text-xs font-bold ${
+                  filterStatus !== 'ALL' ? 'bg-blue-50 text-[#1E3A8A]' : 'text-slate-700'
+                }`}
+              >
+                <span className="truncate">{filterStatus === 'ALL' ? 'Status' : { APPROVED: 'Disetujui', PENDING: 'Menunggu', REJECTED: 'Ditolak' }[filterStatus]}</span>
+              </span>
               <select
                 value={filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value)}
-                className={`h-full pl-3.5 pr-8 bg-transparent text-xs font-semibold outline-none cursor-pointer appearance-none w-full ${
-                  filterStatus !== 'ALL' ? 'text-[#1E3A8A] font-bold' : 'text-slate-800'
+                className={`absolute inset-0 w-full opacity-0 md:static md:w-auto md:opacity-100 h-8 pl-2.5 pr-7 rounded-full text-xs font-bold outline-none cursor-pointer appearance-none transition-colors ${
+                  filterStatus !== 'ALL'
+                    ? 'bg-blue-50 text-[#1E3A8A]'
+                    : 'bg-transparent text-slate-700 hover:bg-slate-100'
                 }`}
                 title="Filter berdasarkan status"
               >
-                <option value="ALL">Semua Status</option>
+                <option value="ALL">Status: Semua</option>
                 <option value="APPROVED">Disetujui</option>
-                <option value="PENDING">Menunggu Persetujuan</option>
+                <option value="PENDING">Menunggu</option>
                 <option value="REJECTED">Ditolak</option>
               </select>
-              <ChevronDown
-                className={`w-3.5 h-3.5 absolute right-3 pointer-events-none shrink-0 ${
-                  filterStatus !== 'ALL' ? 'text-[#1E3A8A]' : 'text-slate-500'
-                }`}
-              />
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 pointer-events-none" />
             </div>
-
           </div>
 
-          {/* Sisi Kanan: Tombol Buat Pengajuan Baru & Tombol Spreadsheet di Sebelah Kanannya (Desktop & Tablet) */}
-          <div className="flex items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setShowModal(true)}
-              className="h-10 inline-flex items-center justify-center gap-2 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.98] text-white font-bold text-xs sm:text-sm px-4.5 rounded-xl transition-all cursor-pointer shadow-xs shrink-0"
-            >
-              <Plus className="w-4 h-4 stroke-[2.5]" />
-              <span>Buat Pengajuan Baru</span>
-            </button>
-
-            {/* Tombol Spreadsheet Desktop di Sebelah Kanan Buat Pengajuan Baru */}
+          {/* Sisi Kanan: Export Pill Navy + Buat Pengajuan (h-10) */}
+          <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
             <button
               type="button"
               onClick={handleExportSpreadsheet}
               title="Ekspor Laporan Spreadsheet (.XLS)"
               aria-label="Ekspor Laporan Spreadsheet"
-              className="w-10 h-10 bg-[#1E3A8A] hover:bg-[#172554] text-white rounded-xl transition-all shadow-xs cursor-pointer shrink-0 flex items-center justify-center active:scale-95"
+              className="flex-auto md:flex-none whitespace-nowrap h-10 px-3 xl:px-4 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.98] text-white font-bold text-xs rounded-full transition-all shadow-2xs cursor-pointer shrink-0 inline-flex items-center justify-center gap-1.5"
             >
-              <FileSpreadsheet className="w-4 h-4" />
+              <FileSpreadsheet className="w-4 h-4 shrink-0" />
+              <span>Export</span>
             </button>
-          </div>
-        </div>
 
-        {/* MOBILE LAYOUT (md:hidden): 2 Baris Sesuai Tampilan Mobile Saat Ini */}
-        <div className="md:hidden space-y-2.5">
-          {/* Row 1: Tombol Buat Pengajuan Baru (Lebar) & Tombol Spreadsheet di Sebelah Kanan */}
-          <div className="flex items-center gap-2.5 w-full">
             <button
               type="button"
               onClick={() => setShowModal(true)}
-              className="flex-1 h-11 inline-flex items-center justify-center gap-2 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.98] text-white font-bold text-xs sm:text-sm px-4 rounded-xl transition-all cursor-pointer shadow-xs"
+              className="flex-auto md:flex-none whitespace-nowrap h-10 px-3 xl:px-4 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.98] text-white font-bold text-xs rounded-full transition-all shadow-2xs cursor-pointer shrink-0 inline-flex items-center justify-center gap-1.5"
             >
-              <Plus className="w-4 h-4 stroke-[2.5]" />
-              <span>Buat Pengajuan Baru</span>
+              <Plus className="w-4 h-4 stroke-[2.5] shrink-0" />
+              <span>Buat Pengajuan</span>
             </button>
-
-            <button
-              type="button"
-              onClick={handleExportSpreadsheet}
-              title="Ekspor Laporan Spreadsheet (.XLS)"
-              aria-label="Ekspor Laporan Spreadsheet"
-              className="w-11 h-11 bg-[#1E3A8A] hover:bg-[#172554] text-white rounded-xl transition-all shadow-xs cursor-pointer shrink-0 flex items-center justify-center active:scale-95"
-            >
-              <FileSpreadsheet className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* Row 2: Filter Pilih Tanggal dan Semua Status di Bawah (Sejajar 2 Kolom) */}
-          <div className="grid grid-cols-2 gap-2 w-full">
-            {/* Tombol Pilih Tanggal Mobile */}
-            <div className="relative w-full">
-              <button
-                type="button"
-                onClick={() => setDateFilterOpen(!dateFilterOpen)}
-                className={`w-full flex items-center justify-between gap-1.5 font-semibold text-xs px-3 h-11 rounded-xl transition-all cursor-pointer shadow-2xs border ${
-                  specificDateFilter
-                    ? 'bg-blue-50 border-blue-300 text-[#1E3A8A] font-bold ring-1 ring-blue-300/40'
-                    : 'bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border-slate-200'
-                }`}
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <Calendar className={`w-3.5 h-3.5 shrink-0 ${specificDateFilter ? 'text-[#1E3A8A]' : 'text-slate-500'}`} />
-                  <span className="truncate">
-                    {specificDateFilter
-                      ? `${specificDateFilter.split('-').reverse().join('/')}`
-                      : 'Pilih Tanggal'}
-                  </span>
-                </div>
-                <ChevronDown
-                  className={`w-3.5 h-3.5 transition-transform duration-200 shrink-0 ${
-                    dateFilterOpen ? 'rotate-180' : ''
-                  } ${specificDateFilter ? 'text-[#1E3A8A]' : 'text-slate-500'}`}
-                />
-              </button>
-
-              {dateFilterOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-30"
-                    onClick={() => setDateFilterOpen(false)}
-                  />
-                  <div className="absolute left-0 mt-2 w-72 max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-slate-200 shadow-xl p-3.5 z-40 text-xs animate-in fade-in zoom-in-95 duration-150 space-y-2.5">
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                        Cari Berdasarkan Tanggal
-                      </label>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="date"
-                          value={specificDateFilter}
-                          onChange={(e) => setSpecificDateFilter(e.target.value)}
-                          className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 outline-none focus:border-[#1E3A8A] focus:ring-2 focus:ring-blue-100 font-medium cursor-pointer"
-                        />
-                        {specificDateFilter && (
-                          <button
-                            type="button"
-                            onClick={() => setSpecificDateFilter('')}
-                            className="px-2 py-1 text-[11px] font-bold text-[#1E3A8A] hover:bg-blue-50 rounded-lg cursor-pointer whitespace-nowrap"
-                          >
-                            Reset
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="border-t border-slate-100 pt-1" />
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                      Urutan Tanggal
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSortOrder('DESC');
-                        setDateFilterOpen(false);
-                      }}
-                      className={`w-full text-left px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer ${
-                        sortOrder === 'DESC'
-                          ? 'bg-blue-50 text-[#1E3A8A] font-bold'
-                          : 'text-slate-700 hover:bg-slate-50'
-                      }`}
-                    >
-                      Terbaru ke Terlama
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSortOrder('ASC');
-                        setDateFilterOpen(false);
-                      }}
-                      className={`w-full text-left px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer ${
-                        sortOrder === 'ASC'
-                          ? 'bg-blue-50 text-[#1E3A8A] font-bold'
-                          : 'text-slate-700 hover:bg-slate-50'
-                      }`}
-                    >
-                      Terlama ke Terbaru
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-
-            {/* Filter Status Mobile */}
-            <div
-              className={`relative w-full flex items-center h-11 rounded-xl border transition-all shadow-2xs ${
-                filterStatus !== 'ALL'
-                  ? 'bg-blue-50 border-blue-300 text-[#1E3A8A] font-bold ring-1 ring-blue-300/40'
-                  : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
-              }`}
-            >
-              <select
-                value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value)}
-                className={`w-full h-full pl-3 pr-8 bg-transparent text-xs font-semibold outline-none cursor-pointer appearance-none truncate ${
-                  filterStatus !== 'ALL' ? 'text-[#1E3A8A] font-bold' : 'text-slate-800'
-                }`}
-                title="Filter berdasarkan status"
-              >
-                <option value="ALL">Semua Status</option>
-                <option value="APPROVED">Disetujui</option>
-                <option value="PENDING">Menunggu Persetujuan</option>
-                <option value="REJECTED">Ditolak</option>
-              </select>
-              <ChevronDown
-                className={`w-3.5 h-3.5 absolute right-3 pointer-events-none shrink-0 ${
-                  filterStatus !== 'ALL' ? 'text-[#1E3A8A]' : 'text-slate-500'
-                }`}
-              />
-            </div>
           </div>
         </div>
       </div>
 
-      {/* FILTER CATEGORY & TABLE CONTAINER */}
-      <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden select-none">
-        <div className="p-3 sm:px-4 sm:py-3 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-white">
-          <div className="flex items-center gap-1.5 overflow-x-auto custom-scrollbar py-0.5 max-w-full">
-            <button
-              type="button"
-              onClick={() => setFilterCategory('ALL')}
-              className={`px-3 py-1.5 rounded-full text-xs transition-all cursor-pointer shrink-0 ${
-                filterCategory === 'ALL'
-                  ? 'bg-[#1E3A8A] text-white font-bold shadow-2xs'
-                  : 'bg-blue-50/80 text-[#1E3A8A] hover:bg-blue-100 border border-blue-200/60 font-semibold'
-              }`}
-            >
-              Semua ({categoryCounts.all})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterCategory(filterCategory === 'LEAVE' ? 'ALL' : 'LEAVE')}
-              className={`px-3 py-1.5 rounded-full text-xs transition-all cursor-pointer shrink-0 ${
-                filterCategory === 'LEAVE'
-                  ? 'bg-[#1E3A8A] text-white font-bold shadow-2xs'
-                  : 'bg-blue-50/80 text-[#1E3A8A] hover:bg-blue-100 border border-blue-200/60 font-semibold'
-              }`}
-            >
-              Izin / Cuti ({categoryCounts.leave})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterCategory(filterCategory === 'WFH' ? 'ALL' : 'WFH')}
-              className={`px-3 py-1.5 rounded-full text-xs transition-all cursor-pointer shrink-0 ${
-                filterCategory === 'WFH'
-                  ? 'bg-[#1E3A8A] text-white font-bold shadow-2xs'
-                  : 'bg-blue-50/80 text-[#1E3A8A] hover:bg-blue-100 border border-blue-200/60 font-semibold'
-              }`}
-            >
-              WFH ({categoryCounts.wfh})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterCategory(filterCategory === 'SICK' ? 'ALL' : 'SICK')}
-              className={`px-3 py-1.5 rounded-full text-xs transition-all cursor-pointer shrink-0 ${
-                filterCategory === 'SICK'
-                  ? 'bg-[#1E3A8A] text-white font-bold shadow-2xs'
-                  : 'bg-blue-50/80 text-[#1E3A8A] hover:bg-blue-100 border border-blue-200/60 font-semibold'
-              }`}
-            >
-              Sakit ({categoryCounts.sick})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterCategory(filterCategory === 'BUSINESS_TRIP' ? 'ALL' : 'BUSINESS_TRIP')}
-              className={`px-3 py-1.5 rounded-full text-xs transition-all cursor-pointer shrink-0 ${
-                filterCategory === 'BUSINESS_TRIP'
-                  ? 'bg-[#1E3A8A] text-white font-bold shadow-2xs'
-                  : 'bg-blue-50/80 text-[#1E3A8A] hover:bg-blue-100 border border-blue-200/60 font-semibold'
-              }`}
-            >
-              Dinas Luar ({categoryCounts.businessTrip})
-            </button>
-          </div>
-        </div>
+      {/* LIST CONTAINER (Opsi 7D) */}
+      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden select-none">
+        {/* LIST BARIS MINIMALIS (Opsi 7D: Soft Pill Kategori + Periode & Diajukan + Alasan + Status + Panah) */}
+        <div className="px-3 py-2 sm:px-5 divide-y divide-slate-100">
+          {filteredLeaves.length === 0 ? (
+            <div className="py-16 text-center text-slate-400">
+              <div className="flex flex-col items-center justify-center space-y-2">
+                <LeaveRequestIllustration className="w-16 h-16 opacity-75" />
+                <p className="font-semibold text-slate-600 text-xs">
+                  Belum ada riwayat pengajuan izin pribadi.
+                </p>
+              </div>
+            </div>
+          ) : (
+            paginatedLeaves.map((req) => {
+              const isApproved = req.status === 'APPROVED';
+              const isRejected = req.status === 'REJECTED';
+              const appliedDateStr = formatShortDate(req.appliedAt ? req.appliedAt.substring(0, 10) : req.startDate);
 
-        {/* TABEL */}
-        <div className="w-full overflow-x-auto custom-scrollbar">
-          <table className="w-full border-collapse text-left text-xs min-w-[640px]">
-            <thead>
-              <tr className="border-b border-slate-200/80 bg-white text-slate-600 font-semibold text-xs">
-                <th className="py-3 px-3.5 font-semibold text-slate-600 w-28">Kategori</th>
-                <th className="py-3 px-3.5 font-semibold text-slate-600 w-44">Tanggal / Periode</th>
-                <th className="py-3 px-3.5 font-semibold text-slate-600 w-28">Tgl Diajukan</th>
-                <th className="py-3 px-3.5 font-semibold text-slate-600">Alasan &amp; Bukti</th>
-                <th className="py-3 px-3.5 font-semibold text-slate-600 text-center w-32">Status Persetujuan</th>
-                <th className="py-3 px-3.5 font-semibold text-slate-600 text-center w-24">Aksi</th>
-              </tr>
-            </thead>
+              return (
+                <div
+                  key={req.id}
+                  onClick={() => setSelectedLeaveDetail(req)}
+                  className="group flex flex-wrap md:grid md:grid-cols-[100px_180px_minmax(0,1fr)_118px_20px] lg:grid-cols-[124px_215px_minmax(0,1fr)_118px_20px] items-center gap-x-2 gap-y-2 md:gap-3 py-3.5 px-1 sm:px-2.5 rounded-2xl hover:bg-slate-50/90 transition-colors duration-150 cursor-pointer"
+                >
+                  {/* Ponsel: periode + status, lalu kategori + tanggal diajukan, lalu alasan. Tablet & desktop: satu baris 5 kolom */}
+                  {/* 1. Soft Pill Kategori */}
+                  <div className="order-3 md:order-none">
+                    <span className={`px-2.5 md:px-3 py-1 rounded-full text-[11px] font-bold inline-block whitespace-nowrap ${getCategoryBadgeClass(req.category)}`}>
+                      {categoryLabels[req.category] || req.category}
+                    </span>
+                  </div>
 
-            <tbody className="divide-y divide-slate-100">
-              {filteredLeaves.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-16 text-center text-slate-400">
-                    <div className="flex flex-col items-center justify-center space-y-2">
-                      <LeaveRequestIllustration className="w-16 h-16 opacity-75" />
-                      <p className="font-semibold text-slate-600">
-                        Belum ada riwayat pengajuan izin pribadi.
+                  {/* 2. Periode + Subteks Diajukan */}
+                  <div className="contents md:block min-w-0">
+                    <p className="order-1 md:order-none grow basis-[calc(100%-6.5rem)] min-w-0 font-bold text-slate-900 text-[13px] leading-snug">
+                      {formatCompactPeriod(req.startDate, req.endDate)}
+                    </p>
+                    <p className="order-4 md:order-none text-[11px] text-slate-400 font-medium md:mt-0.5">
+                      Diajukan {appliedDateStr}
+                    </p>
+                  </div>
+
+                  {/* 3. Alasan & Lampiran */}
+                  <div className="order-5 md:order-none w-full md:w-auto min-w-0 space-y-1">
+                    <p className="text-xs text-slate-600 font-medium line-clamp-2 md:line-clamp-1" title={req.reason}>
+                      "{req.reason}"
+                    </p>
+                    {req.attachmentName && (
+                      <button
+                        type="button"
+                        onClick={(e) => handleOpenAttachment(e, req)}
+                        className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#1E3A8A] hover:text-[#172554] hover:underline cursor-pointer"
+                        title={`Buka ${req.attachmentName}`}
+                      >
+                        <Paperclip className="w-3 h-3 shrink-0" />
+                        <span className="truncate max-w-[180px]">{req.attachmentName}</span>
+                        <ExternalLink className="w-3 h-3 opacity-70 shrink-0" />
+                      </button>
+                    )}
+                    {req.rejectionReason && (
+                      <p className="text-[11px] text-rose-600 italic line-clamp-1">
+                        Catatan Penolakan: "{req.rejectionReason}"
                       </p>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                paginatedLeaves.map((req) => {
-                  const isApproved = req.status === 'APPROVED';
-                  const isRejected = req.status === 'REJECTED';
+                    )}
+                  </div>
 
-                  return (
-                    <tr
-                      key={req.id}
-                      onClick={() => setSelectedLeaveDetail(req)}
-                      className="bg-white hover:bg-blue-50/40 transition-colors duration-150 cursor-pointer group"
-                    >
-                      <td className="py-3.5 px-3.5 whitespace-nowrap">
-                        <span className={`px-3 py-1 rounded-full text-xs font-semibold shadow-2xs inline-block ${getCategoryBadgeClass(req.category)}`}>
-                          {categoryLabels[req.category] || req.category}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-3.5 whitespace-nowrap font-bold text-slate-800 text-xs">
-                        {formatPeriodAndDuration(req.startDate, req.endDate, req.totalDays)}
-                      </td>
-                      <td className="py-3.5 px-3.5 whitespace-nowrap text-slate-600 text-xs font-medium">
-                        {formatShortDate(req.appliedAt ? req.appliedAt.substring(0, 10) : req.startDate)}
-                      </td>
-                      <td className="py-3.5 px-3.5">
-                        <div className="space-y-1">
-                          <p className="text-slate-800 font-medium line-clamp-1" title={req.reason}>
-                            "{req.reason}"
-                          </p>
-                          {req.attachmentName && (
-                            <button
-                              type="button"
-                              onClick={(e) => handleOpenAttachment(e, req)}
-                              className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#1E3A8A] hover:text-[#172554] hover:underline pt-0.5 cursor-pointer group"
-                              title={`Buka ${req.attachmentName}`}
-                            >
-                              <Paperclip className="w-3.5 h-3.5 text-[#1E3A8A] group-hover:scale-110 transition-transform" />
-                              <span className="truncate max-w-[150px]">{req.attachmentName}</span>
-                              <ExternalLink className="w-3 h-3 text-[#1E3A8A]/70 group-hover:text-[#1E3A8A]" />
-                            </button>
-                          )}
-                          {req.rejectionReason && (
-                            <p className="text-[11px] text-rose-600 italic line-clamp-1 pt-0.5">
-                              Catatan Penolakan: "{req.rejectionReason}"
-                            </p>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-3.5 text-center whitespace-nowrap">
-                        {isApproved ? (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC]/70 shadow-2xs">
-                            <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                            <span>Disetujui</span>
-                          </span>
-                        ) : isRejected ? (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FFE4E6] text-[#E11D48] border border-[#FDA4AF]/70 shadow-2xs">
-                            <X className="w-3.5 h-3.5 stroke-[2.5]" />
-                            <span>Ditolak</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A]/70 shadow-2xs">
-                            <Clock className="w-3.5 h-3.5" />
-                            <span>Menunggu</span>
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-3.5 text-center whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedLeaveDetail(req);
-                          }}
-                          className="px-3.5 py-1.5 bg-[#F0F5FA] group-hover:bg-[#1E3A8A] text-[#1E3A8A] group-hover:text-white font-bold rounded-xl text-xs transition-all duration-150 shadow-2xs cursor-pointer border border-blue-200/50"
-                          title="Lihat Rincian Pengajuan"
-                        >
-                          Detail
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                  {/* 4. Status Persetujuan */}
+                  <div className="order-2 md:order-none ml-auto md:ml-0 flex justify-end">
+                    {isApproved ? (
+                      <span className="inline-flex items-center gap-1 px-2 md:px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700">
+                        <Check className="hidden sm:block w-3 h-3 stroke-[2.5]" />
+                        <span>Disetujui</span>
+                      </span>
+                    ) : isRejected ? (
+                      <span className="inline-flex items-center gap-1 px-2 md:px-3 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700">
+                        <X className="hidden sm:block w-3 h-3 stroke-[2.5]" />
+                        <span>Ditolak</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 md:px-3 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700">
+                        <Clock className="hidden sm:block w-3 h-3" />
+                        <span>Menunggu</span>
+                      </span>
+                    )}
+                  </div>
+
+                  {/* 5. Panah Detail */}
+                  <div className="hidden md:flex justify-end text-slate-300 group-hover:text-[#1E3A8A] transition-colors">
+                    <ChevronRight className="w-4 h-4" />
+                  </div>
+                </div>
+              );
+            })
+          )}
         </div>
 
-        {/* Pagination Footer Riwayat Pengajuan Izin (Desain Sesuai Riwayat Presensi) */}
+        {/* Footer Pagination Ringkas */}
         <div className="px-5 py-3 border-t border-slate-100 bg-white flex items-center justify-end gap-2 text-xs">
           <div className="flex items-center gap-2">
             <button
@@ -815,18 +640,18 @@ export function MyLeaveRequests({
               disabled={currentPage <= 1}
               aria-label="Halaman Sebelumnya"
               title="Halaman Sebelumnya"
-              className={`w-8 h-8 rounded-xl border flex items-center justify-center transition-all ${
+              className={`w-8 h-8 rounded-full border flex items-center justify-center transition-all ${
                 currentPage <= 1
                   ? 'bg-slate-50 text-slate-300 border-slate-200 cursor-not-allowed'
-                  : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200 shadow-2xs hover:shadow-xs cursor-pointer active:scale-95'
+                  : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200 cursor-pointer active:scale-95'
               }`}
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
 
-            <div className="px-3 py-1 bg-slate-100 rounded-lg font-bold text-slate-700 text-xs">
+            <span className="px-2.5 py-1 font-bold text-slate-600 text-xs tabular-nums">
               {currentPage} / {totalPages}
-            </div>
+            </span>
 
             <button
               type="button"
@@ -834,10 +659,10 @@ export function MyLeaveRequests({
               disabled={currentPage >= totalPages}
               aria-label="Halaman Selanjutnya"
               title="Halaman Selanjutnya"
-              className={`w-8 h-8 rounded-xl border flex items-center justify-center transition-all ${
+              className={`w-8 h-8 rounded-full border flex items-center justify-center transition-all ${
                 currentPage >= totalPages
                   ? 'bg-slate-50 text-slate-300 border-slate-200 cursor-not-allowed'
-                  : 'bg-[#1E3A8A] hover:bg-[#172554] text-white border-[#1E3A8A] shadow-2xs hover:shadow-xs cursor-pointer active:scale-95'
+                  : 'bg-[#1E3A8A] hover:bg-[#172554] text-white border-[#1E3A8A] cursor-pointer active:scale-95'
               }`}
             >
               <ChevronRight className="w-4 h-4" />
@@ -853,7 +678,7 @@ export function MyLeaveRequests({
             className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity cursor-pointer"
             onClick={() => setCancelTargetId(null)}
           />
-          <div className="relative w-full max-w-sm bg-white rounded-3xl border border-slate-200 shadow-2xl p-6 space-y-4 animate-in fade-in zoom-in-95 duration-200">
+          <div className="relative w-full max-w-sm bg-white rounded-3xl shadow-2xl p-6 space-y-4 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="font-bold text-base text-slate-900">
@@ -909,7 +734,7 @@ export function MyLeaveRequests({
             className={`relative z-10 bg-white shadow-2xl flex flex-col min-h-0 overflow-hidden transition-all duration-300 font-sans ${
               isFormModalFullScreen
                 ? 'w-full h-full max-w-none max-h-none rounded-none border-0'
-                : 'w-full max-w-md sm:max-w-lg h-full max-h-[calc(100vh-1.25rem)] sm:max-h-[calc(100vh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
+                : 'w-full max-w-md sm:max-w-lg h-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
             }`}
           >
             {/* Header Drawer */}
@@ -971,7 +796,7 @@ export function MyLeaveRequests({
                   </select>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3.5">
+                <div className="grid grid-cols-1 xs:grid-cols-2 gap-3.5">
                   <div>
                     <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1.5">Tanggal Mulai *</label>
                     <input
@@ -1100,7 +925,7 @@ export function MyLeaveRequests({
                 <button
                   type="submit"
                   disabled={isSubmitting || isUploadingAttachment || !!liveConflict}
-                  className="px-6 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-xl text-xs shadow-xs cursor-pointer active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                  className="px-6 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-full text-xs shadow-xs cursor-pointer active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                 >
                   {(isSubmitting || isUploadingAttachment) && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>{isUploadingAttachment ? 'Mengunggah Lampiran...' : isSubmitting ? 'Mengirim Pengajuan...' : 'Kirim Pengajuan'}</span>
@@ -1111,153 +936,181 @@ export function MyLeaveRequests({
         </div>
       )}
 
-      {/* MODAL DETAIL */}
-      {selectedLeaveDetail && (
-        <div
-          className={`fixed inset-0 z-50 flex animate-in fade-in duration-200 ${
-            isDetailModalFullScreen
-              ? 'items-center justify-center p-0'
-              : 'justify-end items-center p-2.5 sm:p-4 md:p-5'
-          }`}
-        >
-          <div
-            className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs transition-opacity cursor-pointer"
-            onClick={() => setSelectedLeaveDetail(null)}
-          />
-          <div
-            className={`relative z-10 bg-white shadow-2xl flex flex-col min-h-0 overflow-hidden transition-all duration-300 font-sans ${
-              isDetailModalFullScreen
-                ? 'w-full h-full max-w-none max-h-none rounded-none border-0'
-                : 'w-full max-w-sm sm:max-w-md h-full max-h-[calc(100vh-1.25rem)] sm:max-h-[calc(100vh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
-            }`}
-          >
-            <div className="px-5 py-4 border-b border-slate-100 flex items-start justify-between shrink-0 bg-white gap-3">
-              {/* Zoom Button di pojok kiri atas */}
-              <div className="w-9 shrink-0 flex items-start">
-                <button
-                  type="button"
-                  onClick={() => setIsDetailModalFullScreen(!isDetailModalFullScreen)}
-                  className="p-1.5 sm:p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl border border-slate-200/80 transition-colors cursor-pointer shrink-0 mt-0.5"
-                  title={isDetailModalFullScreen ? "Perkecil Tampilan" : "Perbesar Layar Penuh"}
-                >
-                  {isDetailModalFullScreen ? (
-                    <Minimize2 className="w-4 h-4 text-slate-600" />
-                  ) : (
-                    <Maximize2 className="w-4 h-4 text-slate-600" />
-                  )}
-                </button>
-              </div>
+      {/* DRAWER DETAIL PENGAJUAN IZIN (Opsi P1 — Two-Tone, Tanpa Ikon Fullscreen) */}
+      {selectedLeaveDetail && (() => {
+        const leaveStatus = selectedLeaveDetail.status;
+        const statusPillClass =
+          leaveStatus === 'APPROVED'
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            : leaveStatus === 'REJECTED'
+              ? 'bg-rose-50 text-rose-700 border-rose-200'
+              : 'bg-amber-50 text-amber-800 border-amber-200';
+        const statusDotClass =
+          leaveStatus === 'APPROVED'
+            ? 'bg-emerald-500'
+            : leaveStatus === 'REJECTED'
+              ? 'bg-rose-500'
+              : 'bg-amber-500';
+        const statusLabel =
+          leaveStatus === 'APPROVED'
+            ? 'Disetujui'
+            : leaveStatus === 'REJECTED'
+              ? 'Ditolak'
+              : 'Menunggu';
+        const av = currentUser.avatar || selectedLeaveDetail.userAvatar;
+        const initials = (currentUser.name || 'K')
+          .trim()
+          .split(/\s+/)
+          .map((p) => p[0])
+          .join('')
+          .substring(0, 2)
+          .toUpperCase();
+        const formatLongId = (dateStr: string) => {
+          if (!dateStr) return '-';
+          try {
+            const [y, m, d] = dateStr.split('-').map(Number);
+            return new Intl.DateTimeFormat('id-ID', {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+            }).format(new Date(y, m - 1, d));
+          } catch {
+            return formatShortDate(dateStr);
+          }
+        };
+        const cleanPeriod =
+          selectedLeaveDetail.startDate === selectedLeaveDetail.endDate
+            ? formatLongId(selectedLeaveDetail.startDate)
+            : `${formatLongId(selectedLeaveDetail.startDate)} – ${formatLongId(selectedLeaveDetail.endDate)}`;
 
-              {/* Judul & Subjudul diposisikan di tengah persis */}
-              <div className="flex-1 min-w-0 text-center px-1 sm:px-3 space-y-1 flex flex-col items-center justify-center pt-1">
-                <h3 className="font-bold text-base text-slate-900 tracking-tight leading-snug">Rincian Pengajuan Izin</h3>
-                <p className="text-xs text-slate-500 leading-normal font-normal">Detail permohonan dan status persetujuan</p>
-              </div>
-
-              {/* Container Tombol Tutup Panel di pojok kanan atas */}
-              <div className="w-9 shrink-0 flex items-start justify-end">
-                <button
-                  type="button"
-                  onClick={() => setSelectedLeaveDetail(null)}
-                  className="p-1.5 sm:p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-full border border-slate-200 transition-colors cursor-pointer shrink-0 mt-0.5"
-                  title="Tutup"
-                >
-                  <X className="w-4 h-4 sm:w-5 sm:h-5 text-slate-600" />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-6 space-y-4 text-xs sm:text-sm">
-              {/* Profil Pemohon - Klik untuk popup profil simpel */}
-              <div
-                onClick={() => setSimpleProfilePopup({ name: currentUser.name, avatar: currentUser.avatar })}
-                className="flex items-center gap-3 p-3 bg-slate-50 hover:bg-blue-50/60 rounded-xl border border-slate-200/80 cursor-pointer transition-colors group"
-                title="Klik untuk melihat profil"
-              >
-                <img
-                  src={currentUser.avatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUser.name)}&background=1E3A8A&color=fff`}
-                  alt={currentUser.name}
-                  className="w-10 h-10 rounded-full object-cover border border-slate-200 group-hover:scale-105 transition-transform shrink-0"
-                />
-                <div className="min-w-0 flex-1">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Pemohon (Profil)</span>
-                  <p className="font-bold text-slate-900 truncate group-hover:text-[#1E3A8A] transition-colors">{currentUser.name}</p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3.5">
-                <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Kategori</span>
-                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold inline-block ${getCategoryBadgeClass(selectedLeaveDetail.category)}`}>
+        return (
+          <div className="fixed inset-0 z-50 flex justify-end items-center p-2.5 sm:p-4 md:p-5 animate-in fade-in duration-200">
+            <div
+              className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs transition-opacity cursor-pointer"
+              onClick={() => setSelectedLeaveDetail(null)}
+            />
+            <div className="relative z-10 bg-[#F5F7FB] shadow-2xl flex flex-col min-h-0 overflow-hidden w-full max-w-md sm:max-w-lg h-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out font-sans">
+              {/* Top Bar Putih (Status + Kategori + Tutup, tanpa ikon full-screen) */}
+              <div className="px-5 py-3.5 bg-white border-b border-slate-100 flex items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-2 flex-wrap min-w-0">
+                  <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border inline-flex items-center gap-1.5 ${statusPillClass}`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${statusDotClass}`} />
+                    <span>{statusLabel}</span>
+                  </span>
+                  <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${getCategoryBadgeClass(selectedLeaveDetail.category)}`}>
                     {categoryLabels[selectedLeaveDetail.category]}
                   </span>
                 </div>
-                <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Status Persetujuan</span>
-                  {selectedLeaveDetail.status === 'APPROVED' ? (
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#DCFCE7] text-[#15803D] border border-[#86EFAC]/70 inline-flex items-center gap-1.5 shadow-2xs">
-                      <Check className="w-3.5 h-3.5 stroke-[2.5]" /> Disetujui
-                    </span>
-                  ) : selectedLeaveDetail.status === 'REJECTED' ? (
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#FFE4E6] text-[#E11D48] border border-[#FDA4AF]/70 inline-flex items-center gap-1.5 shadow-2xs">
-                      <X className="w-3.5 h-3.5 stroke-[2.5]" /> Ditolak
-                    </span>
-                  ) : (
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A]/70 inline-flex items-center gap-1.5 shadow-2xs">
-                      <Clock className="w-3.5 h-3.5" /> Menunggu
-                    </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedLeaveDetail(null)}
+                  className="w-8 h-8 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                  title="Tutup"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Body Two-Tone */}
+              <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3.5 custom-scrollbar">
+                {/* Kartu 1: Profil Pemohon + Periode Izin */}
+                <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.06)] space-y-4">
+                  <div
+                    className="flex items-center gap-3 cursor-pointer group"
+                    onClick={() => setSimpleProfilePopup({ name: currentUser.name, avatar: av })}
+                    title="Klik untuk melihat foto profil"
+                  >
+                    {av ? (
+                      <img
+                        src={av}
+                        alt={currentUser.name}
+                        className="w-11 h-11 rounded-2xl object-cover border border-slate-200 shrink-0 group-hover:ring-2 group-hover:ring-blue-200 transition-all"
+                      />
+                    ) : (
+                      <div className="w-11 h-11 rounded-2xl bg-[#1E3A8A] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                        {initials}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-sm sm:text-base font-extrabold text-slate-900 group-hover:text-[#1E3A8A] transition-colors truncate">
+                        {currentUser.name}
+                      </p>
+                      <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                        {currentUser.department || 'Divisi Tim'} ·{' '}
+                        {EMPLOYMENT_TYPE_LABELS[currentUser.employmentType] ||
+                          currentUser.employmentType ||
+                          'Karyawan'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/60 space-y-1">
+                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Periode Izin</p>
+                    <p className="text-xs sm:text-sm font-extrabold text-slate-900">{cleanPeriod}</p>
+                  </div>
+                </div>
+
+                {/* Kartu 2: Alasan Pengajuan + Catatan Penolakan / Lampiran */}
+                <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-[0_4px_16px_-4px_rgba(15,23,42,0.06)] space-y-3.5">
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Alasan Pengajuan</p>
+                    <div className="border-l-2 border-[#1E3A8A]/40 pl-3 py-0.5">
+                      <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                        {selectedLeaveDetail.reason}
+                      </p>
+                    </div>
+                  </div>
+
+                  {leaveStatus === 'REJECTED' && selectedLeaveDetail.rejectionReason && (
+                    <div className="pt-3 border-t border-slate-100 space-y-1.5">
+                      <p className="text-[11px] font-bold text-rose-500 uppercase tracking-wider">Catatan Penolakan</p>
+                      <div className="border-l-2 border-rose-400 pl-3 py-0.5">
+                        <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                          {selectedLeaveDetail.rejectionReason}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedLeaveDetail.attachmentName && (
+                    <div className="pt-3 border-t border-slate-100 space-y-1.5">
+                      <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Lampiran Dokumen</p>
+                      <button
+                        type="button"
+                        onClick={(e) => handleOpenAttachment(e, selectedLeaveDetail)}
+                        className="w-full p-2.5 rounded-xl bg-slate-50 hover:bg-blue-50/50 border border-slate-200/80 hover:border-blue-200 flex items-center justify-between gap-2 text-xs font-bold text-[#1E3A8A] transition-colors cursor-pointer group"
+                      >
+                        <span className="inline-flex items-center gap-2 min-w-0">
+                          <Paperclip className="w-3.5 h-3.5 text-[#1E3A8A] shrink-0" />
+                          <span className="truncate">{selectedLeaveDetail.attachmentName}</span>
+                        </span>
+                        <ExternalLink className="w-3.5 h-3.5 text-[#1E3A8A]/70 group-hover:text-[#1E3A8A] shrink-0" />
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>
 
-              <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80 space-y-1">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Periode &amp; Durasi</span>
-                <p className="font-bold text-slate-900">
-                  {formatPeriodAndDuration(selectedLeaveDetail.startDate, selectedLeaveDetail.endDate, selectedLeaveDetail.totalDays)}
-                </p>
-              </div>
-
-              <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80 space-y-1">
-                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Alasan Lengkap</span>
-                <p className="text-slate-800 leading-relaxed font-medium">"{selectedLeaveDetail.reason}"</p>
-              </div>
-
-              {selectedLeaveDetail.attachmentName && (
-                <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80 space-y-1">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Lampiran Surat</span>
+              {/* Footer Sticky (Hanya saat status PENDING) */}
+              {leaveStatus === 'PENDING' && (
+                <div className="px-5 py-3.5 bg-white border-t border-slate-100 flex items-center justify-end shrink-0">
                   <button
                     type="button"
-                    onClick={(e) => handleOpenAttachment(e, selectedLeaveDetail)}
-                    className="inline-flex items-center gap-2 text-xs font-bold text-[#1E3A8A] hover:text-[#172554] hover:underline cursor-pointer group"
-                    title={`Buka ${selectedLeaveDetail.attachmentName}`}
+                    onClick={() => executeCancelLeave(selectedLeaveDetail.id)}
+                    className="w-full h-10 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition-colors cursor-pointer shadow-xs active:scale-[0.98]"
                   >
-                    <Paperclip className="w-3.5 h-3.5 text-[#1E3A8A] group-hover:scale-110 transition-transform" />
-                    <span>{selectedLeaveDetail.attachmentName}</span>
-                    <ExternalLink className="w-3.5 h-3.5 text-[#1E3A8A]/70 group-hover:text-[#1E3A8A]" />
+                    Batalkan Pengajuan Ini
                   </button>
                 </div>
               )}
             </div>
-
-            {selectedLeaveDetail.status === 'PENDING' && (
-              <div className="px-6 py-4.5 border-t border-slate-100 bg-white flex items-center justify-end gap-3 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    executeCancelLeave(selectedLeaveDetail.id);
-                  }}
-                  className="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs transition-colors"
-                >
-                  Batalkan Pengajuan Ini
-                </button>
-              </div>
-            )}
           </div>
-        </div>
-      )}
+        );
+      })()}
       {/* Toast Notifikasi Berkas (Otomatis Hilang 4 Detik, Tanpa Icon Silang) */}
       {fileAlert && (
-        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[100] px-4 py-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl shadow-xl flex items-center gap-2.5 text-xs sm:text-sm font-semibold animate-in fade-in slide-in-from-top-3 duration-200">
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[100] px-4 py-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl  flex items-center gap-2.5 text-xs sm:text-sm font-semibold animate-in fade-in slide-in-from-top-3 duration-200">
           <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
           <span>{fileAlert}</span>
         </div>

@@ -159,6 +159,8 @@ export function EmployeeBiodata({ currentUser, onUserUpdated }: EmployeeBiodataP
   const [isPaymentDropdownOpen, setIsPaymentDropdownOpen] = useState(false);
 
   // Form Fields - Keamanan & Ganti Sandi (Opsional)
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -282,6 +284,13 @@ export function EmployeeBiodata({ currentUser, onUserUpdated }: EmployeeBiodataP
       }
     }
 
+    const isEmailBeingChanged = email.trim().toLowerCase() !== (currentUser.email || '').trim().toLowerCase();
+    if ((newPassword.trim() || isEmailBeingChanged) && !currentPassword) {
+      setActiveTab('security');
+      setErrorMessage('Isi kata sandi saat ini untuk mengganti email atau kata sandi.');
+      return;
+    }
+
     setIsSubmitting(true);
     setErrorMessage(null);
 
@@ -332,6 +341,9 @@ export function EmployeeBiodata({ currentUser, onUserUpdated }: EmployeeBiodataP
       if (isPasswordChanged) {
         serverPayload.password = newPassword.trim();
       }
+      if (isPasswordChanged || isEmailChanged) {
+        serverPayload.current_password = currentPassword;
+      }
 
       try {
         const apiRes = await ApiClient.updateProfile(serverPayload);
@@ -340,8 +352,17 @@ export function EmployeeBiodata({ currentUser, onUserUpdated }: EmployeeBiodataP
         }
       } catch (apiErr: any) {
         console.warn('Gagal sinkron profil ke server backend:', apiErr);
-        if (apiErr?.status === 422 || apiErr?.status === 400) {
+        if (apiErr?.status === 422 || apiErr?.status === 400 || apiErr?.status === 403) {
+          if (/kata sandi saat ini/i.test(apiErr?.message || '')) {
+            setActiveTab('security');
+          }
           setErrorMessage(apiErr?.message || 'Data profil tidak valid.');
+          setIsSubmitting(false);
+          return;
+        }
+        // Ganti kata sandi/email wajib tersimpan di server; jangan tampilkan sukses palsu saat offline
+        if (isPasswordChanged || isEmailChanged) {
+          setErrorMessage('Gagal terhubung ke server. Email dan kata sandi hanya bisa diganti saat online.');
           setIsSubmitting(false);
           return;
         }
@@ -433,6 +454,7 @@ export function EmployeeBiodata({ currentUser, onUserUpdated }: EmployeeBiodataP
 
       onUserUpdated(updated);
       setNewPassword('');
+      setCurrentPassword('');
       setConfirmPassword('');
       let msg = 'Biodata diri berhasil diperbarui dan disimpan!';
       if (isEmailChanged && isPasswordChanged) {
@@ -517,7 +539,7 @@ export function EmployeeBiodata({ currentUser, onUserUpdated }: EmployeeBiodataP
                   </button>
                   <span
                     onClick={() => setActiveTab(step.id as BiodataTabKey)}
-                    className={`mt-2 text-xs font-semibold text-center cursor-pointer transition-colors max-w-[80px] sm:max-w-none leading-tight ${
+                    className={`mt-1.5 sm:mt-2 text-[10px] sm:text-xs font-semibold text-center cursor-pointer transition-colors max-w-[64px] sm:max-w-none leading-tight ${
                       isActive
                         ? 'text-[#1E3A8A] font-bold'
                         : isCompleted
@@ -535,7 +557,7 @@ export function EmployeeBiodata({ currentUser, onUserUpdated }: EmployeeBiodataP
       </div>
 
       {/* MIDDLE & BOTTOM SECTION: Kolom Form dengan Card */}
-      <div className="w-full bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl shadow-sm sm:shadow-md p-5 sm:p-7 md:p-8">
+      <div className="w-full bg-white rounded-3xl sm:rounded-3xl sm:shadow-md p-5 sm:p-7 md:p-8">
         {/* Alert Error */}
         {errorMessage && (
           <div className="mb-5 p-3.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs sm:text-sm flex items-center gap-2 animate-in fade-in">
@@ -609,7 +631,7 @@ export function EmployeeBiodata({ currentUser, onUserUpdated }: EmployeeBiodataP
                         type="button"
                         disabled={isUploading}
                         onClick={() => fileInputRef.current?.click()}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#1E3A8A] hover:bg-[#172554] disabled:opacity-60 text-white font-bold rounded-xl text-xs shadow-2xs transition-all cursor-pointer active:scale-95"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#1E3A8A] hover:bg-[#172554] disabled:opacity-60 text-white font-bold rounded-full text-xs shadow-2xs transition-all cursor-pointer active:scale-95"
                       >
                         <Camera className="w-3.5 h-3.5" />
                         <span>{avatar ? 'Ganti Foto' : 'Pilih Foto'}</span>
@@ -839,7 +861,7 @@ export function EmployeeBiodata({ currentUser, onUserUpdated }: EmployeeBiodataP
                           className="fixed inset-0 z-30"
                           onClick={() => setIsPaymentDropdownOpen(false)}
                         />
-                        <div className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl p-2 z-40 max-h-60 overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+                        <div className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-2xl  p-2 z-40 max-h-60 overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
                           {/* Bagian: Dompet Digital (E-Wallet) */}
                           <div className="px-2.5 py-1 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
                             Dompet Digital (E-Wallet)
@@ -939,11 +961,36 @@ export function EmployeeBiodata({ currentUser, onUserUpdated }: EmployeeBiodataP
             <div className="animate-in fade-in duration-150 min-h-[230px] md:min-h-0 md:h-[152px] flex flex-col justify-between space-y-4 md:space-y-0">
               <div className="pb-2 border-b border-slate-100">
                 <h3 className="text-sm font-bold text-slate-800">Keamanan & Kata Sandi</h3>
-                <p className="text-xs text-slate-500 mt-0.5">Perbarui kata sandi akun Anda untuk mengamankan akses ke portal.</p>
+                <p className="text-xs text-slate-500 mt-0.5">Perbarui kata sandi akun Anda. Kata sandi saat ini wajib diisi bila mengganti email atau kata sandi.</p>
               </div>
 
-              {/* Form Input Password Baru */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Form Input Password Saat Ini & Password Baru */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    Kata Sandi Saat Ini
+                  </label>
+                  <div className="relative flex items-center">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
+                    <input
+                      type={showCurrentPassword ? 'text' : 'password'}
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      autoComplete="current-password"
+                      placeholder="Kata sandi sekarang"
+                      className="w-full h-11 pl-10 pr-10 bg-white border border-slate-300 focus:border-[#1E3A8A] focus:ring-2 focus:ring-blue-100 rounded-xl text-sm text-slate-900 outline-none transition-all"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                      className="absolute right-3 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                      title={showCurrentPassword ? 'Sembunyikan' : 'Tampilkan'}
+                    >
+                      {showCurrentPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
                 <div className="space-y-1.5">
                   <label className="block text-xs font-semibold text-slate-700">
                     Kata Sandi Baru <span className="text-slate-400 font-normal">(Opsional)</span>
@@ -1056,7 +1103,7 @@ export function EmployeeBiodata({ currentUser, onUserUpdated }: EmployeeBiodataP
 
       {/* Pop-up Kecil Sukses di Kanan Bawah (Floating Toast di Luar Card) */}
       {saveSuccess && (
-        <div className="fixed bottom-6 right-6 z-50 max-w-sm sm:max-w-md bg-white border border-emerald-200 text-slate-800 p-4 rounded-2xl shadow-xl flex items-start gap-3 animate-in fade-in slide-in-from-bottom-5 duration-300">
+        <div className="fixed bottom-6 right-6 z-50 max-w-sm sm:max-w-md bg-white border border-emerald-200 text-slate-800 p-4 rounded-2xl  flex items-start gap-3 animate-in fade-in slide-in-from-bottom-5 duration-300">
           <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5">
             <CheckCircle2 className="w-4 h-4 text-emerald-600" />
           </div>

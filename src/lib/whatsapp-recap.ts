@@ -2,10 +2,10 @@ import { AttendanceRecord, DailyTaskLog, LeaveRequest, User, EmploymentType } fr
 import { formatIndonesianDate } from './time-utils.ts';
 
 export const EMPLOYMENT_TYPE_LABELS: Record<EmploymentType, string> = {
-  INTERN: 'Magang (Internship)',
-  FREELANCE: 'Freelance',
+  INTERN: 'Magang',
   CONTRACT: 'Karyawan Kontrak',
   PERMANENT: 'Karyawan Tetap',
+  FREELANCE: 'Freelance',
 };
 
 /**

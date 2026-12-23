@@ -3,43 +3,30 @@ import {
   X,
   Maximize2,
   Minimize2,
-  FileCheck,
   MessageSquare,
-  Download,
   Link2,
-  Send,
   Trash2,
   Paperclip,
   ArrowRight,
-  ShieldCheck,
   Calendar,
   Plus,
   ExternalLink,
-  FileUp,
-  Image as ImageIcon,
   Check,
   RotateCcw,
   Globe,
   CheckCircle2,
   ArrowUp,
   AlertCircle,
+  Send,
   Clock,
-  Sparkles,
-  Tag,
-  Users,
-  CheckSquare,
-  Upload,
-  FileText,
-  FolderArchive,
-  Eye,
 } from 'lucide-react';
 import { TaskItem, TaskStatus, TaskAttachment, TaskActivity, User as UserType } from '../../types/index.ts';
 import { AppStorage } from '../../lib/storage.ts';
-import { formatIndonesianDateShort } from '../../lib/time-utils.ts';
 import { ModernConfirmDialog } from '../common/ModernConfirmDialog.tsx';
 import { uploadHybridFile } from '../../lib/file-uploader.ts';
 import { openExternalLink, openAttachmentDirectly, isImageFile } from '../../lib/open-media.ts';
 import { isTaskCreatedByUser } from '../../lib/task-sync.ts';
+import { MediaPreviewModal, MediaPreviewData } from '../common/MediaPreviewModal.tsx';
 
 interface TaskDetailModalProps {
   task: TaskItem | null;
@@ -47,6 +34,24 @@ interface TaskDetailModalProps {
   currentUser: UserType;
   users: UserType[];
   onRefresh: () => void;
+}
+
+function getLocalTimestampMinute(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  return `${y}-${m}-${d} ${hh}:${mm}`;
+}
+
+function normalizeTimestampMinute(ts?: string): string {
+  if (!ts) return '';
+  return ts
+    .replace('T', ' ')
+    .replace(/(\d{2})\.(\d{2})/, '$1:$2')
+    .substring(0, 16);
 }
 
 function formatBytes(bytes: number): string {
@@ -65,17 +70,14 @@ function sanitizeNoteText(note?: string): string {
   return note;
 }
 
-function formatChipName(fullName?: string): string {
-  if (!fullName) return 'User';
-  const parts = fullName.trim().split(/\s+/);
-  if (parts.length <= 1) return parts[0];
-  return `${parts[0]} ${parts[1][0]}.`;
-}
-
-function formatIndonesianDateFull(dateStr?: string): string {
+function formatIndonesianDateShort(dateStr?: string): string {
   if (!dateStr) return '-';
   try {
-    const raw = dateStr.includes('T') ? dateStr.split('T')[0] : dateStr.includes(' ') ? dateStr.split(' ')[0] : dateStr;
+    const raw = dateStr.includes('T')
+      ? dateStr.split('T')[0]
+      : dateStr.includes(' ')
+      ? dateStr.split(' ')[0]
+      : dateStr;
     const parts = raw.split('-');
     let d: Date;
     if (parts.length === 3) {
@@ -84,40 +86,42 @@ function formatIndonesianDateFull(dateStr?: string): string {
       d = new Date(dateStr);
     }
     if (isNaN(d.getTime())) return dateStr;
-    const formatted = new Intl.DateTimeFormat('id-ID', {
+    return new Intl.DateTimeFormat('id-ID', {
       day: 'numeric',
-      month: 'long',
+      month: 'short',
       year: 'numeric',
-    }).format(d);
-    return formatted.replace(/[\u202f\u00a0\s]+/g, ' ').trim();
+    })
+      .format(d)
+      .replace(/[\u202f\u00a0\s]+/g, ' ')
+      .trim();
   } catch {
     return dateStr;
   }
-}
-
-function formatDateTimeFull(dateStr?: string): string {
-  return formatIndonesianDateFull(dateStr);
 }
 
 function formatActivityDateDivider(ts?: string): string {
   if (!ts) return 'Hari ini';
   try {
     const rawDate = ts.includes(' ') ? ts.split(' ')[0] : ts.includes('T') ? ts.split('T')[0] : ts;
-    const today = new Date().toISOString().split('T')[0];
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     if (rawDate === today) return 'Hari ini';
 
-    const yesterdayObj = new Date();
+    const yesterdayObj = new Date(now);
     yesterdayObj.setDate(yesterdayObj.getDate() - 1);
-    const yesterday = yesterdayObj.toISOString().split('T')[0];
+    const yesterday = `${yesterdayObj.getFullYear()}-${String(yesterdayObj.getMonth() + 1).padStart(2, '0')}-${String(yesterdayObj.getDate()).padStart(2, '0')}`;
     if (rawDate === yesterday) return 'Kemarin';
 
-    const d = new Date(rawDate);
-    if (!isNaN(d.getTime())) {
-      return d.toLocaleDateString('id-ID', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      });
+    const parts = rawDate.split('-');
+    if (parts.length === 3) {
+      const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+      if (!isNaN(d.getTime())) {
+        return d.toLocaleDateString('id-ID', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        });
+      }
     }
     return rawDate;
   } catch {
@@ -143,14 +147,40 @@ function extractActivityTime(ts?: string): string {
   return ts;
 }
 
+function isDueDateOverdue(dueDate?: string, status?: TaskStatus): boolean {
+  if (!dueDate || status === 'DONE' || status === 'REVIEWED') return false;
+  const raw = dueDate.includes('T')
+    ? dueDate.split('T')[0]
+    : dueDate.includes(' ')
+    ? dueDate.split(' ')[0]
+    : dueDate;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return false;
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  return raw < today;
+}
+
+function getAttachmentBadge(att: TaskAttachment): { label: string; cls: string } {
+  if (att.type === 'LINK') {
+    return { label: 'LINK', cls: 'bg-blue-50 text-[#1E3A8A]' };
+  }
+  const lower = (att.name || '').toLowerCase();
+  if (lower.endsWith('.pdf')) return { label: 'PDF', cls: 'bg-rose-50 text-rose-600' };
+  if (/\.(png|jpe?g|gif|webp|svg)$/.test(lower)) return { label: 'IMG', cls: 'bg-emerald-50 text-emerald-700' };
+  if (/\.(zip|rar|7z)$/.test(lower)) return { label: 'ZIP', cls: 'bg-amber-50 text-amber-700' };
+  if (/\.(xlsx?|csv)$/.test(lower)) return { label: 'XLS', cls: 'bg-emerald-50 text-emerald-700' };
+  if (/\.(docx?|txt)$/.test(lower)) return { label: 'DOC', cls: 'bg-sky-50 text-sky-700' };
+  return { label: 'FILE', cls: 'bg-slate-100 text-slate-600' };
+}
+
 function getTaskActivities(task: TaskItem, users: UserType[]): TaskActivity[] {
-  let list: TaskActivity[] = Array.isArray(task.activities) ? [...task.activities] : [];
+  const list: TaskActivity[] = Array.isArray(task.activities) ? [...task.activities] : [];
 
   const adminUser = users.find((u) => u.id === task.createdBy || u.role === 'ADMIN') || {
     id: task.createdBy || 'admin',
     name: 'Administrator',
     role: 'ADMIN' as const,
-    avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=256&q=80',
+    avatar: '',
   };
   const empUser = users.find((u) => u.id === task.assignedTo) || {
     id: task.assignedTo || 'employee',
@@ -159,11 +189,14 @@ function getTaskActivities(task: TaskItem, users: UserType[]): TaskActivity[] {
     avatar: task.assignedAvatar,
   };
 
-  // 1. Pastikan submission notes (bukti hasil kerja) selalu masuk ke riwayat obrolan jika belum tercatat di activities
   if (task.submissionNotes) {
-    const hasSub = list.some((a) => a.type === 'SUBMITTED' || (a.notes && a.notes.trim() === task.submissionNotes?.trim()));
+    const hasSub = list.some(
+      (a) => a.type === 'SUBMITTED' || (a.notes && a.notes.trim() === task.submissionNotes?.trim())
+    );
     if (!hasSub) {
-      const empAtts = (task.attachments || []).filter((a) => a.uploadedBy !== task.createdBy && a.stage !== 'TODO');
+      const empAtts = (task.attachments || []).filter(
+        (a) => a.uploadedBy !== task.createdBy && a.stage !== 'TODO'
+      );
       list.push({
         id: `act-sub-${task.id}`,
         type: 'SUBMITTED',
@@ -178,12 +211,13 @@ function getTaskActivities(task: TaskItem, users: UserType[]): TaskActivity[] {
     }
   }
 
-  // 2. Pastikan review / revision notes selalu masuk ke riwayat obrolan jika belum tercatat di activities
   if (task.reviewNotes) {
     const isApproved = task.status === 'REVIEWED';
-    const hasRev = list.some((a) =>
-      (a.type === 'REVISION_REQUESTED' || a.type === 'APPROVED') ||
-      (a.notes && a.notes.trim() === task.reviewNotes?.trim())
+    const hasRev = list.some(
+      (a) =>
+        a.type === 'REVISION_REQUESTED' ||
+        a.type === 'APPROVED' ||
+        (a.notes && a.notes.trim() === task.reviewNotes?.trim())
     );
     if (!hasRev) {
       list.push({
@@ -225,9 +259,48 @@ export function TaskDetailModal({
   const [activeTask, setActiveTask] = useState<TaskItem>(task);
   const [isFullScreen, setIsFullScreen] = useState(false);
 
+  // Diskusi input state
+  const [commentText, setCommentText] = useState('');
+  const [commentAttachments, setCommentAttachments] = useState<TaskAttachment[]>([]);
+  const [showCommentAddLink, setShowCommentAddLink] = useState(false);
+  const [commentLinkTitle, setCommentLinkTitle] = useState('');
+  const [commentLinkUrl, setCommentLinkUrl] = useState('');
+
+  // Tugas Anda (direct upload / link) state
+  const [showAddMenu, setShowAddMenu] = useState(false);
+  const [showDirectAddLink, setShowDirectAddLink] = useState(false);
+  const [directLinkTitle, setDirectLinkTitle] = useState('');
+  const [directLinkUrl, setDirectLinkUrl] = useState('');
+  const [isUploadingFile, setIsUploadingFile] = useState(false);
+  const [taskUploadError, setTaskUploadError] = useState<string | null>(null);
+
+  // PIC revision note & attachments inline prompt
+  const [showRevisionBox, setShowRevisionBox] = useState(false);
+  const [revisionNote, setRevisionNote] = useState('');
+  const [revisionAttachments, setRevisionAttachments] = useState<TaskAttachment[]>([]);
+  const [showRevisionAddLink, setShowRevisionAddLink] = useState(false);
+  const [revisionLinkTitle, setRevisionLinkTitle] = useState('');
+  const [revisionLinkUrl, setRevisionLinkUrl] = useState('');
+  const [isUploadingRevisionFile, setIsUploadingRevisionFile] = useState(false);
+
+  const [taskToDelete, setTaskToDelete] = useState<string | null>(null);
+  const [previewMedia, setPreviewMedia] = useState<MediaPreviewData | null>(null);
+
+  const directFileInputRef = useRef<HTMLInputElement>(null);
+  const revisionFileInputRef = useRef<HTMLInputElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     setActiveTask(task);
     setIsFullScreen(false);
+    setShowAddMenu(false);
+    setShowDirectAddLink(false);
+    setShowRevisionBox(false);
+    setRevisionNote('');
+    setRevisionAttachments([]);
+    setShowRevisionAddLink(false);
+    setRevisionLinkTitle('');
+    setRevisionLinkUrl('');
   }, [task]);
 
   const handleModalClose = () => {
@@ -235,31 +308,9 @@ export function TaskDetailModal({
     onClose();
   };
 
-  const isAdmin = currentUser.role === 'ADMIN' || currentUser.role === 'SUPER_ADMIN';
+  const isSuperAdmin = currentUser.role === 'SUPER_ADMIN';
+  const isAdmin = currentUser.role === 'ADMIN' || isSuperAdmin;
   const userRole = currentUser.role;
-
-  // Discussion & attachment input state
-  const [previewNote, setPreviewNote] = useState('');
-  const [previewAttachments, setPreviewAttachments] = useState<TaskAttachment[]>([]);
-  const [taskUploadError, setTaskUploadError] = useState<string | null>(null);
-  const [showPreviewAddLink, setShowPreviewAddLink] = useState(false);
-  const [previewLinkTitle, setPreviewLinkTitle] = useState('');
-  const [previewLinkUrl, setPreviewLinkUrl] = useState('');
-  const [picDecision, setPicDecision] = useState<'APPROVE' | 'REVISION' | 'NOTE'>('APPROVE');
-  const [taskToDelete, setTaskToDelete] = useState<string | null>(null);
-
-  // Direct Attachment Upload state
-  const [showDirectAddLink, setShowDirectAddLink] = useState(false);
-  const [directLinkTitle, setDirectLinkTitle] = useState('');
-  const [directLinkUrl, setDirectLinkUrl] = useState('');
-
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setTimeout(() => {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }, 100);
-  }, [activeTask.id, activeTask.activities?.length, activeTask.status]);
 
   const refreshCurrentTask = (taskId: string) => {
     onRefresh();
@@ -269,15 +320,20 @@ export function TaskDetailModal({
     }
   };
 
-  // Hanya menampilkan lampiran awal penugasan dari PIC saat task dibuat (berkas chat stay di room chat)
-  const allAttachments: TaskAttachment[] = useMemo(() => {
-    if (Array.isArray(activeTask.attachments)) {
-      return activeTask.attachments.filter(
-        (att) => att.stage === 'TODO' || !att.stage || att.uploadedBy === activeTask.createdBy
-      );
-    }
-    return [];
+  // Lampiran dari pemberi tugas (brief / referensi awal penugasan)
+  const giverAttachments: TaskAttachment[] = useMemo(() => {
+    if (!Array.isArray(activeTask.attachments)) return [];
+    return activeTask.attachments.filter(
+      (att) => att.stage === 'TODO' || (!att.stage && Boolean(activeTask.createdBy) && att.uploadedBy === activeTask.createdBy)
+    );
   }, [activeTask.attachments, activeTask.createdBy]);
+
+  // Lampiran hasil pengerjaan dari pelaksana (tampil di kartu "Tugas Anda")
+  const taskWorkAttachments: TaskAttachment[] = useMemo(() => {
+    if (!Array.isArray(activeTask.attachments)) return [];
+    const giverIds = new Set(giverAttachments.map((a) => a.id));
+    return activeTask.attachments.filter((att) => !giverIds.has(att.id));
+  }, [activeTask.attachments, giverAttachments]);
 
   const handleUpdateStatus = (
     targetStatus: TaskStatus,
@@ -296,17 +352,19 @@ export function TaskDetailModal({
     refreshCurrentTask(activeTask.id);
   };
 
-  // Direct attachment upload to the task
+  // Unggah berkas langsung ke kartu "Tugas Anda"
   const handleDirectFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
     setTaskUploadError(null);
+    setIsUploadingFile(true);
+    setShowAddMenu(false);
 
     const newItems: TaskAttachment[] = [];
     for (const file of Array.from(files)) {
       try {
         const uploadRes = await uploadHybridFile(file, { folder: 'absenku/tasks' });
-        const newAtt: TaskAttachment = {
+        newItems.push({
           id: `att-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
           name: uploadRes.name,
           type: 'FILE',
@@ -315,10 +373,9 @@ export function TaskDetailModal({
           fileSize: formatBytes(uploadRes.size),
           uploadedBy: currentUser.id,
           uploadedByName: currentUser.name,
-          uploadedAt: new Date().toISOString().replace('T', ' ').substring(0, 16),
+          uploadedAt: getLocalTimestampMinute(),
           stage: 'DONE',
-        };
-        newItems.push(newAtt);
+        });
       } catch (err: any) {
         setTaskUploadError(err.message || 'Gagal mengunggah berkas.');
         setTimeout(() => setTaskUploadError(null), 4000);
@@ -330,9 +387,11 @@ export function TaskDetailModal({
       AppStorage.updateTask(activeTask.id, { attachments: updatedAttachments });
       refreshCurrentTask(activeTask.id);
     }
+    setIsUploadingFile(false);
     e.target.value = '';
   };
 
+  // Tambah tautan langsung ke kartu "Tugas Anda"
   const handleDirectAddLink = () => {
     if (!directLinkUrl.trim()) return;
     let formattedUrl = directLinkUrl.trim();
@@ -347,7 +406,7 @@ export function TaskDetailModal({
       url: formattedUrl,
       uploadedBy: currentUser.id,
       uploadedByName: currentUser.name,
-      uploadedAt: new Date().toISOString().replace('T', ' ').substring(0, 16),
+      uploadedAt: getLocalTimestampMinute(),
       stage: 'DONE',
     };
 
@@ -360,11 +419,19 @@ export function TaskDetailModal({
     setShowDirectAddLink(false);
   };
 
-  // Preview file upload inside chat bar
-  const handlePreviewFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleRemoveTaskAttachment = (attId?: string) => {
+    if (!attId) return;
+    const updatedAttachments = (activeTask.attachments || []).filter((a) => a.id !== attId);
+    AppStorage.updateTask(activeTask.id, { attachments: updatedAttachments });
+    refreshCurrentTask(activeTask.id);
+  };
+
+  // Unggah lampiran di bar komentar diskusi
+  const handleCommentFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
     setTaskUploadError(null);
+    setIsUploadingFile(true);
 
     for (const file of Array.from(files)) {
       try {
@@ -378,98 +445,45 @@ export function TaskDetailModal({
           fileSize: formatBytes(uploadRes.size),
           uploadedBy: currentUser.id,
           uploadedByName: currentUser.name,
-          uploadedAt: new Date().toISOString().replace('T', ' ').substring(0, 16),
+          uploadedAt: getLocalTimestampMinute(),
           stage: 'DONE',
         };
-        setPreviewAttachments((prev) => [...prev, newAtt]);
+        setCommentAttachments((prev) => [...prev, newAtt]);
       } catch (err: any) {
         setTaskUploadError(err.message || 'Gagal mengunggah berkas.');
         setTimeout(() => setTaskUploadError(null), 4000);
       }
     }
+    setIsUploadingFile(false);
     e.target.value = '';
   };
 
-  const handleAddPreviewLink = () => {
-    if (!previewLinkUrl.trim()) return;
-    let formattedUrl = previewLinkUrl.trim();
+  const handleAddCommentLink = () => {
+    if (!commentLinkUrl.trim()) return;
+    let formattedUrl = commentLinkUrl.trim();
     if (!/^https?:\/\//i.test(formattedUrl)) {
       formattedUrl = `https://${formattedUrl}`;
     }
 
     const newAtt: TaskAttachment = {
       id: `att-link-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-      name: previewLinkTitle.trim() || previewLinkUrl.trim(),
+      name: commentLinkTitle.trim() || commentLinkUrl.trim(),
       type: 'LINK',
       url: formattedUrl,
       uploadedBy: currentUser.id,
       uploadedByName: currentUser.name,
-      uploadedAt: new Date().toISOString().replace('T', ' ').substring(0, 16),
+      uploadedAt: getLocalTimestampMinute(),
       stage: 'DONE',
     };
 
-    setPreviewAttachments((prev) => [...prev, newAtt]);
-    setPreviewLinkTitle('');
-    setPreviewLinkUrl('');
-    setShowPreviewAddLink(false);
+    setCommentAttachments((prev) => [...prev, newAtt]);
+    setCommentLinkTitle('');
+    setCommentLinkUrl('');
+    setShowCommentAddLink(false);
   };
 
-  const handleRemovePreviewAttachment = (id?: string) => {
-    if (!id) return;
-    setPreviewAttachments((prev) => prev.filter((a) => a.id !== id));
-  };
-
-  const handleSendPreview = () => {
-    if (!previewNote.trim() && previewAttachments.length === 0) return;
-    const note = previewNote.trim();
-
-    handleUpdateStatus('DONE', {
-      submissionNotes: note,
-      newAttachments: previewAttachments,
-    });
-
-    setPreviewNote('');
-    setPreviewAttachments([]);
-    setShowPreviewAddLink(false);
-  };
-
-  const handlePicSubmitReview = () => {
-    const note = previewNote.trim();
-
-    if (picDecision === 'APPROVE') {
-      handleUpdateStatus('REVIEWED', {
-        reviewNotes: note,
-        newAttachments: previewAttachments,
-      });
-    } else if (picDecision === 'REVISION') {
-      handleUpdateStatus('IN_PROGRESS', {
-        reviewNotes: note,
-        newAttachments: previewAttachments,
-      });
-    } else {
-      if (!note && previewAttachments.length === 0) return;
-      const activity: TaskActivity = {
-        id: `act-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-        type: 'COMMENT_ADDED',
-        userId: currentUser.id,
-        userName: currentUser.name,
-        userAvatar: currentUser.avatar,
-        userRole: userRole,
-        timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
-        notes: note,
-        attachments: previewAttachments,
-      };
-      AppStorage.addTaskActivity(activeTask.id, activity);
-      refreshCurrentTask(activeTask.id);
-    }
-
-    setPreviewNote('');
-    setPreviewAttachments([]);
-    setShowPreviewAddLink(false);
-  };
-
-  const handleAddGeneralNote = () => {
-    if (!previewNote.trim() && previewAttachments.length === 0) return;
+  const handleSendComment = () => {
+    if (!commentText.trim() && commentAttachments.length === 0) return;
 
     const activity: TaskActivity = {
       id: `act-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
@@ -479,19 +493,107 @@ export function TaskDetailModal({
       userAvatar: currentUser.avatar,
       userRole: userRole,
       timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
-      notes: previewNote.trim(),
-      attachments: previewAttachments,
+      notes: commentText.trim(),
+      attachments: commentAttachments,
     };
     AppStorage.addTaskActivity(activeTask.id, activity);
     refreshCurrentTask(activeTask.id);
 
-    setPreviewNote('');
-    setPreviewAttachments([]);
-    setShowPreviewAddLink(false);
+    setCommentText('');
+    setCommentAttachments([]);
+    setShowCommentAddLink(false);
+    setTimeout(() => {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }, 100);
   };
 
   const handleStartTask = () => {
     handleUpdateStatus('IN_PROGRESS');
+  };
+
+  const handleSubmitTaskWork = () => {
+    handleUpdateStatus('DONE', {
+      submissionNotes: '',
+    });
+  };
+
+  const handleApproveTask = () => {
+    handleUpdateStatus('REVIEWED', {
+      reviewNotes: '',
+    });
+  };
+
+  const handleRevisionFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    setTaskUploadError(null);
+    setIsUploadingRevisionFile(true);
+
+    for (const file of Array.from(files)) {
+      try {
+        const uploadRes = await uploadHybridFile(file, { folder: 'absenku/tasks' });
+        const newAtt: TaskAttachment = {
+          id: `att-rev-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+          name: uploadRes.name,
+          type: 'FILE',
+          url: uploadRes.url,
+          fileType: uploadRes.type,
+          fileSize: formatBytes(uploadRes.size),
+          uploadedBy: currentUser.id,
+          uploadedByName: currentUser.name,
+          uploadedAt: getLocalTimestampMinute(),
+          stage: 'REVIEWED',
+        };
+        setRevisionAttachments((prev) => [...prev, newAtt]);
+      } catch (err: any) {
+        setTaskUploadError(err.message || 'Gagal mengunggah berkas revisi.');
+        setTimeout(() => setTaskUploadError(null), 4000);
+      }
+    }
+    setIsUploadingRevisionFile(false);
+    e.target.value = '';
+  };
+
+  const handleAddRevisionLink = () => {
+    if (!revisionLinkUrl.trim()) return;
+    let formattedUrl = revisionLinkUrl.trim();
+    if (!/^https?:\/\//i.test(formattedUrl)) {
+      formattedUrl = `https://${formattedUrl}`;
+    }
+
+    const newAtt: TaskAttachment = {
+      id: `att-rev-link-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      name: revisionLinkTitle.trim() || revisionLinkUrl.trim(),
+      type: 'LINK',
+      url: formattedUrl,
+      uploadedBy: currentUser.id,
+      uploadedByName: currentUser.name,
+      uploadedAt: getLocalTimestampMinute(),
+      stage: 'REVIEWED',
+    };
+
+    setRevisionAttachments((prev) => [...prev, newAtt]);
+    setRevisionLinkTitle('');
+    setRevisionLinkUrl('');
+    setShowRevisionAddLink(false);
+  };
+
+  const handleRemoveRevisionAttachment = (attId?: string) => {
+    if (!attId) return;
+    setRevisionAttachments((prev) => prev.filter((a) => a.id !== attId));
+  };
+
+  const handleRequestRevision = () => {
+    handleUpdateStatus('IN_PROGRESS', {
+      reviewNotes: revisionNote.trim(),
+      newAttachments: revisionAttachments,
+    });
+    setRevisionNote('');
+    setRevisionAttachments([]);
+    setShowRevisionAddLink(false);
+    setRevisionLinkTitle('');
+    setRevisionLinkUrl('');
+    setShowRevisionBox(false);
   };
 
   const executeDeleteTask = (taskId: string) => {
@@ -507,15 +609,10 @@ export function TaskDetailModal({
     refreshCurrentTask(activeTask.id);
   };
 
-  const activeTaskPicUser = users.find(
-    (u) =>
-      u.id === activeTask.createdBy ||
-      (u.name && activeTask.createdBy && u.name.trim().toLowerCase() === activeTask.createdBy.trim().toLowerCase()) ||
-      u.role === 'ADMIN'
-  );
-  const activeTaskPicName = activeTaskPicUser?.name || 'Administrator';
-  const shortDueDate = formatIndonesianDateFull(activeTask.dueDate) || activeTask.dueDate;
-  const isPICActive = isAdmin || isTaskCreatedByUser(activeTask, currentUser);
+  const shortDueDate = formatIndonesianDateShort(activeTask.dueDate);
+  const overdue = isDueDateOverdue(activeTask.dueDate, activeTask.status);
+
+  const isPICActive = isSuperAdmin || isTaskCreatedByUser(activeTask, currentUser);
   const isMyTaskActive =
     activeTask.assignedTo === currentUser.id ||
     (Boolean(currentUser.email) && activeTask.assignedTo === currentUser.email) ||
@@ -531,593 +628,973 @@ export function TaskDetailModal({
     (Boolean(currentUser.name) &&
       activeTask.assignedName?.toLowerCase().trim() ===
         currentUser.name.toLowerCase().trim());
-  const isDoneActive = activeTask.status === 'DONE' || activeTask.status === 'REVIEWED';
-  const canDeleteActive = isPICActive || (isMyTaskActive && isDoneActive);
+  // Super Admin hanya berperan sebagai pemberi tugas & peninjau, bukan pelaksana "Tugas Anda"
+  const isTaskExecutor = !isSuperAdmin && isMyTaskActive;
+  // Icon sampah hanya tampil saat status tugas sudah Selesai (REVIEWED)
+  const canDeleteActive = activeTask.status === 'REVIEWED' && (isPICActive || isMyTaskActive);
+  const canUploadWork =
+    activeTask.status !== 'DONE' && activeTask.status !== 'REVIEWED' && isTaskExecutor;
 
-  // Activities list
   const activities = getTaskActivities(activeTask, users);
+  // Diskusi Tugas murni hanya pesan chat yang diketik manual (bukan log status / hasil pengumpulan)
+  const discussionMessages = activities.filter((a) => a.type === 'COMMENT_ADDED');
+  const latestRevisionActivity = activities
+    .slice()
+    .reverse()
+    .find((a) => a.type === 'REVISION_REQUESTED');
+  const latestRevisionNote = activeTask.reviewNotes || latestRevisionActivity?.notes || '';
+  const latestRevisionAttachments: TaskAttachment[] = latestRevisionActivity?.attachments || [];
+  const latestRevisionTimestamp = latestRevisionActivity?.timestamp || '';
+  const isRevisedInProgress =
+    activeTask.status === 'IN_PROGRESS' &&
+    (Boolean(latestRevisionActivity) || Boolean(latestRevisionNote) || latestRevisionAttachments.length > 0);
 
-  // Render attachment helper item
-  const renderAttachmentItem = (att: TaskAttachment) => {
-    const isLink = att.type === 'LINK';
-    const isImg = !isLink && (isImageFile(att.url, att.fileType) || isImageFile(att.name, att.fileType));
+  const openAttachmentWithPreview = (att: TaskAttachment) => {
+    if (att.type === 'LINK') {
+      openExternalLink(att.url);
+      return;
+    }
+    const isImg = isImageFile(att.url, att.fileType) || isImageFile(att.name, att.fileType);
+    if (isImg && att.url) {
+      setPreviewMedia({
+        name: att.name,
+        url: att.url,
+        type: att.type,
+        fileType: att.fileType,
+        fileSize: att.fileSize,
+      });
+      return;
+    }
+    openAttachmentDirectly(att);
+  };
 
+  // Status badge meta (konsisten dengan Papan Tugas)
+  const statusMeta = useMemo(() => {
+    switch (activeTask.status) {
+      case 'REVIEWED':
+        return {
+          label: 'Selesai',
+          pill: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+          dot: 'bg-emerald-500',
+        };
+      case 'DONE':
+        return {
+          label: 'Tinjauan Tugas',
+          pill: 'bg-amber-50 text-amber-700 border-amber-200/80',
+          dot: 'bg-amber-500',
+        };
+      case 'IN_PROGRESS':
+        return {
+          label: 'Dalam Proses',
+          pill: 'bg-sky-50 text-sky-700 border-sky-200/80',
+          dot: 'bg-sky-500',
+        };
+      default:
+        return {
+          label: 'Penugasan',
+          pill: 'bg-slate-100 text-slate-700 border-slate-200/80',
+          dot: 'bg-slate-400',
+        };
+    }
+  }, [activeTask.status]);
+
+  // Priority badge meta (Bahasa Indonesia)
+  const priorityMeta = useMemo(() => {
+    switch (activeTask.priority) {
+      case 'URGENT':
+        return { label: 'Mendesak', pill: 'bg-rose-50 text-rose-700 border-rose-200/80' };
+      case 'HIGH':
+        return { label: 'Tinggi', pill: 'bg-amber-50 text-amber-700 border-amber-200/80' };
+      case 'MEDIUM':
+        return { label: 'Sedang', pill: 'bg-blue-50 text-[#1E3A8A] border-blue-200/80' };
+      default:
+        return { label: 'Rendah', pill: 'bg-slate-100 text-slate-600 border-slate-200/80' };
+    }
+  }, [activeTask.priority]);
+
+  // Lampiran dari Pemberi Tugas (Opsi C: lebar penuh di dalam kartu Detail)
+  const renderGiverAttachments = () => {
+    if (giverAttachments.length === 0) return null;
     return (
-      <div
-        key={att.id}
-        className="flex items-center justify-between p-3 bg-white hover:bg-slate-50 border border-slate-200/90 rounded-2xl transition-all shadow-2xs group"
-      >
-        <div
-          className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer"
-          onClick={() => {
-            if (isLink) {
-              openExternalLink(att.url);
-            } else {
-              openAttachmentDirectly(att);
-            }
-          }}
-        >
-          {/* File Thumbnail or Icon */}
-          <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center shrink-0 text-blue-600">
-            {isLink ? (
-              <Globe className="w-5 h-5 text-sky-600" />
-            ) : isImg && att.url ? (
-              <img src={att.url} alt={att.name} className="w-full h-full object-cover rounded-xl" />
-            ) : att.name.endsWith('.pdf') ? (
-              <FileText className="w-5 h-5 text-rose-600" />
-            ) : att.name.endsWith('.zip') || att.name.endsWith('.rar') ? (
-              <FolderArchive className="w-5 h-5 text-amber-600" />
-            ) : (
-              <FileText className="w-5 h-5 text-blue-600" />
-            )}
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <p className="text-xs sm:text-sm font-semibold text-slate-900 truncate group-hover:text-blue-600 transition-colors">
-              {att.name}
-            </p>
-            <p className="text-[11px] text-slate-400 truncate">
-              {att.fileSize ? `Ukuran: ${att.fileSize}` : isLink ? 'Tautan Web' : 'Berkas'}
-              {att.uploadedAt ? ` • ${extractActivityTime(att.uploadedAt)}` : ''}
-            </p>
-          </div>
-        </div>
-
-        {/* Action Button */}
-        <div className="flex items-center gap-1.5 shrink-0 ml-2">
-          <button
-            type="button"
-            onClick={() => {
-              if (isLink) {
-                openExternalLink(att.url);
-              } else {
-                openAttachmentDirectly(att);
-              }
-            }}
-            className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-blue-600 hover:text-white text-slate-700 text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer"
-            title={`Buka ${att.name} di tab baru`}
-          >
-            <ExternalLink className="w-3.5 h-3.5" />
-            <span>Buka</span>
-          </button>
+      <div className="pt-3 border-t border-slate-100 space-y-2">
+        <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+          Lampiran Pemberi Tugas
+        </p>
+        <div className="space-y-2">
+          {giverAttachments.map((att) => {
+            const isLink = att.type === 'LINK';
+            const badge = getAttachmentBadge(att);
+            return (
+              <button
+                key={att.id}
+                type="button"
+                onClick={() => (isLink ? openExternalLink(att.url) : openAttachmentDirectly(att))}
+                className="w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100/90 border border-slate-200/80 text-left transition-colors group cursor-pointer"
+                title={`Buka ${att.name}`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 ${badge.cls}`}
+                  >
+                    {badge.label}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold text-slate-800 truncate group-hover:text-[#1E3A8A] transition-colors">
+                      {att.name}
+                    </p>
+                    {att.fileSize && (
+                      <p className="text-[10px] text-slate-400">{att.fileSize}</p>
+                    )}
+                  </div>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1E3A8A] shrink-0">
+                  <span className="hidden sm:inline">Buka</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
     );
   };
 
-  // Render Image 1 Style Properties Table
-  const renderPropertiesTable = () => (
-    <div className="space-y-3 py-1 text-xs sm:text-sm">
-      {/* 1. Created time */}
-      <div className="flex items-center gap-4">
-        <div className="w-32 sm:w-36 flex items-center gap-2 text-slate-400 shrink-0 font-medium">
-          <Clock className="w-4 h-4 text-slate-400" />
-          <span>Created time</span>
-        </div>
-        <div className="text-slate-800 font-medium">
-          {formatDateTimeFull(activeTask.createdAt)}
-        </div>
-      </div>
+  // Kartu "Tugas Anda" (Pelaksana) / "Hasil Pengumpulan" (Pemberi Tugas / Super Admin saat ada pengumpulan atau tinjauan)
+  const renderTugasAndaCard = (isFull = false) => {
+    const hasReviewOrSubmission =
+      activeTask.status === 'DONE' ||
+      activeTask.status === 'REVIEWED' ||
+      taskWorkAttachments.length > 0 ||
+      isRevisedInProgress;
 
-      {/* 2. Status */}
-      <div className="flex items-center gap-4">
-        <div className="w-32 sm:w-36 flex items-center gap-2 text-slate-400 shrink-0 font-medium">
-          <Sparkles className="w-4 h-4 text-slate-400" />
-          <span>Status</span>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <span
-            className={`inline-flex items-center gap-1.5 font-semibold px-3 py-0.5 rounded-full text-xs border ${
-              activeTask.status === 'REVIEWED'
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                : activeTask.status === 'DONE'
-                ? 'bg-amber-50 text-amber-700 border-amber-200'
-                : activeTask.status === 'IN_PROGRESS'
-                ? 'bg-blue-50 text-blue-700 border-blue-200'
-                : 'bg-slate-100 text-slate-700 border-slate-200'
-            }`}
-          >
-            <span
-              className={`w-2 h-2 rounded-full ${
-                activeTask.status === 'REVIEWED'
-                  ? 'bg-emerald-500'
-                  : activeTask.status === 'DONE'
-                  ? 'bg-amber-500 animate-pulse'
-                  : activeTask.status === 'IN_PROGRESS'
-                  ? 'bg-blue-500 animate-pulse'
-                  : 'bg-slate-400'
-              }`}
-            />
-            {activeTask.status === 'TODO' && 'Penugasan'}
-            {activeTask.status === 'IN_PROGRESS' && 'Dalam Proses'}
-            {activeTask.status === 'DONE' && 'Tinjauan Tugas'}
-            {activeTask.status === 'REVIEWED' && 'Selesai'}
-          </span>
+    // Untuk Super Admin / pemberi tugas yang bukan pelaksana: tidak tampilkan kartu "Tugas Anda"
+    if (!isTaskExecutor && !hasReviewOrSubmission) {
+      return null;
+    }
 
-          {activeTask.status === 'TODO' && isMyTaskActive && (
-            <button
-              type="button"
-              onClick={handleStartTask}
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-full text-xs transition-colors cursor-pointer"
-            >
-              <ArrowRight className="w-3 h-3" />
-              <span>Mulai</span>
-            </button>
-          )}
+    const showActionRow =
+      canUploadWork ||
+      (isTaskExecutor && (activeTask.status === 'TODO' || activeTask.status === 'IN_PROGRESS')) ||
+      (activeTask.status === 'DONE' && ((isPICActive && !showRevisionBox) || (!isPICActive && isTaskExecutor))) ||
+      activeTask.status === 'REVIEWED';
 
-          {activeTask.status === 'REVIEWED' && isPICActive && (
-            <button
-              type="button"
-              onClick={() => {
-                handleUpdateStatus('IN_PROGRESS', {
-                  reviewNotes: '',
-                });
-              }}
-              className="text-xs text-slate-500 hover:text-slate-800 font-medium underline underline-offset-2 cursor-pointer ml-1"
-            >
-              Buka Kembali
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* 3. Priority */}
-      <div className="flex items-center gap-4">
-        <div className="w-32 sm:w-36 flex items-center gap-2 text-slate-400 shrink-0 font-medium">
-          <CheckCircle2 className="w-4 h-4 text-slate-400" />
-          <span>Priority</span>
-        </div>
-        <div>
-          <span
-            className={`inline-flex items-center px-3 py-0.5 rounded-full text-xs font-semibold ${
-              activeTask.priority === 'URGENT'
-                ? 'bg-rose-100 text-rose-700'
-                : activeTask.priority === 'HIGH'
-                ? 'bg-amber-100 text-amber-700'
-                : activeTask.priority === 'MEDIUM'
-                ? 'bg-sky-100 text-sky-700'
-                : 'bg-purple-100 text-purple-700'
-            }`}
-          >
-            {activeTask.priority === 'URGENT'
-              ? 'Urgent'
-              : activeTask.priority === 'HIGH'
-              ? 'High'
-              : activeTask.priority === 'MEDIUM'
-              ? 'Medium'
-              : 'Low'}
+    return (
+      <div
+        className={`bg-white rounded-2xl border border-slate-200/80 shadow-[0_4px_18px_-4px_rgba(15,23,42,0.07)] ${
+          isFull ? 'p-5 sm:p-6 space-y-4' : 'p-4 sm:p-5 space-y-3.5'
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h4 className="text-sm font-extrabold text-slate-900">
+            {isTaskExecutor ? 'Tugas Anda' : 'Hasil Pengumpulan'}
+          </h4>
+          <span className="text-xs text-slate-400 font-medium">
+            {taskWorkAttachments.length > 0
+              ? `${taskWorkAttachments.length} lampiran`
+              : isTaskExecutor
+              ? 'Belum ada lampiran'
+              : 'Belum ada lampiran staf'}
           </span>
         </div>
-      </div>
 
-      {/* 4. Due Date */}
-      <div className="flex items-center gap-4">
-        <div className="w-32 sm:w-36 flex items-center gap-2 text-slate-400 shrink-0 font-medium">
-          <Calendar className="w-4 h-4 text-slate-400" />
-          <span>Due Date</span>
-        </div>
-        <div className="text-slate-800 font-medium">
-          {shortDueDate}
-        </div>
-      </div>
-
-      {/* 5. Assignees */}
-      <div className="flex items-center gap-4">
-        <div className="w-32 sm:w-36 flex items-center gap-2 text-slate-400 shrink-0 font-medium">
-          <Users className="w-4 h-4 text-slate-400" />
-          <span>Assignees</span>
-        </div>
-        <div className="flex items-center gap-2">
-          {activeTask.assignees && activeTask.assignees.length > 0 ? (
-            <div className="flex items-center -space-x-2">
-              {activeTask.assignees.map((a, i) => (
-                <div
-                  key={i}
-                  className="w-7 h-7 rounded-full border-2 border-white overflow-hidden bg-slate-200 shrink-0 shadow-2xs"
-                  title={a.name}
-                >
-                  {a.avatar ? (
-                    <img src={a.avatar} alt={a.name} className="w-full h-full object-cover" />
-                  ) : (
-                    <span className="w-full h-full flex items-center justify-center font-bold text-[10px] text-slate-700 bg-purple-100">
-                      {a.name.substring(0, 2).toUpperCase()}
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="flex items-center gap-1.5">
-              <div className="w-7 h-7 rounded-full border-2 border-white overflow-hidden bg-slate-200 shrink-0 shadow-2xs">
-                {activeTask.assignedAvatar ? (
-                  <img
-                    src={activeTask.assignedAvatar}
-                    alt={activeTask.assignedName}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <span className="w-full h-full flex items-center justify-center font-bold text-[10px] text-slate-700 bg-purple-100">
-                    {activeTask.assignedName?.substring(0, 2).toUpperCase() || 'US'}
-                  </span>
-                )}
+        {/* Catatan & Lampiran Revisi PIC (tampil halus jika tugas sedang diminta revisi) */}
+        {isRevisedInProgress && (latestRevisionNote || latestRevisionAttachments.length > 0) && (
+          <div className="border-l-2 border-rose-400 pl-3 py-0.5 space-y-1.5">
+            <p className="text-[11px] font-bold text-rose-600">Catatan Revisi</p>
+            {latestRevisionNote && (
+              <p className="text-xs text-slate-600 leading-relaxed">"{latestRevisionNote}"</p>
+            )}
+            {latestRevisionAttachments.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {latestRevisionAttachments.map((att) => (
+                  <button
+                    key={att.id}
+                    type="button"
+                    onClick={() => openAttachmentWithPreview(att)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-[11px] font-semibold text-rose-700 transition cursor-pointer max-w-full"
+                    title={`Buka ${att.name}`}
+                  >
+                    {att.type === 'LINK' ? (
+                      <Link2 className="w-3 h-3 shrink-0" />
+                    ) : (
+                      <Paperclip className="w-3 h-3 shrink-0" />
+                    )}
+                    <span className="truncate max-w-[180px]">{att.name}</span>
+                    <ExternalLink className="w-2.5 h-2.5 shrink-0 opacity-75" />
+                  </button>
+                ))}
               </div>
-              <span className="text-slate-800 font-medium">{activeTask.assignedName}</span>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-
-  // Chat activities stream component
-  const renderChatStream = () => (
-    <div className="space-y-3.5 pb-2">
-      {activities.length === 0 ? (
-        <div className="h-full flex-1 flex flex-col items-center justify-center py-10 px-6 text-center select-none">
-          <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center mb-2 text-slate-400">
-            <MessageSquare className="w-4 h-4" />
+            )}
           </div>
-          <p className="text-xs text-slate-400 font-medium">
-            Belum ada pesan atau catatan progres dalam ruang obrolan ini.
-          </p>
-        </div>
-      ) : (
-        (() => {
-          let lastDateKey = '';
-          return activities.map((act, index) => {
-            const isMe = act.userId === currentUser.id;
-            const dateKey = formatActivityDateDivider(act.timestamp);
-            const showDateDivider = dateKey !== lastDateKey;
-            if (showDateDivider) lastDateKey = dateKey;
-            const timeOnly = extractActivityTime(act.timestamp) || act.timestamp;
+        )}
+
+        {/* Daftar Lampiran — Opsi 3 Timeline Versi Vertikal saat ada riwayat revisi */}
+        {taskWorkAttachments.length > 0 && (() => {
+          const revNorm = normalizeTimestampMinute(latestRevisionTimestamp);
+
+          const revisedNewAttachments = revNorm
+            ? taskWorkAttachments.filter((att) => {
+                if (!att.uploadedAt) return true;
+                return normalizeTimestampMinute(att.uploadedAt) >= revNorm;
+              })
+            : [];
+
+          const previousAttachments = revNorm
+            ? taskWorkAttachments.filter((att) => {
+                if (!att.uploadedAt) return false;
+                return normalizeTimestampMinute(att.uploadedAt) < revNorm;
+              })
+            : [];
+
+          const renderAttachmentRow = (att: TaskAttachment, variant: 'latest' | 'previous' | 'normal') => {
+            const isLink = att.type === 'LINK';
+            const isImg =
+              !isLink &&
+              Boolean(att.url) &&
+              (isImageFile(att.url, att.fileType) || isImageFile(att.name, att.fileType));
+            const badge = getAttachmentBadge(att);
+            const canRemoveAtt =
+              isTaskExecutor &&
+              activeTask.status !== 'REVIEWED' &&
+              att.uploadedBy === currentUser.id;
+            const uploadedDateShort = att.uploadedAt
+              ? `${formatIndonesianDateShort(att.uploadedAt)} · ${extractActivityTime(att.uploadedAt)}`
+              : '';
+
+            const containerCls =
+              variant === 'latest'
+                ? 'flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl bg-blue-50/40 border border-[#1E3A8A]/25 hover:border-[#1E3A8A]/50 transition-colors group'
+                : variant === 'previous'
+                ? 'flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/60 opacity-75 hover:opacity-100 transition-all group'
+                : 'flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200/70 hover:border-slate-300 transition-colors group';
+
+            const badgeCls =
+              variant === 'previous'
+                ? 'bg-slate-200/80 text-slate-500'
+                : badge.cls;
+
+            const titleCls =
+              variant === 'latest'
+                ? 'text-xs font-bold text-slate-900 truncate group-hover:text-[#1E3A8A] transition-colors'
+                : variant === 'previous'
+                ? 'text-xs font-medium text-slate-600 truncate group-hover:text-slate-900 transition-colors'
+                : 'text-xs font-semibold text-slate-800 truncate group-hover:text-[#1E3A8A] transition-colors';
 
             return (
-              <React.Fragment key={act.id || index}>
-                {showDateDivider && (
-                  <div className="flex items-center justify-center my-3 select-none">
-                    <div className="h-px bg-slate-200/90 flex-1" />
-                    <span className="mx-3 px-2.5 py-0.5 rounded-full bg-white border border-slate-200/80 text-[10px] font-semibold text-slate-500 tracking-wide shadow-2xs">
-                      {dateKey}
+              <div key={att.id} className={containerCls}>
+                <button
+                  type="button"
+                  onClick={() => openAttachmentWithPreview(att)}
+                  className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
+                  title={`Pratinjau ${att.name}`}
+                >
+                  {isImg ? (
+                    <img
+                      src={att.url}
+                      alt={att.name}
+                      className="w-9 h-9 rounded-lg object-cover border border-slate-200 shrink-0 bg-white"
+                    />
+                  ) : (
+                    <span className={`px-2 py-1 rounded-lg text-[10px] font-bold shrink-0 ${badgeCls}`}>
+                      {badge.label}
                     </span>
-                    <div className="h-px bg-slate-200/90 flex-1" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className={titleCls}>{att.name}</p>
+                    <p className="text-[10px] text-slate-400 truncate mt-0.5">
+                      {variant === 'normal'
+                        ? [att.fileSize, uploadedDateShort].filter(Boolean).join(' · ') || (isLink ? 'Tautan' : 'Berkas')
+                        : att.fileSize || (isLink ? 'Tautan' : 'Berkas')}
+                    </p>
                   </div>
-                )}
+                </button>
 
-                {isMe ? (
-                  /* Pesan Diri Sendiri (Kanan) */
-                  <div className="flex flex-col items-end self-end max-w-[85%] sm:max-w-[78%] ml-auto animate-in fade-in duration-150">
-                    <div className="bg-[#007AFF] text-white px-4 py-2.5 rounded-2xl rounded-br-xs text-xs sm:text-sm leading-relaxed shadow-2xs">
-                      {act.notes && (
-                        <div className="whitespace-pre-wrap">{act.notes}</div>
-                      )}
-
-                      {act.attachments && act.attachments.length > 0 && (
-                        <div className="pt-2 flex flex-wrap gap-2">
-                          {act.attachments.map((att) => (
-                            <button
-                              key={att.id}
-                              type="button"
-                              onClick={() => openAttachmentDirectly(att)}
-                              className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white/25 hover:bg-white/35 active:scale-95 border border-white/30 rounded-xl text-[11px] font-semibold text-white transition-all cursor-pointer shadow-2xs"
-                              title={`Buka ${att.name} di tab baru`}
-                            >
-                              {att.type === 'LINK' ? <Globe className="w-3.5 h-3.5" /> : <Paperclip className="w-3.5 h-3.5" />}
-                              <span className="truncate max-w-[140px]">{att.name}</span>
-                              <ExternalLink className="w-3 h-3 opacity-70 ml-0.5" />
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1.5 mr-2 mt-1">
-                      <span className="text-[10px] text-gray-400">{timeOnly} · Terkirim</span>
-                      {act.userId === currentUser.id && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteActivity(act.id)}
-                          className="text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 p-0.5 rounded transition-all cursor-pointer"
-                          title="Hapus pesan saya"
-                        >
-                          <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  /* Pesan Rekan / PIC (Kiri) */
-                  <div className="flex items-end gap-2 max-w-[85%] sm:max-w-[78%] animate-in fade-in duration-150">
-                    <div className="w-7 h-7 rounded-full overflow-hidden bg-slate-200 border border-slate-300 shrink-0 mb-1">
-                      {act.userAvatar ? (
-                        <img src={act.userAvatar} alt={act.userName} className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center font-bold text-xs text-slate-700 bg-purple-100">
-                          {act.userName ? act.userName.charAt(0).toUpperCase() : 'U'}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="flex flex-col items-start min-w-0">
-                      <div className="flex items-center gap-1.5 ml-3 mb-1">
-                        <span className="text-[11px] font-semibold text-gray-500">{act.userName}</span>
-                      </div>
-
-                      <div className="bg-[#E9E9EB] text-gray-900 px-4 py-2.5 rounded-2xl rounded-bl-xs text-xs sm:text-sm leading-relaxed shadow-2xs">
-                        {act.notes && (
-                          <div className="whitespace-pre-wrap">{act.notes}</div>
-                        )}
-
-                        {act.attachments && act.attachments.length > 0 && (
-                          <div className="pt-2 flex flex-wrap gap-2">
-                            {act.attachments.map((att) => (
-                              <button
-                                key={att.id}
-                                type="button"
-                                onClick={() => openAttachmentDirectly(att)}
-                                className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white hover:bg-slate-50 active:scale-95 border border-slate-200 rounded-xl text-[11px] font-semibold text-[#1E3A8A] transition-all cursor-pointer shadow-2xs"
-                                title={`Buka ${att.name} di tab baru`}
-                              >
-                                {att.type === 'LINK' ? <Globe className="w-3.5 h-3.5" /> : <Paperclip className="w-3.5 h-3.5" />}
-                                <span className="truncate max-w-[140px]">{att.name}</span>
-                                <ExternalLink className="w-3 h-3 opacity-70 ml-0.5" />
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-1.5 ml-3 mt-1">
-                        <span className="text-[10px] text-gray-400">{timeOnly}</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </React.Fragment>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => openAttachmentWithPreview(att)}
+                    className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                      variant === 'latest'
+                        ? 'text-[#1E3A8A] hover:bg-blue-100/70'
+                        : 'text-slate-400 hover:text-[#1E3A8A] hover:bg-slate-100'
+                    }`}
+                    title="Pratinjau / Buka"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </button>
+                  {canRemoveAtt && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveTaskAttachment(att.id)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                      title="Hapus lampiran"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
             );
-          });
-        })()
-      )}
-      <div ref={messagesEndRef} />
-    </div>
-  );
+          };
 
-  // Bottom Input Action Section
-  const renderChatInput = () => (
-    <div className="p-4 border-t border-slate-200/80 bg-white shrink-0 space-y-3">
-      {/* Opsi Keputusan PIC untuk Tugas Menunggu Review */}
-      {isPICActive && activeTask.status === 'DONE' && (
-        <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
-          <div className="flex items-center gap-2 flex-1">
-            <button
-              type="button"
-              onClick={() => setPicDecision('APPROVE')}
-              className={`flex-1 py-1.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                picDecision === 'APPROVE'
-                  ? 'bg-emerald-100 border-emerald-400 text-emerald-800 ring-2 ring-emerald-400/30 shadow-2xs'
-                  : 'bg-emerald-50/60 border-emerald-200/60 text-emerald-700 hover:bg-emerald-100/70 font-semibold'
-              }`}
-            >
-              <Check className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Setujui (ACC)</span>
-            </button>
+          if (revNorm && (revisedNewAttachments.length > 0 || previousAttachments.length > 0)) {
+            const latestTs = revisedNewAttachments[revisedNewAttachments.length - 1]?.uploadedAt;
+            const prevTs = previousAttachments[previousAttachments.length - 1]?.uploadedAt;
 
-            <button
-              type="button"
-              onClick={() => setPicDecision('REVISION')}
-              className={`flex-1 py-1.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                picDecision === 'REVISION'
-                  ? 'bg-rose-100 border-rose-400 text-rose-800 ring-2 ring-rose-400/30 shadow-2xs'
-                  : 'bg-rose-50/60 border-rose-200/60 text-rose-700 hover:bg-rose-100/70 font-semibold'
-              }`}
-            >
-              <RotateCcw className="w-3.5 h-3.5 text-rose-600" />
-              <span>Minta Revisi</span>
-            </button>
-          </div>
-        </div>
-      )}
+            return (
+              <div className="relative pl-6 space-y-4">
+                {/* Garis vertikal timeline eksplisit */}
+                <div
+                  aria-hidden="true"
+                  className="absolute left-[6px] top-2.5 bottom-3 w-[2px] bg-slate-200 rounded-full"
+                />
 
-      {/* Render Lampiran Berkas Sementara sebelum dikirim */}
-      {previewAttachments.length > 0 && (
-        <div className="flex flex-wrap gap-2 pt-1 max-h-24 overflow-y-auto">
-          {previewAttachments.map((att) => (
-            <div
-              key={att.id}
-              className="px-2.5 py-1 bg-slate-100 border border-slate-200 rounded-lg flex items-center gap-2 text-xs text-slate-700"
-            >
-              {att.type === 'LINK' ? (
-                <Link2 className="w-3 h-3 text-sky-600" />
-              ) : (
-                <Paperclip className="w-3 h-3 text-slate-500" />
-              )}
-              <span className="truncate max-w-[120px] font-medium">{att.name}</span>
-              <button
-                type="button"
-                onClick={() => handleRemovePreviewAttachment(att.id)}
-                className="p-0.5 text-slate-400 hover:text-rose-600 rounded cursor-pointer"
-              >
-                <X className="w-3 h-3" />
-              </button>
+                {/* Node Atas: Revisi Terbaru */}
+                {revisedNewAttachments.length > 0 && (
+                  <div className="relative space-y-1.5">
+                    <span className="w-3.5 h-3.5 rounded-full bg-[#1E3A8A] ring-4 ring-blue-50 absolute -left-[24px] top-0.5 z-10" />
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[11px] font-extrabold text-[#1E3A8A]">Revisi Terbaru</span>
+                      {latestTs && (
+                        <span className="text-[10px] text-slate-400">
+                          · {formatIndonesianDateShort(latestTs)}, {extractActivityTime(latestTs)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="space-y-1.5">
+                      {revisedNewAttachments.map((att) => renderAttachmentRow(att, 'latest'))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Node Bawah: Pengumpulan Sebelumnya */}
+                {previousAttachments.length > 0 && (
+                  <div className="relative space-y-1.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-slate-300 ring-4 ring-white absolute -left-[22px] top-1 z-10" />
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-[11px] font-semibold text-slate-400">Sebelumnya</span>
+                      {prevTs && (
+                        <span className="text-[10px] text-slate-400">
+                          · {formatIndonesianDateShort(prevTs)}, {extractActivityTime(prevTs)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="space-y-1.5">
+                      {previousAttachments.map((att) => renderAttachmentRow(att, 'previous'))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          }
+
+          return (
+            <div className="space-y-2">
+              {taskWorkAttachments.map((att) => renderAttachmentRow(att, 'normal'))}
             </div>
-          ))}
-        </div>
-      )}
+          );
+        })()}
 
-      {/* Form Input Tambah Tautan Link */}
-      {showPreviewAddLink && (
-        <div className="p-3 bg-sky-50/70 border border-sky-200 rounded-xl space-y-2 animate-in fade-in">
+      {/* Inline Form Tambah Tautan */}
+      {showDirectAddLink && (
+        <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-2 animate-in fade-in duration-150">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-sky-900 flex items-center gap-1.5">
-              <Link2 className="w-3.5 h-3.5 text-sky-600" />
-              Sematkan Tautan
+            <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+              <Link2 className="w-3.5 h-3.5 text-[#1E3A8A]" />
+              Tambah Tautan
             </span>
             <button
               type="button"
-              onClick={() => setShowPreviewAddLink(false)}
+              onClick={() => setShowDirectAddLink(false)}
               className="text-slate-400 hover:text-slate-600 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
-          <div className="space-y-1.5">
-            <input
-              type="text"
-              placeholder="Judul Tautan (Opsional)"
-              value={previewLinkTitle}
-              onChange={(e) => setPreviewLinkTitle(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-white border border-sky-200 rounded-lg text-xs outline-none text-slate-800"
-            />
-            <input
-              type="url"
-              placeholder="https://drive.google.com/..."
-              value={previewLinkUrl}
-              onChange={(e) => setPreviewLinkUrl(e.target.value)}
-              className="w-full px-2.5 py-1.5 bg-white border border-sky-200 rounded-lg text-xs outline-none text-slate-800"
-            />
-          </div>
-          <div className="flex justify-end gap-2 pt-1">
+          <input
+            type="text"
+            placeholder="Judul tautan (opsional)"
+            value={directLinkTitle}
+            onChange={(e) => setDirectLinkTitle(e.target.value)}
+            className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none focus:bg-white focus:border-[#1E3A8A] text-slate-800"
+          />
+          <input
+            type="url"
+            placeholder="https://drive.google.com/..."
+            value={directLinkUrl}
+            onChange={(e) => setDirectLinkUrl(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleDirectAddLink();
+              }
+            }}
+            className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none focus:bg-white focus:border-[#1E3A8A] text-slate-800"
+          />
+          <div className="flex justify-end gap-2 pt-0.5">
             <button
               type="button"
-              onClick={handleAddPreviewLink}
-              disabled={!previewLinkUrl.trim()}
-              className="px-3 py-1 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white font-bold rounded-lg text-xs transition-colors cursor-pointer"
+              onClick={() => setShowDirectAddLink(false)}
+              className="px-3 py-1 rounded-full text-xs font-semibold text-slate-500 hover:bg-slate-100 cursor-pointer"
             >
-              Tambah Tautan
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={handleDirectAddLink}
+              disabled={!directLinkUrl.trim()}
+              className="px-3.5 py-1 rounded-full bg-[#1E3A8A] hover:bg-[#172E6E] disabled:opacity-40 text-white text-xs font-bold transition cursor-pointer"
+            >
+              Simpan
             </button>
           </div>
         </div>
       )}
 
-      {/* Inline Peringatan Validasi Upload Berkas */}
+      {/* Inline Form Catatan Revisi (PIC saat status DONE — menggantikan tombol ACC & Revisi agar tidak dobel) */}
+      {showRevisionBox && isPICActive && activeTask.status === 'DONE' && (
+        <div className="p-3.5 bg-slate-50/80 border border-slate-200/80 rounded-2xl space-y-2.5 animate-in fade-in duration-150">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-bold text-slate-800">
+              Catatan Revisi <span className="font-normal text-slate-400">(Opsional)</span>
+            </p>
+            <div className="flex items-center gap-1.5">
+              <input
+                ref={revisionFileInputRef}
+                type="file"
+                multiple
+                className="hidden"
+                onChange={handleRevisionFileUpload}
+              />
+              <button
+                type="button"
+                disabled={isUploadingRevisionFile}
+                onClick={() => revisionFileInputRef.current?.click()}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-600 hover:text-[#1E3A8A] disabled:opacity-50 transition cursor-pointer"
+                title="Lampirkan berkas revisi"
+              >
+                <Paperclip className="w-3 h-3" />
+                <span>{isUploadingRevisionFile ? 'Mengunggah...' : 'Berkas'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowRevisionAddLink((prev) => !prev)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-semibold transition cursor-pointer ${
+                  showRevisionAddLink
+                    ? 'bg-blue-50 border-blue-200 text-[#1E3A8A]'
+                    : 'bg-white hover:bg-slate-100 border-slate-200 text-slate-600 hover:text-[#1E3A8A]'
+                }`}
+                title="Tambahkan tautan referensi revisi"
+              >
+                <Link2 className="w-3 h-3" />
+                <span>Tautan</span>
+              </button>
+            </div>
+          </div>
+
+          <textarea
+            rows={2}
+            value={revisionNote}
+            onChange={(e) => setRevisionNote(e.target.value)}
+            placeholder="Tulis bagian yang perlu diperbaiki..."
+            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:border-rose-400 resize-none"
+          />
+
+          {/* Inline Input Tautan Revisi */}
+          {showRevisionAddLink && (
+            <div className="p-2.5 bg-white border border-slate-200 rounded-xl space-y-2 animate-in fade-in duration-150">
+              <input
+                type="text"
+                placeholder="Judul tautan (opsional)"
+                value={revisionLinkTitle}
+                onChange={(e) => setRevisionLinkTitle(e.target.value)}
+                className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none focus:bg-white focus:border-[#1E3A8A] text-slate-800"
+              />
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="url"
+                  placeholder="https://figma.com/... atau https://drive.google.com/..."
+                  value={revisionLinkUrl}
+                  onChange={(e) => setRevisionLinkUrl(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddRevisionLink();
+                    }
+                  }}
+                  className="flex-1 min-w-0 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none focus:bg-white focus:border-[#1E3A8A] text-slate-800"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddRevisionLink}
+                  disabled={!revisionLinkUrl.trim()}
+                  className="px-3 py-1.5 rounded-full bg-[#1E3A8A] hover:bg-[#172E6E] disabled:opacity-40 text-white text-[11px] font-bold transition cursor-pointer shrink-0"
+                >
+                  Tambah
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Daftar Lampiran Revisi yang akan dikirim */}
+          {revisionAttachments.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {revisionAttachments.map((att) => (
+                <div
+                  key={att.id}
+                  className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 max-w-full"
+                >
+                  {att.type === 'LINK' ? (
+                    <Link2 className="w-3 h-3 text-[#1E3A8A] shrink-0" />
+                  ) : (
+                    <Paperclip className="w-3 h-3 text-[#1E3A8A] shrink-0" />
+                  )}
+                  <span className="truncate max-w-[160px]">{att.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveRevisionAttachment(att.id)}
+                    className="p-0.5 rounded-full text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer shrink-0"
+                    title="Hapus lampiran"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2 pt-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                setShowRevisionBox(false);
+                setRevisionNote('');
+                setRevisionAttachments([]);
+                setShowRevisionAddLink(false);
+                setRevisionLinkTitle('');
+                setRevisionLinkUrl('');
+              }}
+              className="h-9 px-4 rounded-full bg-white border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-600 transition cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={isUploadingRevisionFile}
+              onClick={handleRequestRevision}
+              className="h-9 px-4 rounded-full bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1.5"
+            >
+              <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+              <span>Kirim Revisi</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Error upload */}
       {taskUploadError && (
-        <div className="flex items-center gap-2 px-3 py-2 text-xs text-rose-700 bg-rose-50 border border-rose-200/90 rounded-xl animate-in fade-in duration-200 shadow-2xs">
+        <div className="flex items-center gap-2 px-3 py-2 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl">
           <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-500" />
           <span className="font-medium">{taskUploadError}</span>
         </div>
       )}
 
-      {/* Baris Input Chat Utama */}
-      <div className="flex items-end gap-1.5 sm:gap-2">
-        <label
-          className="p-2 text-gray-500 hover:text-[#1E3A8A] rounded-full hover:bg-slate-100 transition cursor-pointer shrink-0 mb-0.5"
-          title="Unggah Foto atau Berkas"
-        >
-          <Paperclip className="w-4 h-4" />
+      {/* Hidden File Input */}
+      <input
+        ref={directFileInputRef}
+        type="file"
+        multiple
+        className="hidden"
+        onChange={handleDirectFileUpload}
+      />
+
+        {/* Baris Tombol Aksi */}
+        {showActionRow && (
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
+            {canUploadWork && (
+              <div className="relative w-full sm:flex-1">
+                <button
+                  type="button"
+                  disabled={isUploadingFile}
+                  onClick={() => setShowAddMenu((prev) => !prev)}
+                  className="w-full h-10 px-4 rounded-full border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 text-xs font-bold text-[#1E3A8A] transition flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5 shrink-0" />
+                  <span>{isUploadingFile ? 'Mengunggah...' : 'Tambah Lampiran'}</span>
+                </button>
+
+                {showAddMenu && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-20"
+                      onClick={() => setShowAddMenu(false)}
+                    />
+                    <div className="absolute left-0 right-0 sm:right-auto sm:w-56 top-full mt-1.5 bg-white rounded-2xl border border-slate-200 shadow-xl p-1.5 z-30 animate-in fade-in zoom-in-95 duration-150">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAddMenu(false);
+                          directFileInputRef.current?.click();
+                        }}
+                        className="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-2.5 cursor-pointer"
+                      >
+                        <Paperclip className="w-3.5 h-3.5 text-slate-400" />
+                        <span>Unggah Berkas</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAddMenu(false);
+                          setShowDirectAddLink(true);
+                        }}
+                        className="w-full text-left px-3 py-2 rounded-xl hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-2.5 cursor-pointer"
+                      >
+                        <Link2 className="w-3.5 h-3.5 text-slate-400" />
+                        <span>Tambah Tautan</span>
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* Primary CTA berdasarkan Status & Peran */}
+            {activeTask.status === 'TODO' && isTaskExecutor && (
+              <button
+                type="button"
+                onClick={handleStartTask}
+                className="w-full sm:flex-1 h-10 px-4 rounded-full bg-[#1E3A8A] hover:bg-[#172E6E] text-white text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                <span>Mulai Mengerjakan</span>
+              </button>
+            )}
+
+            {activeTask.status === 'IN_PROGRESS' && isTaskExecutor && (
+              <button
+                type="button"
+                onClick={handleSubmitTaskWork}
+                className={`w-full sm:flex-1 h-10 px-4 rounded-full text-white text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                  isRevisedInProgress
+                    ? 'bg-rose-600 hover:bg-rose-700'
+                    : 'bg-[#1E3A8A] hover:bg-[#172E6E]'
+                }`}
+              >
+                <Send className="w-3.5 h-3.5 shrink-0" />
+                <span>{isRevisedInProgress ? 'Kirim Revisi' : 'Kirim Tugas'}</span>
+              </button>
+            )}
+
+            {activeTask.status === 'DONE' && isPICActive && !showRevisionBox && (
+              <div className="w-full sm:flex-1 flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleApproveTask}
+                  className="flex-1 h-10 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                >
+                  <Check className="w-3.5 h-3.5 shrink-0" />
+                  <span>ACC</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowRevisionBox(true)}
+                  className="flex-1 h-10 px-4 rounded-full border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                  <span>Revisi</span>
+                </button>
+              </div>
+            )}
+
+            {activeTask.status === 'DONE' && !isPICActive && isTaskExecutor && (
+              <div className="w-full sm:flex-1 h-10 px-4 rounded-full bg-amber-50 border border-amber-200/80 text-amber-700 text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0">
+                <Clock className="w-3.5 h-3.5 shrink-0" />
+                <span>Menunggu Tinjauan</span>
+              </div>
+            )}
+
+            {activeTask.status === 'REVIEWED' && (
+              <div className="w-full sm:flex-1 h-10 flex items-center justify-center gap-1.5 px-4 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-xs font-bold whitespace-nowrap shrink-0">
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                <span>Tugas Selesai</span>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // Diskusi Tugas (Opsi C: Bubble Chat bersih — slate-100 rekan, navy #1E3A8A sendiri)
+  const renderDiskusiSection = (showHeader = true) => (
+    <div className="space-y-3.5">
+      {showHeader && (
+        <div className="flex items-center justify-between">
+          <p className="text-xs font-extrabold text-slate-900 flex items-center gap-2">
+            <MessageSquare className="w-3.5 h-3.5 text-slate-400" />
+            <span>Diskusi Tugas ({discussionMessages.length})</span>
+          </p>
+        </div>
+      )}
+
+      {discussionMessages.length === 0 ? (
+        <div className="py-10 text-center">
+          <p className="text-xs text-slate-400">
+            Belum ada pesan diskusi untuk tugas ini.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3.5">
+          {(() => {
+            let lastDateKey = '';
+            return discussionMessages.map((act, index) => {
+              const isMe = act.userId === currentUser.id;
+              const dateKey = formatActivityDateDivider(act.timestamp);
+              const showDateDivider = dateKey !== lastDateKey;
+              if (showDateDivider) lastDateKey = dateKey;
+              const timeOnly = extractActivityTime(act.timestamp) || act.timestamp;
+
+              return (
+                <React.Fragment key={act.id || index}>
+                  {showDateDivider && (
+                    <div className="flex items-center gap-3 py-1 select-none">
+                      <div className="h-px bg-slate-100 flex-1" />
+                      <span className="text-[10px] font-semibold text-slate-400">{dateKey}</span>
+                      <div className="h-px bg-slate-100 flex-1" />
+                    </div>
+                  )}
+
+                  {isMe ? (
+                    <div className="flex flex-col items-end group">
+                      <div className="flex items-end gap-1.5 max-w-[85%]">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteActivity(act.id)}
+                          className="opacity-70 sm:opacity-0 sm:group-hover:opacity-100 p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-all cursor-pointer mb-1 shrink-0"
+                          title="Hapus pesan"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                        <div className="bg-[#1E3A8A] text-white rounded-2xl rounded-br-md px-3.5 py-2.5 shadow-2xs min-w-0">
+                          {act.notes && (
+                            <p className="text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap break-words">
+                              {act.notes}
+                            </p>
+                          )}
+                          {act.attachments && act.attachments.length > 0 && (
+                            <div className={`${act.notes ? 'mt-2' : ''} flex flex-wrap gap-1.5`}>
+                              {act.attachments.map((att) => (
+                                <button
+                                  key={att.id}
+                                  type="button"
+                                  onClick={() =>
+                                    att.type === 'LINK'
+                                      ? openExternalLink(att.url)
+                                      : openAttachmentDirectly(att)
+                                  }
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white/15 hover:bg-white/25 rounded-xl text-[11px] font-semibold text-white transition cursor-pointer"
+                                  title={`Buka ${att.name}`}
+                                >
+                                  {att.type === 'LINK' ? (
+                                    <Globe className="w-3 h-3" />
+                                  ) : (
+                                    <Paperclip className="w-3 h-3" />
+                                  )}
+                                  <span className="truncate max-w-[150px]">{att.name}</span>
+                                  <ExternalLink className="w-2.5 h-2.5 opacity-80" />
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                          <p className="text-[10px] text-blue-200 mt-1 text-right">{timeOnly}</p>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-end gap-2 max-w-[85%]">
+                      <div className="w-7 h-7 rounded-full overflow-hidden shrink-0 flex items-center justify-center text-[10px] font-bold bg-slate-200 text-slate-700">
+                        {act.userAvatar ? (
+                          <img
+                            src={act.userAvatar}
+                            alt={act.userName}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          (act.userName || 'U').substring(0, 2).toUpperCase()
+                        )}
+                      </div>
+                      <div className="bg-slate-100 rounded-2xl rounded-bl-md px-3.5 py-2.5 min-w-0">
+                        <p className="text-[11px] font-bold text-slate-600 mb-0.5 truncate">
+                          {act.userName || 'Pengguna'}
+                        </p>
+                        {act.notes && (
+                          <p className="text-xs sm:text-[13px] text-slate-800 leading-relaxed whitespace-pre-wrap break-words">
+                            {act.notes}
+                          </p>
+                        )}
+                        {act.attachments && act.attachments.length > 0 && (
+                          <div className={`${act.notes ? 'mt-2' : ''} flex flex-wrap gap-1.5`}>
+                            {act.attachments.map((att) => (
+                              <button
+                                key={att.id}
+                                type="button"
+                                onClick={() =>
+                                  att.type === 'LINK'
+                                    ? openExternalLink(att.url)
+                                    : openAttachmentDirectly(att)
+                                }
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white hover:bg-slate-50 border border-slate-200/80 rounded-xl text-[11px] font-semibold text-[#1E3A8A] transition cursor-pointer"
+                                title={`Buka ${att.name}`}
+                              >
+                                {att.type === 'LINK' ? (
+                                  <Globe className="w-3 h-3" />
+                                ) : (
+                                  <Paperclip className="w-3 h-3" />
+                                )}
+                                <span className="truncate max-w-[150px]">{att.name}</span>
+                                <ExternalLink className="w-2.5 h-2.5 opacity-60" />
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        <p className="text-[10px] text-slate-400 mt-1">{timeOnly}</p>
+                      </div>
+                    </div>
+                  )}
+                </React.Fragment>
+              );
+            });
+          })()}
+          <div ref={messagesEndRef} />
+        </div>
+      )}
+    </div>
+  );
+
+  // Sticky Bottom Comment Composer (Murni untuk Diskusi — tidak mengubah status tugas)
+  const renderCommentComposer = (isFull = false) => (
+    <div className="border-t border-slate-100 bg-white shrink-0">
+      <div className={`${isFull ? 'px-6 sm:px-9 py-3.5' : 'px-4 sm:px-5 py-3'} space-y-2.5`}>
+        {/* Draft lampiran komentar */}
+        {commentAttachments.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {commentAttachments.map((att) => (
+              <div
+                key={att.id}
+                className="px-2.5 py-1 bg-slate-100 border border-slate-200 rounded-full flex items-center gap-1.5 text-[11px] text-slate-700"
+              >
+                {att.type === 'LINK' ? (
+                  <Link2 className="w-3 h-3 text-[#1E3A8A]" />
+                ) : (
+                  <Paperclip className="w-3 h-3 text-slate-500" />
+                )}
+                <span className="truncate max-w-[130px] font-medium">{att.name}</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCommentAttachments((prev) => prev.filter((a) => a.id !== att.id))
+                  }
+                  className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Inline link form komentar */}
+        {showCommentAddLink && (
+          <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-2 animate-in fade-in duration-150">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-700">Sematkan Tautan di Komentar</span>
+              <button
+                type="button"
+                onClick={() => setShowCommentAddLink(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <input
+              type="text"
+              placeholder="Judul tautan (opsional)"
+              value={commentLinkTitle}
+              onChange={(e) => setCommentLinkTitle(e.target.value)}
+              className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs outline-none text-slate-800"
+            />
+            <input
+              type="url"
+              placeholder="https://..."
+              value={commentLinkUrl}
+              onChange={(e) => setCommentLinkUrl(e.target.value)}
+              className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs outline-none text-slate-800"
+            />
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={handleAddCommentLink}
+                disabled={!commentLinkUrl.trim()}
+                className="px-3.5 py-1 bg-[#1E3A8A] hover:bg-[#172E6E] disabled:opacity-40 text-white font-bold rounded-full text-xs cursor-pointer"
+              >
+                Tambah
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Pill Input Bar (Opsi C: soft slate-100 pill) */}
+        <div className="flex items-center gap-1.5 bg-slate-100/90 focus-within:bg-white focus-within:ring-2 focus-within:ring-[#1E3A8A]/20 border border-transparent focus-within:border-[#1E3A8A]/40 rounded-full px-2.5 py-1.5 transition-all">
+          <label
+            className="w-7 h-7 rounded-full hover:bg-white text-slate-500 hover:text-[#1E3A8A] flex items-center justify-center transition cursor-pointer shrink-0"
+            title="Lampirkan berkas di diskusi"
+          >
+            <Paperclip className="w-3.5 h-3.5" />
+            <input
+              type="file"
+              multiple
+              className="hidden"
+              onChange={handleCommentFileUpload}
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => setShowCommentAddLink((prev) => !prev)}
+            className={`w-7 h-7 rounded-full flex items-center justify-center transition cursor-pointer shrink-0 ${
+              showCommentAddLink
+                ? 'bg-white text-[#1E3A8A] shadow-2xs'
+                : 'hover:bg-white text-slate-500 hover:text-[#1E3A8A]'
+            }`}
+            title="Sematkan tautan"
+          >
+            <Globe className="w-3.5 h-3.5" />
+          </button>
+
           <input
-            type="file"
-            multiple
-            className="hidden"
-            onChange={handlePreviewFileUpload}
-          />
-        </label>
-
-        <button
-          type="button"
-          onClick={() => setShowPreviewAddLink(!showPreviewAddLink)}
-          title="Sematkan Tautan Link"
-          className={`p-2 rounded-full transition cursor-pointer shrink-0 mb-0.5 ${
-            showPreviewAddLink ? 'text-[#1E3A8A] bg-blue-100' : 'text-gray-500 hover:text-[#1E3A8A] hover:bg-slate-100'
-          }`}
-        >
-          <Globe className="w-4 h-4" />
-        </button>
-
-        <div className="relative flex-1">
-          <textarea
-            rows={1}
-            value={previewNote}
-            onChange={(e) => {
-              setPreviewNote(e.target.value);
-              e.target.style.height = 'auto';
-              e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`;
-            }}
+            type="text"
+            value={commentText}
+            onChange={(e) => setCommentText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
-                if (isPICActive && activeTask.status === 'DONE') {
-                  handlePicSubmitReview();
-                } else if (activeTask.status === 'REVIEWED') {
-                  handleAddGeneralNote();
-                } else {
-                  handleSendPreview();
-                }
+                handleSendComment();
               }
             }}
-            placeholder={
-              isPICActive && activeTask.status === 'DONE'
-                ? picDecision === 'APPROVE'
-                  ? 'Tulis konfirmasi penugasan selesai...'
-                  : 'Tulis arahan revisi...'
-                : isPICActive
-                ? `Tulis pesan untuk ${activeTask.assignedName}...`
-                : 'Tulis pesan di sini...'
-            }
-            className="w-full bg-[#F2F2F7] border border-gray-200/80 rounded-2xl px-4 py-2 text-xs sm:text-sm text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/30 focus:bg-white transition resize-none max-h-28 overflow-y-auto leading-relaxed"
+            placeholder="Tulis pesan diskusi..."
+            className="flex-1 bg-transparent text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 outline-none px-1.5 min-w-0"
           />
-        </div>
 
-        <button
-          type="button"
-          disabled={!previewNote.trim() && previewAttachments.length === 0}
-          onClick={() => {
-            if (isPICActive && activeTask.status === 'DONE') {
-              handlePicSubmitReview();
-            } else if (activeTask.status === 'REVIEWED') {
-              handleAddGeneralNote();
-            } else {
-              handleSendPreview();
-            }
-          }}
-          className={`w-8 h-8 rounded-full text-white flex items-center justify-center hover:opacity-90 active:scale-95 transition shrink-0 shadow-2xs disabled:opacity-40 cursor-pointer mb-1 ${
-            isPICActive && activeTask.status === 'DONE'
-              ? picDecision === 'APPROVE'
-                ? 'bg-emerald-600'
-                : 'bg-rose-600'
-              : 'bg-[#1E3A8A]'
-          }`}
-          title="Kirim Pesan"
-        >
-          <ArrowUp className="w-4 h-4 stroke-[2.5]" />
-        </button>
-      </div>
-
-      {/* Tombol Hapus Tugas: PIC selalu bisa, Pelaksana bisa jika tugas sudah SELESAI */}
-      {canDeleteActive && (
-        <div className="pt-1 flex items-center justify-end text-[11px] text-slate-400">
           <button
             type="button"
-            onClick={() => {
-              executeDeleteTask(activeTask.id);
-              handleModalClose();
-            }}
-            className="px-2 py-0.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg font-semibold transition-colors flex items-center gap-1 cursor-pointer ml-auto"
-            title={isPICActive ? "Hapus Tugas Langsung" : "Hapus Tugas Selesai"}
+            disabled={!commentText.trim() && commentAttachments.length === 0}
+            onClick={handleSendComment}
+            className="w-8 h-8 rounded-full bg-[#1E3A8A] hover:bg-[#172E6E] disabled:opacity-35 text-white flex items-center justify-center transition cursor-pointer shrink-0"
+            title="Kirim pesan"
           >
-            <Trash2 className="w-3 h-3" />
-            {isPICActive ? "Hapus Tugas" : "Hapus Tugas Selesai"}
+            <ArrowUp className="w-4 h-4 stroke-[2.4]" />
           </button>
         </div>
-      )}
+      </div>
     </div>
   );
 
@@ -1140,249 +1617,200 @@ export function TaskDetailModal({
         className={`relative z-[101] bg-white shadow-2xl flex flex-col min-h-0 overflow-hidden transition-all duration-300 font-sans ${
           isFullScreen
             ? 'w-full h-full max-w-none max-h-none rounded-none border-0'
-            : 'w-full max-w-md sm:max-w-lg md:max-w-xl h-full max-h-[calc(100vh-1.25rem)] sm:max-h-[calc(100vh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
+            : 'w-full max-w-md sm:max-w-lg h-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
         }`}
       >
-        {/* ========================================================= */}
-        {/* TOP NAVBAR (Sleek window navbar with Zoom & Close icons) */}
-        {/* ========================================================= */}
-        <div className="px-5 py-3 border-b border-slate-100 bg-white flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={() => setIsFullScreen(!isFullScreen)}
-              className="p-1.5 sm:p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl border border-slate-200/80 transition-colors cursor-pointer"
-              title={isFullScreen ? 'Perkecil Tampilan' : 'Perbesar Layar Penuh'}
-            >
-              {isFullScreen ? (
-                <Minimize2 className="w-4 h-4 text-slate-600" />
-              ) : (
-                <Maximize2 className="w-4 h-4 text-slate-600" />
-              )}
-            </button>
+        {/* TOP BAR: Status + Prioritas di sebelah kiri, Aksi jendela di kanan */}
+        <div className="px-5 py-3.5 border-b border-slate-100 bg-white flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 flex-wrap min-w-0">
             {isFullScreen && (
-              <span className="text-xs font-semibold text-slate-500 truncate max-w-md hidden sm:inline">
-                {activeTask.title}
-              </span>
+              <button
+                type="button"
+                onClick={() => setIsFullScreen(false)}
+                className="inline-flex items-center gap-1.5 mr-1 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200/80 text-xs font-semibold text-slate-600 transition-colors cursor-pointer"
+                title="Perkecil Tampilan"
+              >
+                <Minimize2 className="w-3.5 h-3.5" />
+                <span>Kecilkan</span>
+              </button>
             )}
+
+            {/* Status Pill */}
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${statusMeta.pill}`}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dot}`} />
+              <span>{statusMeta.label}</span>
+            </span>
+
+            {/* Priority Pill tepat di sebelah Status */}
+            <span
+              className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${priorityMeta.pill}`}
+            >
+              {priorityMeta.label}
+            </span>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
+            {canDeleteActive && (
+              <button
+                type="button"
+                onClick={() => setTaskToDelete(activeTask.id)}
+                className="w-8 h-8 rounded-xl hover:bg-rose-50 text-slate-400 hover:text-rose-600 flex items-center justify-center transition-colors cursor-pointer"
+                title={isPICActive ? 'Hapus Tugas' : 'Hapus Tugas Selesai'}
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
+            {!isFullScreen && (
+              <button
+                type="button"
+                onClick={() => setIsFullScreen(true)}
+                className="w-8 h-8 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer"
+                title="Perbesar Layar Penuh"
+              >
+                <Maximize2 className="w-4 h-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={handleModalClose}
-              className="p-1.5 sm:p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl border border-slate-200/80 transition-colors cursor-pointer"
-              title="Tutup Panel"
+              className="w-8 h-8 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer"
+              title="Tutup"
             >
-              <X className="w-4 h-4 sm:w-5 sm:h-5 text-slate-600" />
+              <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* ========================================================= */}
-        {/* MODAL BODY (Zoomed = Split 2 Columns; Unzoomed = Vertical) */}
-        {/* ========================================================= */}
+        {/* MAIN BODY (Opsi C): Layar Penuh = Kiri #F5F7FB + 2 Kartu Putih, Kanan Panel Chat Putih | Pop-up = #F5F7FB + 3 Kartu Putih */}
         {isFullScreen ? (
-          /* =================== FULLSCREEN SPLIT VIEW =================== */
-          <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-1 min-h-0 h-full overflow-hidden">
-            {/* SEBELAH KIRI (lg:col-span-7): RINCIAN TUGAS & LAMPIRAN */}
-            <div className="lg:col-span-7 xl:col-span-7 h-full min-h-0 overflow-y-auto custom-scrollbar p-6 sm:p-8 space-y-6 border-r border-slate-200/80 bg-white">
-              {/* Judul Besar (Gaya Gambar 1 & Gambar 2) */}
-              <div className="space-y-2">
-                <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight leading-snug">
+          <div className="flex-1 flex flex-col lg:grid lg:grid-cols-12 min-h-0 overflow-hidden">
+            {/* SISI KIRI (7 kol): Canvas #F5F7FB + 2 Kartu Putih Mengambang */}
+            <div className="lg:col-span-7 flex-1 min-h-0 overflow-y-auto custom-scrollbar bg-[#F5F7FB] p-5 sm:p-7 space-y-5">
+              {/* Kartu 1: Judul, Subjudul, Tenggat & Lampiran Pemberi Tugas */}
+              <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-[0_4px_18px_-4px_rgba(15,23,42,0.07)] space-y-3">
+                <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight leading-snug">
                   {activeTask.title}
                 </h1>
-                <p className="text-xs text-slate-400">
-                  Dibuat oleh <strong className="text-slate-700">{activeTaskPicName}</strong> • {formatDateTimeFull(activeTask.createdAt)}
-                </p>
-              </div>
 
-              {/* Project Description (Kotak Rounded Soft - Gaya Gambar 1) */}
-              <div className="bg-slate-50/80 rounded-2xl p-5 border border-slate-100 space-y-2">
-                <h3 className="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wider">
-                  Project Description
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">
-                  {activeTask.description || 'Tidak ada deskripsi rinci untuk tugas ini.'}
-                </p>
-              </div>
-
-              {/* Berkas & Tautan Lampiran (Attachments - Gaya Gambar 2) */}
-              <div className="space-y-3 pt-1">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                    <Paperclip className="w-4 h-4 text-slate-500" />
-                    <span>Attachments ({allAttachments.length})</span>
-                  </h3>
-                </div>
-
-                {/* List Berkas Lampiran */}
-                {allAttachments.length === 0 ? (
-                  <div className="p-5 rounded-2xl border-2 border-dashed border-slate-200 text-center text-xs text-slate-400 space-y-1">
-                    <p className="font-semibold text-slate-500">Belum ada berkas atau tautan yang dilampirkan</p>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {allAttachments.map((att) => renderAttachmentItem(att))}
-                  </div>
+                {activeTask.description && (
+                  <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">
+                    {activeTask.description}
+                  </p>
                 )}
-              </div>
 
-              {/* Attributes / Metadata Section (Gaya Gambar 2 Sisi Kanan) */}
-              <div className="space-y-4 pt-4 border-t border-slate-100">
-                <h3 className="text-sm font-bold text-slate-900">Attributes</h3>
-                <div className="bg-slate-50/70 rounded-2xl p-4 sm:p-5 border border-slate-100 space-y-3.5">
-                  {/* Due date */}
-                  <div className="flex items-center justify-between text-xs sm:text-sm">
-                    <div className="flex items-center gap-2 text-slate-500 font-medium">
-                      <Calendar className="w-4 h-4 text-slate-400" />
-                      <span>Due date</span>
-                    </div>
-                    <span className="font-semibold text-slate-800">{shortDueDate}</span>
-                  </div>
-
-                  {/* Assigned to */}
-                  <div className="flex items-center justify-between text-xs sm:text-sm">
-                    <div className="flex items-center gap-2 text-slate-500 font-medium">
-                      <Users className="w-4 h-4 text-slate-400" />
-                      <span>Assigned to</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      {activeTask.assignedAvatar ? (
-                        <img
-                          src={activeTask.assignedAvatar}
-                          alt={activeTask.assignedName}
-                          className="w-5 h-5 rounded-full object-cover border border-slate-200"
-                        />
-                      ) : (
-                        <div className="w-5 h-5 rounded-full bg-slate-200 text-slate-700 font-bold text-[9px] flex items-center justify-center">
-                          {activeTask.assignedName?.substring(0, 2).toUpperCase() || 'ST'}
-                        </div>
-                      )}
-                      <span className="font-semibold text-slate-800">{activeTask.assignedName}</span>
-                    </div>
-                  </div>
-
-                  {/* Priority */}
-                  <div className="flex items-center justify-between text-xs sm:text-sm">
-                    <div className="flex items-center gap-2 text-slate-500 font-medium">
-                      <CheckCircle2 className="w-4 h-4 text-slate-400" />
-                      <span>Priority</span>
-                    </div>
+                {activeTask.dueDate && (
+                  <div className="flex items-center gap-2 flex-wrap pt-1">
                     <span
-                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                        activeTask.priority === 'URGENT'
-                          ? 'bg-rose-100 text-rose-700'
-                          : activeTask.priority === 'HIGH'
-                          ? 'bg-amber-100 text-amber-700'
-                          : activeTask.priority === 'MEDIUM'
-                          ? 'bg-sky-100 text-sky-700'
-                          : 'bg-purple-100 text-purple-700'
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${
+                        overdue
+                          ? 'bg-rose-50 text-rose-700 border-rose-200/80'
+                          : 'bg-blue-50 text-[#1E3A8A] border-blue-200/80'
                       }`}
                     >
-                      {activeTask.priority === 'URGENT' ? 'Urgent' : activeTask.priority}
+                      <Calendar className="w-3.5 h-3.5 shrink-0" />
+                      <span>Tenggat: {shortDueDate}</span>
+                      {overdue && (
+                        <>
+                          <span className="w-1 h-1 rounded-full bg-rose-400" />
+                          <span>Terlambat</span>
+                        </>
+                      )}
                     </span>
                   </div>
-                </div>
+                )}
+
+                {renderGiverAttachments()}
               </div>
+
+              {/* Kartu 2: Tugas Anda */}
+              {renderTugasAndaCard(true)}
             </div>
 
-            {/* SEBELAH KANAN (lg:col-span-5): ROOM CHATING */}
-            <div className="lg:col-span-5 xl:col-span-5 h-full min-h-0 flex flex-col overflow-hidden bg-slate-50/40">
-              {/* Header Ruang Obrolan */}
-              <div className="px-5 py-3.5 border-b border-slate-200/80 bg-white flex items-center justify-between shrink-0">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                    <MessageSquare className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h3 className="text-xs sm:text-sm font-bold text-slate-900 leading-tight">
-                      Ruang Obrolan & Diskusi Tugas
-                    </h3>
-                    <p className="text-[11px] text-slate-400">Diskusikan progres & arahan tugas secara langsung</p>
-                  </div>
-                </div>
-                <span className="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
-                  {activities.length} Pesan
+            {/* SISI KANAN (5 kol): Panel Chat Putih Bersih */}
+            <div className="lg:col-span-5 flex-1 lg:flex-none flex flex-col min-h-0 overflow-hidden border-t lg:border-t-0 lg:border-l border-slate-200/70 bg-white">
+              <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+                <span className="text-xs font-extrabold text-slate-900 flex items-center gap-2">
+                  <MessageSquare className="w-3.5 h-3.5 text-slate-400" />
+                  <span>Diskusi Tugas</span>
+                </span>
+                <span className="text-[11px] font-semibold text-slate-400">
+                  {discussionMessages.length} pesan
                 </span>
               </div>
 
-              {/* Chat messages stream */}
-              <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-4 sm:p-5 space-y-3.5">
-                {renderChatStream()}
+              <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-5 sm:px-6 py-5">
+                {renderDiskusiSection(false)}
               </div>
 
-              {/* Bottom input bar */}
-              {renderChatInput()}
+              {/* Sticky Comment Composer di Sisi Kanan */}
+              {renderCommentComposer(false)}
             </div>
           </div>
         ) : (
-          /* =================== UNZOOMED NORMAL DRAWER VIEW =================== */
-          <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-            {/* Scrollable middle area */}
-            <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-4 sm:p-5 space-y-4 bg-slate-50/40">
-              {/* 1. Header Card (Gaya Gambar 1: Judul Besar + Metadata Tabel + Deskripsi Proyek) */}
-              <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-2xs space-y-4">
-                {/* Judul Besar */}
-                <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-snug">
-                  {activeTask.title}
-                </h1>
+          <>
+            <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar bg-[#F5F7FB]">
+              <div className="p-4 space-y-3.5">
+                {/* Kartu 1: Judul, Subjudul, Tenggat & Lampiran Pemberi Tugas */}
+                <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-[0_4px_18px_-4px_rgba(15,23,42,0.07)] space-y-2.5">
+                  <h1 className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight leading-snug">
+                    {activeTask.title}
+                  </h1>
 
-                {/* Metadata Tabel Vertikal (Persis Gambar 1) */}
-                {renderPropertiesTable()}
+                  {activeTask.description && (
+                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">
+                      {activeTask.description}
+                    </p>
+                  )}
 
-                {/* Kotak Deskripsi Proyek (Project Description - Persis Gambar 1) */}
-                <div className="bg-slate-50/90 rounded-2xl p-4 border border-slate-100 space-y-1.5">
-                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                    Project Description
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed whitespace-pre-wrap font-normal">
-                    {activeTask.description || 'Tidak ada deskripsi rinci untuk tugas ini.'}
-                  </p>
+                  {activeTask.dueDate && (
+                    <div className="flex items-center gap-2 flex-wrap pt-1">
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${
+                          overdue
+                            ? 'bg-rose-50 text-rose-700 border-rose-200/80'
+                            : 'bg-blue-50 text-[#1E3A8A] border-blue-200/80'
+                        }`}
+                      >
+                        <Calendar className="w-3.5 h-3.5 shrink-0" />
+                        <span>Tenggat: {shortDueDate}</span>
+                        {overdue && (
+                          <>
+                            <span className="w-1 h-1 rounded-full bg-rose-400" />
+                            <span>Terlambat</span>
+                          </>
+                        )}
+                      </span>
+                    </div>
+                  )}
+
+                  {renderGiverAttachments()}
                 </div>
-              </div>
 
-              {/* 2. Berkas & Tautan Lampiran (Attachments - Gaya Gambar 2) */}
-              <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-2xs space-y-3">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <h3 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-2">
-                    <Paperclip className="w-4 h-4 text-slate-500" />
-                    <span>Attachments ({allAttachments.length})</span>
-                  </h3>
+                {/* Kartu 2: Tugas Anda */}
+                {renderTugasAndaCard(false)}
+
+                {/* Kartu 3: Diskusi Tugas */}
+                <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-[0_4px_18px_-4px_rgba(15,23,42,0.07)]">
+                  {renderDiskusiSection(true)}
                 </div>
-
-                {/* List Berkas Lampiran */}
-                {allAttachments.length === 0 ? (
-                  <div className="p-4 rounded-xl border-2 border-dashed border-slate-200 text-center text-xs text-slate-400">
-                    Belum ada berkas atau tautan yang dilampirkan pada tugas ini.
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {allAttachments.map((att) => renderAttachmentItem(att))}
-                  </div>
-                )}
-              </div>
-
-              {/* 3. Ruang Obrolan & Riwayat Diskusi */}
-              <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-100 shadow-2xs space-y-3">
-                <div className="flex items-center justify-between pb-1 border-b border-slate-100">
-                  <h3 className="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                    <MessageSquare className="w-4 h-4 text-blue-600" />
-                    <span>Ruang Obrolan & Riwayat Pesan</span>
-                  </h3>
-                  <span className="text-[11px] text-slate-400">{activities.length} Pesan</span>
-                </div>
-                {renderChatStream()}
               </div>
             </div>
 
-            {/* Bottom Input Action Section */}
-            {renderChatInput()}
-          </div>
+            {/* STICKY COMMENT COMPOSER */}
+            {renderCommentComposer(false)}
+          </>
         )}
       </div>
 
-      {/* Modern Confirm Dialog for Deleting Task */}
+      {/* Media Preview Modal untuk pratinjau gambar lampiran */}
+      <MediaPreviewModal
+        media={previewMedia}
+        onClose={() => setPreviewMedia(null)}
+      />
+
+      {/* Confirm Dialog Hapus Tugas */}
       <ModernConfirmDialog
         isOpen={Boolean(taskToDelete)}
         title="Hapus Tugas Permanen?"

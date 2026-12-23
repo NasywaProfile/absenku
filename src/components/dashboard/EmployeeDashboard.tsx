@@ -61,7 +61,7 @@ export function EmployeeDashboard({
   return (
     <div className="p-6 space-y-6 bg-[#F8FAFC] min-h-screen">
       {/* Header with Date and Attendance Button */}
-      <div className="flex justify-between items-center bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+      <div className="flex justify-between items-center bg-white p-6 rounded-3xl">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Halo, {currentUser.name}</h1>
           <p className="text-slate-500">{formatIndonesianDate(getCurrentDateString())}</p>
@@ -103,7 +103,7 @@ export function EmployeeDashboard({
       {/* Main Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Calendar Card */}
-        <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 flex flex-col justify-between">
+        <div className="bg-white p-6 rounded-3xl flex flex-col justify-between">
           <div>
             <h2 className="text-lg font-bold text-slate-900 mb-4">Kalender Presensi</h2>
             <div className="grid grid-cols-7 gap-2 text-center text-xs font-bold uppercase tracking-wider mb-2">
@@ -146,7 +146,7 @@ export function EmployeeDashboard({
         </div>
 
         {/* Tugas Saya Berdasarkan Masing-masing Proses (1 Teratas dari Tiap Proses) */}
-        <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 space-y-5">
+        <div className="bg-white p-6 rounded-3xl space-y-5">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-slate-900">Tugas Saya Berdasarkan Proses</h2>
             <button
@@ -290,7 +290,7 @@ export function EmployeeDashboard({
       </div>
 
       {/* Tasks Assigned Card */}
-      <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+      <div className="bg-white p-6 rounded-3xl">
         <h2 className="text-lg font-bold text-slate-900 mb-4">Tugas yang Saya Berikan</h2>
         <p className="text-slate-500">Belum ada tugas yang diberikan.</p>
       </div>

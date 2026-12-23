@@ -146,7 +146,7 @@ export function DailyTaskLogModal({
         className={`relative z-10 bg-white shadow-2xl flex flex-col min-h-0 overflow-hidden transition-all duration-300 font-sans ${
           isFullScreen
             ? 'w-full h-full max-w-none max-h-none rounded-none border-0'
-            : 'w-full max-w-md sm:max-w-lg h-full max-h-[calc(100vh-1.25rem)] sm:max-h-[calc(100vh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
+            : 'w-full max-w-md sm:max-w-lg h-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
         }`}
       >
         {/* Header */}
@@ -304,7 +304,7 @@ export function DailyTaskLogModal({
             <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
               <button
                 type="submit"
-                className="flex-1 sm:flex-none px-5 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-xl text-xs shadow-xs transition-all cursor-pointer"
+                className="flex-1 sm:flex-none px-5 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-full text-xs shadow-xs transition-all cursor-pointer"
               >
                 Simpan Log Tugas
               </button>

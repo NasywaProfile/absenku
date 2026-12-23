@@ -232,7 +232,7 @@ export function MediaPreviewModal({ media, onClose }: MediaPreviewModalProps) {
               <button
                 type="button"
                 onClick={handleDownload}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#1E3A8A] hover:bg-[#172554] text-white rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer ml-1 active:scale-95"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#1E3A8A] hover:bg-[#172554] text-white rounded-full text-xs font-bold transition-all shadow-2xs cursor-pointer ml-1 active:scale-95"
                 title="Unduh Berkas"
               >
                 <Download className="w-3.5 h-3.5" />
@@ -300,7 +300,7 @@ export function MediaPreviewModal({ media, onClose }: MediaPreviewModalProps) {
               </div>
             </div>
           ) : isLink ? (
-            <div className="text-center p-8 max-w-md bg-white rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <div className="text-center p-8 max-w-md bg-white rounded-3xl space-y-4">
               <div className="w-12 h-12 rounded-2xl bg-blue-50 text-[#1E3A8A] flex items-center justify-center mx-auto">
                 <ExternalLink className="w-6 h-6" />
               </div>
@@ -311,14 +311,14 @@ export function MediaPreviewModal({ media, onClose }: MediaPreviewModalProps) {
               <button
                 type="button"
                 onClick={handleOpenNewTab}
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white rounded-full text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
               >
                 <span>Buka Tautan di Tab Baru</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </button>
             </div>
           ) : (
-            <div className="text-center p-8 max-w-md bg-white rounded-3xl border border-slate-200/90 shadow-md space-y-4">
+            <div className="text-center p-8 max-w-md bg-white rounded-3xl shadow-md space-y-4">
               <div className="w-16 h-16 rounded-3xl bg-blue-50 text-[#1E3A8A] flex items-center justify-center mx-auto shadow-2xs border border-blue-100">
                 {isWordDoc ? (
                   <FileText className="w-8 h-8 text-blue-700" />
@@ -345,7 +345,7 @@ export function MediaPreviewModal({ media, onClose }: MediaPreviewModalProps) {
                 <button
                   type="button"
                   onClick={handleDownload}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white rounded-full text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Unduh Dokumen Sekarang</span>

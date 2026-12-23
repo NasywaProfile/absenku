@@ -8,6 +8,68 @@ const API_BASE_URL =
   '/api';
 const TOKEN_KEY = 'absenku_auth_token';
 
+export type LeaderboardCategory = 'PRESENSI' | 'LOGBOOK' | 'TUGAS' | 'KOREKSI';
+
+export interface LeaderboardRow {
+  rank: number;
+  user_id: string;
+  nama: string;
+  foto: string | null;
+  divisi: string | null;
+  jabatan: string | null;
+  total_poin: number;
+  hari_tepat_waktu: number;
+  rincian: Record<LeaderboardCategory, number>;
+  terakhir_dapat_poin: string | null;
+  peringkat_sebelumnya: number | null;
+  perubahan: number | null;
+}
+
+export interface LeaderboardWinner {
+  periode: string;
+  peringkat: number;
+  pengguna_id: string;
+  nama_karyawan: string;
+  foto_karyawan: string | null;
+  divisi: string | null;
+  total_poin: number;
+}
+
+export interface LeaderboardResponse {
+  periode: string;
+  periode_berjalan: boolean;
+  peringkat: LeaderboardRow[];
+  pemenang: LeaderboardWinner[];
+  aturan_poin: { aktivitas: string; poin: string }[];
+}
+
+export interface LeaderboardWinnerGroup {
+  periode: string;
+  pemenang: LeaderboardWinner[];
+}
+
+export interface LeaderboardPointHistory {
+  periode: string;
+  user_id: string;
+  nama: string;
+  total_poin: number;
+  riwayat: { tanggal: string; kategori: LeaderboardCategory; poin: number; keterangan: string }[];
+}
+
+export interface LeaderboardNotificationResponse {
+  sekarang: string;
+  poin_baru: { id: string; poin: number; keterangan: string; waktu: string }[];
+}
+
+/** Memberi tahu pemantau poin agar segera memeriksa poin baru setelah presensi atau logbook tersimpan. */
+export const POINTS_CHECK_EVENT = 'leaderboard:check';
+
+function notifyPointsMayHaveChanged() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(POINTS_CHECK_EVENT));
+  }
+}
+
 export const ApiClient = {
   getToken(): string | null {
     if (typeof localStorage === 'undefined') return null;
@@ -137,13 +199,19 @@ export const ApiClient = {
     }
   },
 
-  async forgotPassword(data: { email: string; name: string; password: string }) {
+  async requestPasswordResetCode(email: string) {
+    return this.request<{ message: string }>('/forgot-password/request-code', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  },
+
+  async forgotPassword(data: { email: string; code: string; password: string }) {
     return this.request<{ message: string }>('/forgot-password', {
       method: 'POST',
       body: JSON.stringify({
         email: data.email,
-        nama: data.name,
-        name: data.name,
+        code: data.code,
         password: data.password,
       }),
     });
@@ -257,10 +325,12 @@ export const ApiClient = {
     work_mode?: string;
     notes?: string;
   }) {
-    return this.request('/attendance', {
+    const result = await this.request('/attendance', {
       method: 'POST',
       body: JSON.stringify(data),
     });
+    notifyPointsMayHaveChanged();
+    return result;
   },
 
   async deleteAttendance(params: { date?: string; tanggal?: string; user_id?: string; pengguna_id?: string }) {
@@ -310,10 +380,21 @@ export const ApiClient = {
   },
 
   async saveDailyLog(data: { date: string; tasks?: string[]; notes?: string }) {
-    return this.request('/daily-logs', {
+    const result = await this.request('/daily-logs', {
       method: 'POST',
       body: JSON.stringify(data),
     });
+    notifyPointsMayHaveChanged();
+    return result;
+  },
+
+  async deleteDailyLog(date: string) {
+    const params = new URLSearchParams({ date }).toString();
+    const result = await this.request(`/daily-logs?${params}`, {
+      method: 'DELETE',
+    });
+    notifyPointsMayHaveChanged();
+    return result;
   },
 
   async getKanbanTasks() {
@@ -328,15 +409,46 @@ export const ApiClient = {
   },
 
   async updateKanbanTask(id: string, data: any) {
-    return this.request(`/kanban-tasks/${id}`, {
+    const result = await this.request(`/kanban-tasks/${id}`, {
       method: 'PUT',
       body: JSON.stringify(data),
     });
+    notifyPointsMayHaveChanged();
+    return result;
   },
 
   async deleteKanbanTask(id: string) {
     return this.request(`/kanban-tasks/${id}`, {
       method: 'DELETE',
+    });
+  },
+
+  // ================= Leaderboard =================
+  async getLeaderboard(periode?: string) {
+    const query = periode ? `?periode=${encodeURIComponent(periode)}` : '';
+    return this.request<LeaderboardResponse>(`/leaderboard${query}`);
+  },
+
+  async getLeaderboardWinners() {
+    return this.request<LeaderboardWinnerGroup[]>('/leaderboard/winners');
+  },
+
+  async getLeaderboardPoints(periode: string, userId?: string) {
+    const params = new URLSearchParams({ periode });
+    if (userId) params.set('user_id', userId);
+    return this.request<LeaderboardPointHistory>(`/leaderboard/points?${params.toString()}`);
+  },
+
+  async getLeaderboardNotifications(since?: string) {
+    const params = new URLSearchParams();
+    if (since) params.set('sejak', since);
+    return this.request<LeaderboardNotificationResponse>(`/leaderboard/notifications?${params.toString()}`);
+  },
+
+  async createLeaderboardAdjustment(data: { user_id: string; poin: number; keterangan: string; tanggal?: string }) {
+    return this.request('/leaderboard/adjustments', {
+      method: 'POST',
+      body: JSON.stringify(data),
     });
   },
 

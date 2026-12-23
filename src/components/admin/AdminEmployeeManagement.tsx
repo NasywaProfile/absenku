@@ -23,9 +23,11 @@ import {
   Check,
   Eye,
   Trash2,
+  Filter,
 } from 'lucide-react';
 import { User, EmploymentType, UserRole } from '../../types/index.ts';
 import { EMPLOYMENT_TYPE_LABELS } from '../../lib/whatsapp-recap.ts';
+import { PillSelect } from '../common/PillSelect.tsx';
 import { EmployeeDetailDrawer } from './EmployeeDetailDrawer.tsx';
 import { AppStorage } from '../../lib/storage.ts';
 import { ApiClient } from '../../lib/api-client.ts';
@@ -306,197 +308,163 @@ export function AdminEmployeeManagement({
     <div className="space-y-5 font-sans antialiased">
       {activeSubTab === 'EMPLOYEES' && (
         <div className="space-y-4">
-          {/* Filter & Search Toolbar */}
-          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-3 sm:p-3.5 space-y-2.5 md:space-y-0 md:flex md:items-center md:justify-between md:gap-3">
-            {/* Search Input Bar (Di Mobile berada di atas dengan panah arrow toggle filter; di Desktop berada di sisi kanan) */}
-            <div className="order-1 md:order-2 w-full md:w-80">
-              <div className="relative w-full flex items-center">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
+          {/* Filter & Search Toolbar (1 Baris Menyatu — Senada Kelola Izin & Papan Tugas) */}
+          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-[0_8px_28px_-8px_rgba(15,23,42,0.08)] p-3.5 sm:p-4 flex items-center gap-2.5">
+            <div className="flex-1 min-w-0 flex items-center h-10 bg-slate-50 hover:bg-white focus-within:bg-white border border-slate-200 focus-within:border-[#1E3A8A] focus-within:ring-2 focus-within:ring-blue-100 rounded-full pl-3.5 pr-1.5 transition-all">
+              <div className="relative flex items-center flex-1 min-w-0">
+                <Search className="w-4 h-4 text-slate-400 shrink-0 mr-2 pointer-events-none" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Cari nama, email, divisi, jabatan..."
-                  className="w-full pl-10 pr-12 md:pr-8 h-12 md:h-10 bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 rounded-xl text-xs text-slate-800 font-medium focus:outline-hidden focus:ring-2 focus:ring-[#1E3A8A] transition-colors shadow-2xs"
+                  className="w-full bg-transparent text-xs text-slate-900 placeholder-slate-400 outline-none font-medium pr-6"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-10 md:right-3 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                    className="absolute right-1 text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
                     title="Hapus pencarian"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
                 )}
-                {/* Tombol Panah Buka/Tutup Filter Khusus Mobile */}
+              </div>
+
+              <span className="w-px h-5 bg-slate-200 mx-2 shrink-0" />
+
+              {/* Filter Popover */}
+              <div className="relative shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsMobileFilterOpen(!isMobileFilterOpen)}
-                  className={`md:hidden absolute right-1.5 top-1/2 -translate-y-1/2 h-9 px-2.5 rounded-xl flex items-center justify-center transition-all cursor-pointer ${
-                    isMobileFilterOpen
-                      ? 'bg-[#1E3A8A] text-white shadow-2xs'
-                      : hasActiveFilters
-                      ? 'bg-blue-100 text-[#1E3A8A] font-bold'
-                      : 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/60'
+                  className={`h-7 px-3 inline-flex items-center gap-1.5 rounded-full text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                    isMobileFilterOpen || hasActiveFilters
+                      ? 'bg-blue-50 text-[#1E3A8A]'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                   }`}
-                  title={isMobileFilterOpen ? "Sembunyikan filter" : "Tampilkan filter"}
-                  aria-label="Toggle Filter"
                 >
-                  <ChevronDown
-                    className={`w-4 h-4 transition-transform duration-200 ${
-                      isMobileFilterOpen ? 'rotate-180' : ''
-                    }`}
-                  />
+                  <Filter className="w-3.5 h-3.5 shrink-0" />
+                  <span>Filter</span>
+                  {hasActiveFilters && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#1E3A8A] text-white text-[10px] leading-none font-bold">
+                      {(filterType !== 'ALL' ? 1 : 0) + (filterStatus !== 'ALL' ? 1 : 0)}
+                    </span>
+                  )}
                 </button>
-              </div>
-            </div>
 
-            {/* Filter Strip (Mobile: hanya tampil jika panah filter diklik; Desktop: selalu tampil di sisi kiri) */}
-            <div
-              className={`order-2 md:order-1 ${
-                isMobileFilterOpen ? 'flex' : 'hidden'
-              } md:flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 w-full md:w-auto text-xs animate-in fade-in slide-in-from-top-1 duration-150`}
-            >
-              {/* Filter Type */}
-              <div
-                className={`relative inline-flex items-center w-full sm:w-auto min-w-[170px] h-12 md:h-10 rounded-xl border transition-all shadow-2xs ${
-                  filterType !== 'ALL'
-                    ? 'bg-blue-50 border-blue-300 text-[#1E3A8A] font-bold ring-1 ring-blue-300/40'
-                    : 'bg-slate-50 hover:bg-white border-slate-200 text-slate-800'
-                }`}
-              >
-                <select
-                  value={filterType}
-                  onChange={(e) => setFilterType(e.target.value)}
-                  className={`appearance-none w-full h-full px-4 pr-9 bg-transparent rounded-xl text-xs font-semibold focus:outline-hidden cursor-pointer ${
-                    filterType !== 'ALL' ? 'text-[#1E3A8A] font-bold' : 'text-slate-800'
-                  }`}
-                >
-                  <option value="ALL">Semua Tipe Karyawan</option>
-                  <option value="INTERN">Magang (Intern)</option>
-                  <option value="FREELANCE">Freelance</option>
-                  <option value="CONTRACT">Karyawan Sementara (Kontrak)</option>
-                  <option value="PERMANENT">Karyawan Tetap</option>
-                </select>
-                <ChevronDown
-                  className={`w-4 h-4 absolute right-3 pointer-events-none ${
-                    filterType !== 'ALL' ? 'text-[#1E3A8A]' : 'text-slate-400'
-                  }`}
-                />
-              </div>
+                {isMobileFilterOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-30"
+                      onClick={() => setIsMobileFilterOpen(false)}
+                    />
+                    <div className="absolute right-0 mt-2.5 w-72 max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-slate-200 shadow-xl p-4 z-40 text-xs space-y-3.5 animate-in fade-in zoom-in-95 duration-150">
+                      <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                        <span className="font-bold text-slate-900 text-xs">Filter Karyawan</span>
+                        {hasActiveFilters && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFilterType('ALL');
+                              setFilterStatus('ALL');
+                            }}
+                            className="text-[11px] font-bold text-rose-600 hover:text-rose-700 cursor-pointer"
+                          >
+                            Reset
+                          </button>
+                        )}
+                      </div>
 
-              {/* Filter Status */}
-              <div
-                className={`relative inline-flex items-center w-full sm:w-auto min-w-[150px] h-12 md:h-10 rounded-xl border transition-all shadow-2xs ${
-                  filterStatus !== 'ALL'
-                    ? 'bg-blue-50 border-blue-300 text-[#1E3A8A] font-bold ring-1 ring-blue-300/40'
-                    : 'bg-slate-50 hover:bg-white border-slate-200 text-slate-800'
-                }`}
-              >
-                <select
-                  value={filterStatus}
-                  onChange={(e) => setFilterStatus(e.target.value)}
-                  className={`appearance-none w-full h-full px-4 pr-9 bg-transparent rounded-xl text-xs font-semibold focus:outline-hidden cursor-pointer ${
-                    filterStatus !== 'ALL' ? 'text-[#1E3A8A] font-bold' : 'text-slate-800'
-                  }`}
-                >
-                  <option value="ALL">Semua Status</option>
-                  <option value="ACTIVE">Aktif</option>
-                  <option value="INACTIVE">Tidak Aktif</option>
-                </select>
-                <ChevronDown
-                  className={`w-4 h-4 absolute right-3 pointer-events-none ${
-                    filterStatus !== 'ALL' ? 'text-[#1E3A8A]' : 'text-slate-400'
-                  }`}
-                />
-              </div>
+                      <div className="space-y-1">
+                        <label className="block text-[11px] font-bold text-slate-500">Tipe Karyawan</label>
+                        <div className="relative">
+                          <select
+                            value={filterType}
+                            onChange={(e) => setFilterType(e.target.value)}
+                            className="w-full h-9 appearance-none pl-3 pr-8 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-900 text-xs focus:outline-hidden focus:border-[#1E3A8A] focus:bg-white cursor-pointer"
+                          >
+                            <option value="ALL">Semua Tipe Karyawan</option>
+                            <option value="INTERN">Magang</option>
+                            <option value="CONTRACT">Karyawan Kontrak</option>
+                            <option value="PERMANENT">Karyawan Tetap</option>
+                            <option value="FREELANCE">Freelance</option>
+                          </select>
+                          <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        </div>
+                      </div>
 
-              {/* Tombol Reset Filter */}
-              {hasActiveFilters && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFilterType('ALL');
-                    setFilterStatus('ALL');
-                  }}
-                  className="h-12 md:h-10 px-3.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold border border-rose-200 text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95 shadow-2xs shrink-0 whitespace-nowrap"
-                  title="Hapus Semua Filter"
-                >
-                  <X className="w-3.5 h-3.5" />
-                  <span>Reset Filter</span>
-                </button>
-              )}
+                      <div className="space-y-1">
+                        <label className="block text-[11px] font-bold text-slate-500">Status Akun</label>
+                        <div className="relative">
+                          <select
+                            value={filterStatus}
+                            onChange={(e) => setFilterStatus(e.target.value)}
+                            className="w-full h-9 appearance-none pl-3 pr-8 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-900 text-xs focus:outline-hidden focus:border-[#1E3A8A] focus:bg-white cursor-pointer"
+                          >
+                            <option value="ALL">Semua Status</option>
+                            <option value="ACTIVE">Aktif</option>
+                            <option value="INACTIVE">Tidak Aktif</option>
+                          </select>
+                          <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
           </div>
 
-          {/* Employee Cards Grid / Empty State */}
+          {/* Employee Cards Grid (Tetap dengan Banner Biru & Avatar Tengah — Dirapikan) */}
           {filteredUsers.length === 0 ? (
-            <div className="bg-white rounded-3xl border border-slate-200/90 p-12 text-center shadow-2xs space-y-2">
+            <div className="bg-white rounded-3xl border border-slate-200/80 p-12 text-center shadow-[0_8px_28px_-8px_rgba(15,23,42,0.08)] space-y-2">
               <UserCheck className="w-10 h-10 mx-auto text-slate-300" />
               <h3 className="font-bold text-slate-800 text-sm">Belum Ada Data Karyawan</h3>
               <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                Belum ada data staf atau karyawan. Klik tombol "+ Tambah Karyawan" di atas untuk menambahkan karyawan baru.
+                Tidak ada karyawan yang sesuai filter atau pencarian saat ini.
               </p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {filteredUsers.map((user) => (
-                <div
-                  key={user.id}
-                  className="bg-white rounded-[30px] border border-slate-200/90 p-3 sm:p-3.5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between space-y-3 font-sans overflow-hidden group"
-                >
-                  <div>
-                    {/* Top Header Banner with Blue Contour Graphic */}
-                    <div
-                      className="h-28 sm:h-32 rounded-[22px] relative overflow-hidden bg-[#0047AB] shadow-2xs bg-cover bg-center"
-                      style={{
-                        backgroundImage: `url('/assets/bgcard.jpg')`,
-                      }}
-                    >
-                      {/* Subtle Overlay */}
-                      <div className="absolute inset-0 bg-blue-950/10" />
-                    </div>
+              {filteredUsers.map((user) => {
+                const initials = (user.name || 'K')
+                  .trim()
+                  .split(/\s+/)
+                  .map((p) => p[0])
+                  .join('')
+                  .substring(0, 2)
+                  .toUpperCase();
+                const hasAvatar = Boolean(user.avatar && user.avatar.trim() !== '');
+                const canDeleteCard =
+                  isSuperAdmin &&
+                  user.id !== currentUser.id &&
+                  user.email.toLowerCase() !== currentUser.email.toLowerCase();
 
-                    {/* Centered Avatar with Clean White Border */}
-                    <div className="flex justify-center -mt-11 sm:-mt-12 relative z-10">
-                      <div className="p-1 rounded-full bg-white shadow-md">
-                        <img
-                          src={user.avatar}
-                          alt={user.name}
-                          className="w-18 h-18 sm:w-20 sm:h-20 rounded-full object-cover bg-slate-50 shrink-0 border border-slate-100"
-                        />
-                      </div>
-                    </div>
+                const roleLabel =
+                  user.role === 'SUPER_ADMIN'
+                    ? 'Superadmin'
+                    : user.role === 'ADMIN'
+                      ? 'Admin'
+                      : 'Karyawan';
 
-                    {/* Centered Name, Position & Status Info */}
-                    <div className="text-center pt-2 px-2 pb-2 space-y-1">
-                      <h3 className="font-extrabold text-slate-900 text-base sm:text-lg leading-snug truncate group-hover:text-indigo-700 transition-colors">
-                        {user.name}
-                      </h3>
-                      <p className="text-xs text-slate-500 font-medium leading-relaxed max-w-[260px] mx-auto truncate">
-                        {(user.department || user.position || 'Staf')} - {EMPLOYMENT_TYPE_LABELS[user.employmentType] || user.employmentType}
-                      </p>
+                return (
+                  <div
+                    key={user.id}
+                    className="bg-white rounded-3xl border border-slate-200/80 shadow-[0_10px_30px_-10px_rgba(15,23,42,0.1)] hover:shadow-[0_16px_36px_-10px_rgba(15,23,42,0.14)] hover:-translate-y-0.5 transition-all flex flex-col justify-between font-sans overflow-hidden group"
+                  >
+                    <div>
+                      {/* Banner Full-Bleed + Glass Status (Kiri) + Role & Hapus (Kanan) */}
+                      <div
+                        className="h-24 relative bg-[#1E3A8A] bg-cover bg-center"
+                        style={{
+                          backgroundImage: `url('/assets/bgcard.jpg')`,
+                        }}
+                      >
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/35 via-transparent to-black/10" />
 
-                      {/* Peran & Status Badge */}
-                      <div className="flex items-center justify-center gap-1.5 pt-0.5 flex-wrap">
-                        {/* Dropdown Ubah Peran / Role Langsung */}
-                        <select
-                          value={user.role}
-                          onClick={(e) => e.stopPropagation()}
-                          onChange={(e) => {
-                            e.stopPropagation();
-                            handleUpdateRole(user.id, e.target.value as UserRole);
-                          }}
-                          className="text-[10px] font-extrabold px-2.5 py-1 rounded-full border border-blue-200 bg-blue-50 text-[#1E3A8A] cursor-pointer hover:bg-blue-100 transition-colors shadow-2xs focus:outline-hidden"
-                          title="Ubah peran akun staf (Karyawan / Admin / Superadmin)"
-                        >
-                          <option value="EMPLOYEE">Karyawan</option>
-                          {isSuperAdmin && <option value="ADMIN">Admin</option>}
-                          {isSuperAdmin && <option value="SUPER_ADMIN">Superadmin</option>}
-                        </select>
-
-                        {/* Status Badge (Klik untuk Ubah Status Aktif / Tidak Aktif) */}
+                        {/* Status Glass Pill (Kiri Atas) */}
                         <button
                           type="button"
                           onClick={(e) => {
@@ -504,178 +472,218 @@ export function AdminEmployeeManagement({
                             handleToggleStatus(user.id);
                           }}
                           title="Klik untuk mengubah status (Aktif / Tidak Aktif)"
-                          className={`text-[10px] font-extrabold px-3 py-1 rounded-full border flex items-center gap-1.5 transition-all cursor-pointer hover:scale-105 active:scale-95 shadow-2xs ${
-                            user.status === 'ACTIVE'
-                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
-                              : 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100'
+                          className={`absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 hover:bg-white backdrop-blur-xs text-[10px] font-bold shadow-xs transition cursor-pointer active:scale-95 ${
+                            user.status === 'ACTIVE' ? 'text-emerald-700' : 'text-rose-600'
                           }`}
                         >
                           <span
                             className={`w-1.5 h-1.5 rounded-full ${
-                              user.status === 'ACTIVE'
-                                ? 'bg-emerald-500'
-                                : 'bg-rose-500'
+                              user.status === 'ACTIVE' ? 'bg-emerald-500' : 'bg-rose-500'
                             }`}
                           />
-                          <span>
-                            {user.status === 'ACTIVE'
-                              ? 'Aktif'
-                              : 'Tidak Aktif'}
-                          </span>
+                          <span>{user.status === 'ACTIVE' ? 'Aktif' : 'Tidak Aktif'}</span>
                         </button>
 
-                        {/* Tombol Hapus Akun Khusus Super Admin */}
-                        {isSuperAdmin && user.id !== currentUser.id && user.email.toLowerCase() !== currentUser.email.toLowerCase() && (
-                          <Tooltip content={`Hapus Akun ${user.name}`} position="top">
+                        {/* Role Glass Badge + Hapus (Kanan Atas) */}
+                        <div className="absolute top-3 right-3 flex items-center gap-1.5">
+                          <span className="px-2.5 py-1 rounded-full bg-white/20 backdrop-blur-xs text-white text-[10px] font-bold">
+                            {roleLabel}
+                          </span>
+                          {canDeleteCard && (
                             <button
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setUserToDelete(user);
                               }}
-                              className="p-1.5 text-rose-500 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200/90 rounded-full cursor-pointer transition-all shadow-2xs hover:scale-105 active:scale-95"
+                              className="w-7 h-7 rounded-full bg-white/15 hover:bg-rose-500 text-white backdrop-blur-xs flex items-center justify-center transition-colors cursor-pointer"
                               title={`Hapus Akun ${user.name}`}
                             >
-                              <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                              <Trash2 className="w-3.5 h-3.5" />
                             </button>
-                          </Tooltip>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Avatar Tengah dengan Ring Putih */}
+                      <div className="flex justify-center -mt-10 relative z-10">
+                        {hasAvatar ? (
+                          <img
+                            src={user.avatar}
+                            alt={user.name}
+                            className="w-20 h-20 rounded-full object-cover bg-slate-50 ring-4 ring-white shadow-md shrink-0"
+                          />
+                        ) : (
+                          <div className="w-20 h-20 rounded-full bg-[#1E3A8A] text-white text-xl font-extrabold flex items-center justify-center ring-4 ring-white shadow-md shrink-0">
+                            {initials}
+                          </div>
                         )}
                       </div>
+
+                      {/* Area Tengah Super Bersih: Nama, Divisi · Tipe & Email */}
+                      <div className="text-center px-5 pt-3.5 pb-5 space-y-1">
+                        <h3 className="font-extrabold text-slate-900 text-base leading-snug truncate group-hover:text-[#1E3A8A] transition-colors">
+                          {user.name}
+                        </h3>
+                        <p className="text-xs text-slate-500 font-medium truncate">
+                          {(user.department || user.position || 'Staf')} · {EMPLOYMENT_TYPE_LABELS[user.employmentType] || user.employmentType}
+                        </p>
+                        <p className="text-[11px] text-slate-400 truncate">
+                          {user.email}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Tombol Aksi Pill Utama */}
+                    <div className="px-4 pb-4">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedUser(user)}
+                        className="w-full h-10 bg-[#1E3A8A] hover:bg-[#172554] text-white rounded-full font-bold text-xs shadow-2xs transition-all flex items-center justify-center gap-1.5 active:scale-[0.98] cursor-pointer"
+                      >
+                        <span>Kelola Staf</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   </div>
-
-                  {/* Bottom Dark Navy Primary Action Button */}
-                  <Tooltip content="Buka panel detail profil, kontak lengkap, dan mutasi data staf" position="top" className="w-full">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedUser(user)}
-                      className="w-full py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white rounded-2xl font-bold text-xs shadow-2xs transition-all flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer"
-                    >
-                      <span>Kelola &amp; Inspeksi Staf</span>
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </button>
-                  </Tooltip>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
       )}
 
-      {/* SUBFOLDER TAB 2: PERSETUJUAN AKUN BARU (Tampilan seperti Rekap Presensi) */}
+      {/* SUBFOLDER TAB 2: PERSETUJUAN AKUN BARU (Opsi 1 — Tabel Minimalis Modern) */}
       {activeSubTab === 'APPROVALS' && (
-        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
-          {/* Table Header Banner */}
-          <div className="p-3.5 sm:p-4 bg-slate-50/80 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
-            <div className="w-full sm:w-auto text-center sm:text-left">
-              <h3 className="text-sm font-bold text-slate-800">Daftar Permohonan Registrasi Akun</h3>
+        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-[0_8px_28px_-8px_rgba(15,23,42,0.08)] overflow-hidden">
+          {/* Header */}
+          <div className="px-4 sm:px-5 py-4 border-b border-slate-100 bg-white flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-slate-100 text-[#1E3A8A] flex items-center justify-center shrink-0">
+                <UserCheck className="w-4 h-4" />
+              </div>
+              <h3 className="text-sm xs:text-base sm:text-lg font-extrabold text-slate-900 tracking-tight truncate">
+                Persetujuan Akun Baru
+              </h3>
             </div>
-            <span className="w-full sm:w-auto text-center px-3 py-1.5 sm:py-1 rounded-full text-xs font-bold bg-white text-slate-800 border border-slate-200 shadow-2xs whitespace-nowrap shrink-0">
-              {pendingUsers.length} Antrean Approval
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200/80 text-xs font-bold whitespace-nowrap shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+              <span>{pendingUsers.length}<span className="hidden sm:inline"> Menunggu</span></span>
             </span>
           </div>
 
-          {/* Table Container (Sesuai Data Biodata Diri User) */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs min-w-[760px]">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-400 font-bold uppercase tracking-wider text-[10px]">
-                <tr>
-                  <th className="py-3.5 px-5 w-[34%]">Foto Profile &amp; Nama</th>
-                  <th className="py-3.5 px-5 w-[20%]">Divisi</th>
-                  <th className="py-3.5 px-5 w-[18%]">Tipe Kepegawaian</th>
-                  <th className="py-3.5 px-5 w-[18%]">Pilih Halaman / Peran</th>
-                  <th className="py-3.5 px-5 w-[10%] text-center">Aksi</th>
+          {/* Table */}
+          <div className="overflow-x-auto custom-scrollbar">
+            <table className="w-full text-left text-xs border-collapse min-w-[640px] table-cards table-cards-detail">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/50 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                  <th className="py-3 px-5">Pendaftar</th>
+                  <th className="py-3 px-4">Divisi &amp; Tipe</th>
+                  <th className="py-3 px-4">Peran</th>
+                  <th className="py-3 px-5 text-left w-[1%] whitespace-nowrap">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+              <tbody className="divide-y divide-slate-100">
                 {pendingUsers.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-12 text-center text-slate-400">
+                    <td colSpan={4} className="py-14 text-center text-slate-400">
                       <UserCheck className="w-8 h-8 mx-auto mb-2 opacity-40 text-slate-400" />
-                      <p className="font-semibold text-xs text-slate-600">Tidak Ada Antrean Persetujuan Akun Baru</p>
+                      <p className="font-bold text-xs text-slate-600">Tidak Ada Permohonan Akun Baru</p>
                       <p className="text-[11px] text-slate-400 pt-0.5">
-                        Semua pendaftaran pendaftar staf telah ditinjau dan disetujui.
+                        Semua pendaftaran staf sudah ditinjau.
                       </p>
                     </td>
                   </tr>
                 ) : (
                   paginatedPendingUsers.map((user) => {
                     const currentChosenRole = selectedApprovalRoles[user.id] || user.role || 'EMPLOYEE';
+                    const hasAvatar = Boolean(user.avatar && user.avatar.trim() !== '');
+                    const initials = (user.name || 'K')
+                      .trim()
+                      .split(/\s+/)
+                      .map((p) => p[0])
+                      .join('')
+                      .substring(0, 2)
+                      .toUpperCase();
 
                     return (
                       <tr
                         key={user.id}
-                        className="hover:bg-slate-50/80 transition-colors"
+                        className="hover:bg-blue-50/25 transition-colors"
                       >
-                        {/* 1. Foto Profile & Nama */}
-                        <td className="py-4 px-5">
+                        {/* 1. Pendaftar */}
+                        <td className="cell-full py-3.5 px-5 xl:whitespace-nowrap">
                           <div className="flex items-center gap-3">
-                            <img
-                              src={user.avatar}
-                              alt={user.name}
-                              onError={(e) => {
-                                (e.currentTarget as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${encodeURIComponent(user.name)}&background=1E3A8A&color=ffffff&bold=true`;
-                              }}
-                              className="w-10 h-10 rounded-full object-cover border-2 border-[#1E3A8A] shrink-0 shadow-2xs"
-                            />
+                            {hasAvatar ? (
+                              <img
+                                src={user.avatar}
+                                alt={user.name}
+                                className="w-9 h-9 rounded-xl object-cover border border-slate-200 shrink-0"
+                              />
+                            ) : (
+                              <div className="w-9 h-9 rounded-xl bg-[#1E3A8A] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                                {initials}
+                              </div>
+                            )}
                             <div className="min-w-0">
-                              <p className="font-bold text-slate-900 text-xs sm:text-sm whitespace-normal break-words">{user.name}</p>
-                              <p className="text-xs text-slate-500 whitespace-nowrap leading-relaxed">{user.email}</p>
+                              <p className="font-bold text-slate-900 text-xs">{user.name}</p>
+                              <p className="text-[11px] text-slate-400 [overflow-wrap:anywhere]">{user.email}</p>
                             </div>
                           </div>
                         </td>
 
-                        {/* 2. Divisi */}
-                        <td className="py-4 px-5">
-                          <p className="font-bold text-slate-800 text-xs sm:text-sm whitespace-normal break-words leading-snug">{user.department || 'Operasional'}</p>
-                        </td>
-
-                        {/* 3. Tipe Kepegawaian */}
-                        <td className="py-4 px-4">
-                          <span className="inline-block px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 whitespace-nowrap">
+                        {/* 2. Divisi & Tipe */}
+                        <td data-label="Divisi" className="cell-row py-3.5 px-4 whitespace-nowrap">
+                          <p className="font-semibold text-slate-800 text-xs">
+                            {user.department || 'Operasional'}
+                          </p>
+                          <p className="max-md:hidden text-[11px] text-slate-400">
                             {EMPLOYMENT_TYPE_LABELS[user.employmentType] || user.employmentType}
-                          </span>
+                          </p>
                         </td>
 
-                        {/* 4. Pilih Halaman / Peran */}
-                        <td className="py-4 px-5" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex flex-col gap-1 max-w-[200px]">
-                            <select
-                              value={currentChosenRole}
-                              onChange={(e) => handleApprovalRoleChange(user.id, e.target.value as UserRole)}
-                              className="w-full text-xs font-bold bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 text-slate-800 rounded-xl px-2.5 py-1.5 focus:outline-hidden focus:ring-2 focus:ring-[#1E3A8A] focus:border-[#1E3A8A] shadow-2xs cursor-pointer transition-colors"
+                        {/* Khusus ponsel: tipe karyawan punya baris sendiri (di desktop menyatu dengan divisi) */}
+                        <td data-label="Tipe karyawan" className="cell-row md:hidden font-semibold text-slate-800">
+                          {EMPLOYMENT_TYPE_LABELS[user.employmentType] || user.employmentType}
+                        </td>
+
+                        {/* 3. Peran */}
+                        <td data-label="Jadikan sebagai" className="cell-row py-3.5 px-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                          <PillSelect<UserRole>
+                            value={currentChosenRole}
+                            onChange={(role) => handleApprovalRoleChange(user.id, role)}
+                            label="Pilih peran akun"
+                            options={[
+                              { value: 'EMPLOYEE', label: 'Karyawan' },
+                              ...(isSuperAdmin
+                                ? [
+                                    { value: 'ADMIN' as UserRole, label: 'Admin' },
+                                    { value: 'SUPER_ADMIN' as UserRole, label: 'Superadmin' },
+                                  ]
+                                : []),
+                            ]}
+                          />
+                        </td>
+
+                        {/* 4. Aksi */}
+                        <td className="cell-actions py-3.5 px-5 text-left whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex md:inline-flex items-center justify-end gap-2 md:gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleReject(user.id)}
+                              className="flex-1 md:flex-none px-4 md:px-3.5 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/80 text-xs font-bold transition-colors cursor-pointer active:scale-95"
+                              title="Tolak pendaftaran akun"
                             >
-                              <option value="EMPLOYEE">Karyawan</option>
-                              {isSuperAdmin && <option value="ADMIN">Admin</option>}
-                              {isSuperAdmin && <option value="SUPER_ADMIN">Superadmin</option>}
-                            </select>
-                          </div>
-                        </td>
-
-                        {/* 5. Aksi */}
-                        <td className="py-4 px-5 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex items-center justify-center gap-1.5">
-                            <Tooltip content={`Setujui akun sebagai ${currentChosenRole === 'SUPER_ADMIN' ? 'Superadmin' : currentChosenRole === 'ADMIN' ? 'Admin' : 'Karyawan'}`} position="top">
-                              <button
-                                type="button"
-                                onClick={() => handleApprove(user.id)}
-                                className="w-8.5 h-8.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300/80 flex items-center justify-center transition-all cursor-pointer active:scale-95 shadow-2xs"
-                                title="Setujui (ACC)"
-                              >
-                                <Check className="w-4 h-4 text-emerald-700 stroke-[2.5]" />
-                              </button>
-                            </Tooltip>
-
-                            <Tooltip content="Tolak pendaftaran akun dan hapus dari antrean" position="top">
-                              <button
-                                type="button"
-                                onClick={() => handleReject(user.id)}
-                                className="w-8.5 h-8.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300/80 flex items-center justify-center transition-all cursor-pointer active:scale-95 shadow-2xs"
-                                title="Tolak Pendaftaran"
-                              >
-                                <X className="w-4 h-4 text-rose-700 stroke-[2.5]" />
-                              </button>
-                            </Tooltip>
+                              Tolak
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleApprove(user.id)}
+                              className="flex-1 md:flex-none px-4 md:px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer shadow-2xs active:scale-95"
+                              title={`Setujui akun sebagai ${currentChosenRole === 'SUPER_ADMIN' ? 'Superadmin' : currentChosenRole === 'ADMIN' ? 'Admin' : 'Karyawan'}`}
+                            >
+                              Setujui
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -750,47 +758,20 @@ export function AdminEmployeeManagement({
 
       {/* Modal Tambah Karyawan Baru */}
       {showAddModal && (
-        <div
-          className={`fixed inset-0 z-50 flex animate-in fade-in duration-200 font-sans ${
-            isAddModalFullScreen
-              ? 'items-center justify-center p-0'
-              : 'justify-end items-center p-2.5 sm:p-4 md:p-5'
-          }`}
-        >
+        <div className="fixed inset-0 z-50 flex justify-end items-center p-2.5 sm:p-4 md:p-5 animate-in fade-in duration-200 font-sans">
           <div
             className="fixed inset-0 bg-slate-950/40 backdrop-blur-xs transition-opacity cursor-pointer"
             onClick={() => setShowAddModal(false)}
           />
-          <div
-            className={`relative z-10 bg-white shadow-2xl flex flex-col min-h-0 overflow-hidden transition-all duration-300 font-sans ${
-              isAddModalFullScreen
-                ? 'w-full h-full max-w-none max-h-none rounded-none border-0'
-                : 'w-full max-w-md sm:max-w-lg h-full max-h-[calc(100vh-1.25rem)] sm:max-h-[calc(100vh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out'
-            }`}
-          >
+          <div className="relative z-10 bg-white shadow-2xl flex flex-col min-h-0 overflow-hidden transition-all duration-300 font-sans w-full max-w-md sm:max-w-lg h-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] rounded-3xl border border-slate-200/80 animate-in slide-in-from-right duration-300 ease-out">
             <div className="px-6 py-5 border-b border-slate-100 bg-white flex items-center justify-between gap-3 shrink-0">
-              <div className="flex items-center gap-3 min-w-0">
-                {/* Zoom Button di pojok kiri atas */}
-                <button
-                  type="button"
-                  onClick={() => setIsAddModalFullScreen(!isAddModalFullScreen)}
-                  className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl border border-slate-200/80 transition-colors cursor-pointer shrink-0"
-                  title={isAddModalFullScreen ? "Perkecil Tampilan" : "Perbesar Layar Penuh"}
-                >
-                  {isAddModalFullScreen ? (
-                    <Minimize2 className="w-4 h-4 text-slate-600" />
-                  ) : (
-                    <Maximize2 className="w-4 h-4 text-slate-600" />
-                  )}
-                </button>
-                <div>
-                  <h3 className="font-bold text-base text-slate-900">
-                    Pendaftaran Karyawan Baru
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Lengkapi data profil dan akun kerja karyawan baru
-                  </p>
-                </div>
+              <div className="min-w-0">
+                <h3 className="font-extrabold text-base text-slate-900 tracking-tight">
+                  Pendaftaran Karyawan Baru
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Lengkapi data profil dan akun kerja karyawan baru.
+                </p>
               </div>
               <button
                 type="button"
@@ -873,10 +854,10 @@ export function AdminEmployeeManagement({
                     onChange={(e) => setNewType(e.target.value as EmploymentType)}
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900 font-bold"
                   >
-                    <option value="INTERN">Magang (Intern)</option>
-                    <option value="FREELANCE">Freelance</option>
-                    <option value="CONTRACT">Karyawan Sementara (Kontrak)</option>
+                    <option value="INTERN">Magang</option>
+                    <option value="CONTRACT">Karyawan Kontrak</option>
                     <option value="PERMANENT">Karyawan Tetap</option>
+                    <option value="FREELANCE">Freelance</option>
                   </select>
                 </div>
                 <div>
@@ -989,7 +970,7 @@ export function AdminEmployeeManagement({
               <div className="px-6 py-4.5 border-t border-slate-100 bg-white flex items-center justify-end gap-3 shrink-0">
                 <button
                   type="submit"
-                  className="px-6 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-xl text-xs shadow-xs cursor-pointer transition-all active:scale-95"
+                  className="px-6 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white font-bold rounded-full text-xs shadow-xs cursor-pointer transition-all active:scale-95"
                 >
                   Simpan &amp; Aktifkan Akun
                 </button>

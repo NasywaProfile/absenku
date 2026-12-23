@@ -57,6 +57,11 @@ import {
   parseTaskTimestampMs,
   shouldKeepLocalTaskMissingFromServer,
 } from '../lib/task-sync.ts';
+import {
+  getCelebrationPeriod,
+  hasSeenCelebration,
+  markCelebrationSeen,
+} from '../lib/winner-celebration.ts';
 
 let passedTests = 0;
 let failedTests = 0;
@@ -1256,6 +1261,19 @@ assert(
   AppStorage.getChatTopics().every((t) => t.id !== sharedChatTopic.id),
   'Topik dihapus permanen setelah semua peserta menghapusnya'
 );
+
+// -----------------------------------------------------------------------------
+// POP-UP PERAYAAN PEMENANG (tanggal 1-7 WIB, sekali per pengguna per periode)
+// -----------------------------------------------------------------------------
+assert(getCelebrationPeriod(new Date('2027-02-01T00:00:00+07:00')) === '2027-01', 'Perayaan mulai tampil tepat tanggal 1 pukul 00:00 WIB');
+assert(getCelebrationPeriod(new Date('2027-02-07T23:59:59+07:00')) === '2027-01', 'Perayaan masih tampil sampai akhir tanggal 7 WIB');
+assert(getCelebrationPeriod(new Date('2027-02-08T00:00:00+07:00')) === null, 'Perayaan berhenti tampil mulai tanggal 8');
+assert(getCelebrationPeriod(new Date('2027-01-31T23:59:59+07:00')) === null, 'Perayaan belum tampil di akhir bulan');
+assert(getCelebrationPeriod(new Date('2027-01-03T09:00:00+07:00')) === '2026-12', 'Perayaan bulan Januari memakai pemenang Desember tahun sebelumnya');
+assert(!hasSeenCelebration('u1', '2026-12'), 'Perayaan belum pernah dilihat pada awalnya');
+markCelebrationSeen('u1', '2026-12');
+assert(hasSeenCelebration('u1', '2026-12'), 'Perayaan yang sudah tampil sekali tidak tampil lagi');
+assert(!hasSeenCelebration('u2', '2026-12') && !hasSeenCelebration('u1', '2027-01'), 'Penanda perayaan terpisah per pengguna dan per periode');
 
 // -----------------------------------------------------------------------------
 // REKAP HASIL AKHIR

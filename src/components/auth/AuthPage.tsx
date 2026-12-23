@@ -16,7 +16,23 @@ interface AuthPageProps {
   onLoginSuccess: (user: UserType, isRegistration?: boolean) => void;
 }
 
+const EXIT_ANIMATION_MS = 450;
+
 export function AuthPage({ onLoginSuccess }: AuthPageProps) {
+  const [isExiting, setIsExiting] = useState(false);
+  const [isPasswordFocused, setIsPasswordFocused] = useState(false);
+
+  /** Setelah login berhasil, halaman transisi fade-out halus sebelum masuk ke Beranda. */
+  const finishLogin = (user: UserType) => {
+    const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) {
+      onLoginSuccess(user, false);
+      return;
+    }
+    setIsExiting(true);
+    window.setTimeout(() => onLoginSuccess(user, false), EXIT_ANIMATION_MS);
+  };
+
   const [authMode, setAuthMode] = useState<'LOGIN' | 'REGISTER' | 'FORGOT_PASSWORD'>('LOGIN');
 
   // Login form state
@@ -33,7 +49,8 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
 
   // Forgot password form state
   const [forgotEmail, setForgotEmail] = useState('');
-  const [forgotFullName, setForgotFullName] = useState('');
+  const [forgotCode, setForgotCode] = useState('');
+  const [isForgotCodeSent, setIsForgotCodeSent] = useState(false);
   const [forgotNewPassword, setForgotNewPassword] = useState('');
   const [forgotConfirmPassword, setForgotConfirmPassword] = useState('');
   const [showForgotNewPassword, setShowForgotNewPassword] = useState(false);
@@ -92,7 +109,7 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
         AppStorage.updateUser(apiUser);
         AppStorage.setSessionUser(apiUser.id);
         setIsLoading(false);
-        onLoginSuccess(apiUser, false);
+        finishLogin(apiUser);
         return;
       }
     } catch (apiErr: any) {
@@ -139,7 +156,7 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
           AppStorage.updateUser(pendingUser);
           AppStorage.setSessionUser(pendingUser.id);
           setIsLoading(false);
-          onLoginSuccess(pendingUser, false);
+          finishLogin(pendingUser);
           return;
         }
 
@@ -147,7 +164,7 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
         if (localUser && localUser.status === 'PENDING_APPROVAL') {
           AppStorage.setSessionUser(localUser.id);
           setIsLoading(false);
-          onLoginSuccess(localUser, false);
+          finishLogin(localUser);
           return;
         }
 
@@ -166,7 +183,7 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
         if (localUser) {
           AppStorage.setSessionUser(localUser.id);
           setIsLoading(false);
-          onLoginSuccess(localUser, false);
+          finishLogin(localUser);
           return;
         }
       }
@@ -203,7 +220,7 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
 
     AppStorage.setSessionUser(user.id);
     setIsLoading(false);
-    onLoginSuccess(user, false);
+    finishLogin(user);
   };
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
@@ -318,12 +335,39 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
     setSuccessMsg(null);
 
     const email = forgotEmail.trim();
-    const fullName = forgotFullName.trim();
+    const code = forgotCode.trim();
     const newPassword = forgotNewPassword;
     const confirmPassword = forgotConfirmPassword;
 
-    if (!email || !fullName || !newPassword || !confirmPassword) {
-      setErrorMsg('Harap lengkapi seluruh kolom formulir.');
+    if (!email) {
+      setErrorMsg('Harap masukkan email terdaftar.');
+      return;
+    }
+
+    // Langkah 1: minta kode verifikasi dikirim ke email terdaftar
+    if (!isForgotCodeSent) {
+      setIsLoading(true);
+      try {
+        const res = await ApiClient.requestPasswordResetCode(email);
+        setIsForgotCodeSent(true);
+        setSuccessMsg(res?.message || 'Jika email terdaftar, kode verifikasi telah dikirim ke email Anda.');
+      } catch (apiErr: any) {
+        if (apiErr?.status === 429) {
+          setErrorMsg('Terlalu banyak permintaan kode. Harap tunggu sekitar 1 menit sebelum mencoba kembali.');
+        } else if (apiErr?.isNetworkError || apiErr?.status === 0) {
+          setErrorMsg('Gagal terhubung ke server. Reset kata sandi memerlukan koneksi internet.');
+        } else {
+          setErrorMsg(apiErr?.data?.message || apiErr?.message || 'Gagal mengirim kode verifikasi.');
+        }
+      } finally {
+        setIsLoading(false);
+      }
+      return;
+    }
+
+    // Langkah 2: verifikasi kode + simpan kata sandi baru
+    if (!/^\d{6}$/.test(code) || !newPassword || !confirmPassword) {
+      setErrorMsg('Harap isi kode verifikasi 6 digit dan kata sandi baru.');
       return;
     }
 
@@ -342,416 +386,427 @@ export function AuthPage({ onLoginSuccess }: AuthPageProps) {
       // 1. Eksekusi reset kata sandi langsung ke backend API & database MySQL VPS
       await ApiClient.forgotPassword({
         email,
-        name: fullName,
+        code,
         password: newPassword,
       });
 
-      // 2. Jika sukses di server database, sinkronkan juga ke AppStorage lokal
-      AppStorage.resetPasswordSelfService(email, fullName, newPassword);
+      // Jika sukses di server database, sinkronkan juga ke AppStorage lokal
+      AppStorage.resetPasswordSelfService(email, undefined, newPassword);
 
-      // 3. Reset form, isi email di form login, dan beralih ke login
+      // Reset form, isi email di form login, dan beralih ke login
       setForgotEmail('');
-      setForgotFullName('');
+      setForgotCode('');
+      setIsForgotCodeSent(false);
       setForgotNewPassword('');
       setForgotConfirmPassword('');
       setLoginIdentifier(email);
       setLoginPassword('');
-      setSuccessMsg('Kata sandi berhasil diperbarui di server database! Silakan masuk menggunakan kata sandi baru Anda.');
+      setSuccessMsg('Kata sandi berhasil diperbarui! Silakan masuk menggunakan kata sandi baru Anda.');
       setAuthMode('LOGIN');
     } catch (apiErr: any) {
       if (apiErr?.isNetworkError || apiErr?.status === 0) {
-        // Fallback hanya jika jaringan benar-benar offline tanpa respon server
-        const localCheck = AppStorage.resetPasswordSelfService(email, fullName, newPassword);
-        if (localCheck.success) {
-          setForgotEmail('');
-          setForgotFullName('');
-          setForgotNewPassword('');
-          setForgotConfirmPassword('');
-          setLoginIdentifier(email);
-          setLoginPassword('');
-          setSuccessMsg('Mode offline: Kata sandi berhasil diperbarui secara lokal! Silakan masuk.');
-          setAuthMode('LOGIN');
-          return;
-        } else {
-          setErrorMsg(localCheck.message || 'Email atau nama lengkap tidak cocok.');
-          return;
-        }
-      }
-
-      // Tangani rate limit (HTTP 429 Too Many Attempts)
-      if (apiErr?.status === 429) {
-        setErrorMsg('Terlalu banyak permintaan reset kata sandi dalam 1 menit terakhir. Harap tunggu sekitar 1 menit sebelum mencoba kembali.');
-        return;
-      }
-
-      // Tampilkan error asli server (404, 422, atau route belum di pull)
-      if (apiErr?.message?.toLowerCase().includes('could not be found') || (apiErr?.status === 404 && !apiErr?.message?.includes('tidak cocok') && !apiErr?.data?.message?.includes('tidak cocok'))) {
-        setErrorMsg('Rute /api/forgot-password belum aktif di server VPS. Harap jalankan "git pull" & "php artisan route:clear" pada backend VPS.');
+        setErrorMsg('Gagal terhubung ke server. Reset kata sandi memerlukan koneksi internet.');
+      } else if (apiErr?.status === 429) {
+        setErrorMsg('Terlalu banyak percobaan. Harap tunggu sekitar 1 menit sebelum mencoba kembali.');
       } else {
-        setErrorMsg(apiErr?.data?.message || apiErr?.message || 'Email atau nama lengkap tidak cocok dengan data akun terdaftar.');
+        setErrorMsg(apiErr?.data?.message || apiErr?.message || 'Kode verifikasi tidak valid atau sudah kedaluwarsa.');
       }
     } finally {
       setIsLoading(false);
     }
   };
 
-  return (
-    <div className="min-h-screen lg:h-screen w-full bg-[#F3F6FA] lg:bg-white flex flex-col lg:flex-row font-sans text-slate-900 antialiased selection:bg-[#0D1C42] selection:text-white overflow-x-hidden">
-      
-      {/* 1. KHUSUS DESKTOP (lg:flex): DOODLE ILLUSTRATION FLUSH LEFT-BOTTOM */}
-      <div className="hidden lg:flex lg:w-1/2 h-screen sticky top-0 left-0 bg-white items-end justify-start overflow-hidden">
-        <InteractiveDoodleScene className="w-full h-full" />
-      </div>
+  const shouldLookLeft =
+    isPasswordFocused &&
+    ((authMode === 'LOGIN' && !showLoginPassword) ||
+      (authMode === 'REGISTER' && !showRegPassword) ||
+      (authMode === 'FORGOT_PASSWORD' && (!showForgotNewPassword || !showForgotConfirmPassword)));
 
-      {/* 2. AREA FORM (DESKTOP KANAN / MOBILE & IPAD/TABLET KARTU UTUH TERPADU PROPORSIONAL) */}
-      <div className="w-full lg:w-1/2 min-h-screen lg:h-screen flex flex-col items-center justify-center p-4 sm:p-6 md:p-8 lg:px-10 lg:py-6 overflow-y-auto">
-        
-        {/* KARTU TERPADU: UKURAN PROPORSIONAL & LEGA UNTUK MOBILE MAUPUN IPAD/TABLET */}
-        <div className="w-full max-w-[370px] xs:max-w-[380px] sm:max-w-[400px] lg:max-w-[380px] my-auto bg-white rounded-[26px] sm:rounded-[32px] lg:rounded-none shadow-xl shadow-slate-300/40 lg:shadow-none border border-slate-200/90 lg:border-0 overflow-hidden lg:overflow-visible flex flex-col transition-all">
-          
-          {/* BAGIAN 1 (ATAS KARTU): DOODLE KARAKTER LEGA DI MOBILE & TABLET/IPAD */}
-          <div className="lg:hidden w-full h-52 xs:h-60 sm:h-68 bg-white relative overflow-hidden flex items-end justify-center select-none shrink-0 pt-2">
+  const modernInputClass =
+    'w-full h-11 px-4 rounded-2xl bg-slate-50 hover:bg-white focus:bg-white border border-slate-200 focus:border-[#1E3A8A] focus:ring-4 focus:ring-[#1E3A8A]/10 focus:outline-hidden text-sm text-slate-900 font-medium placeholder:text-slate-400 transition-all duration-200';
+
+  return (
+    <div
+      className={`min-h-screen lg:h-screen w-full bg-[#F5F7FB] p-3.5 sm:p-5 lg:p-4 flex items-center lg:items-stretch justify-center font-sans text-slate-900 antialiased selection:bg-[#1E3A8A] selection:text-white overflow-x-hidden lg:overflow-hidden transition-all duration-400 ${
+        isExiting ? 'opacity-0 scale-[0.985]' : 'opacity-100 scale-100'
+      }`}
+    >
+      {/* OPSI D1 — PAS 1 LAYAR PENUH DI DESKTOP, KARTU PROPORSIONAL DI MOBILE & TABLET */}
+      <div className="w-full max-w-[430px] sm:max-w-[460px] lg:max-w-7xl lg:h-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch animate-in fade-in zoom-in-95 duration-300">
+        {/* Kiri (Desktop): Pure Pastel Doodle Stage (Tanpa Teks) */}
+        <div className="hidden lg:flex lg:col-span-6 relative rounded-[28px] bg-gradient-to-b from-[#EAF1FF] via-[#F5F8FF] to-white border border-slate-200/80 shadow-xs items-end justify-center overflow-hidden">
+          <InteractiveDoodleScene
+            className="w-full h-full"
+            viewBox="0 40 800 710"
+            preserveAspectRatio="xMidYMax slice"
+            isExiting={isExiting}
+            isLookingLeft={shouldLookLeft}
+          />
+        </div>
+
+        {/* Kanan (Desktop) / Full Card (Mobile & Tablet) */}
+        <div className="lg:col-span-6 bg-white rounded-[28px] border border-slate-200/80 shadow-sm lg:shadow-xs overflow-hidden flex flex-col min-h-0">
+          {/* Top Doodle Stage khusus Mobile & Tablet: rasio sama dengan viewBox supaya semua karakter tampil utuh */}
+          <div className="lg:hidden aspect-[900/555] w-full bg-gradient-to-b from-[#EAF1FF] to-white border-b border-slate-100 relative overflow-hidden shrink-0">
             <InteractiveDoodleScene
               className="w-full h-full"
-              viewBox="0 80 800 520"
-              preserveAspectRatio="xMidYMin slice"
+              viewBox="-50 115 900 555"
+              preserveAspectRatio="xMidYMax slice"
+              isExiting={isExiting}
+              isLookingLeft={shouldLookLeft}
             />
           </div>
 
-          {/* GARIS PEMISAH ELEGAN ANTARA DOODLE DAN FORM */}
-          <div className="lg:hidden w-full border-b border-slate-200/80" />
+          <div className="p-5 sm:p-8 lg:p-10 flex flex-col flex-1 min-h-0 overflow-y-auto custom-scrollbar">
+            <div className="w-full max-w-sm mx-auto my-auto space-y-5">
+              {/* Brand Logo & Subtitle */}
+              <div className="text-center space-y-1.5 flex flex-col items-center">
+                <img
+                  src="/assets/in-time-logo.png"
+                  alt="in-Time indekraf presence system"
+                  className="h-11 sm:h-12 w-auto object-contain select-none"
+                />
+                <p className="text-xs sm:text-sm text-slate-500 font-normal">
+                  {authMode === 'LOGIN'
+                    ? 'Silakan masukkan detail akun Anda'
+                    : authMode === 'REGISTER'
+                    ? 'Silakan isi data diri untuk membuat akun baru'
+                    : 'Atur ulang kata sandi akun Anda'}
+                </p>
+              </div>
 
-          {/* BAGIAN 2 (BAWAH KARTU): FORM MASUK / DAFTAR / LUPA PASSWORD DENGAN UKURAN LEBIH BESAR SEDIKIT */}
-          <div className="px-6 pt-6 pb-7 xs:px-7 xs:pt-7 xs:pb-8 sm:px-9 sm:pt-8 sm:pb-9 lg:p-0 space-y-4">
-            
-            {/* Header Brand Logo (in-Time indekraf presence system) */}
-            <div className="text-center space-y-2 pb-1 flex flex-col items-center">
-              <img
-                src="/assets/in-time-logo.png"
-                alt="in-Time indekraf presence system"
-                className="h-12 sm:h-14 w-auto object-contain select-none"
-              />
-              <p className="text-xs sm:text-sm text-slate-500 font-normal">
-                {authMode === 'LOGIN'
-                  ? 'Silakan masukkan detail akun Anda'
-                  : authMode === 'REGISTER'
-                  ? 'Silakan isi data diri untuk membuat akun baru'
-                  : 'Atur ulang kata sandi akun Anda'}
-              </p>
+          {/* Feedback Banners */}
+          {errorMsg && (
+            <div className="p-3 bg-rose-50 border border-rose-200/80 text-rose-700 rounded-2xl text-xs flex items-center gap-2 animate-in fade-in">
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
+              <span>
+                {errorMsg.toLowerCase().includes('failed to fetch') || errorMsg.toLowerCase().includes('network')
+                  ? 'Email/username atau password tidak sesuai.'
+                  : errorMsg}
+              </span>
             </div>
+          )}
 
-            {/* Feedback Banners */}
-            {errorMsg && (
-              <div className="p-3 bg-rose-50 border border-rose-200/80 text-rose-700 rounded-xl text-xs sm:text-sm flex items-center gap-2 animate-in fade-in shadow-2xs">
-                <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
-                <span>
-                  {errorMsg.toLowerCase().includes('failed to fetch') || errorMsg.toLowerCase().includes('network')
-                    ? 'Email/username atau password tidak sesuai.'
-                    : errorMsg}
-                </span>
+          {successMsg && (
+            <div className="p-3 bg-emerald-50 border border-emerald-200/80 text-emerald-800 rounded-2xl text-xs flex items-center gap-2 font-medium animate-in fade-in">
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+              <span>{successMsg}</span>
+            </div>
+          )}
+
+          {/* 1. FORM LOGIN */}
+          {authMode === 'LOGIN' && (
+            <form onSubmit={handleLoginSubmit} className="space-y-3.5 animate-in fade-in duration-200">
+              <div className="space-y-1.5 text-left">
+                <label className="block text-xs font-bold text-slate-700">
+                  Email
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={loginIdentifier}
+                  onChange={(e) => setLoginIdentifier(e.target.value)}
+                  placeholder="email@contoh.com"
+                  autoComplete="username"
+                  className={modernInputClass}
+                />
               </div>
-            )}
 
-            {successMsg && (
-              <div className="p-3 bg-emerald-50 border border-emerald-200/80 text-emerald-800 rounded-xl text-xs sm:text-sm flex items-center gap-2 font-medium animate-in fade-in shadow-2xs">
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
-                <span>{successMsg}</span>
-              </div>
-            )}
-
-            {/* 1. FORM LOGIN */}
-            {authMode === 'LOGIN' && (
-              <form onSubmit={handleLoginSubmit} className="space-y-3.5 sm:space-y-4">
-                {/* Email / Username Field */}
-                <div className="space-y-1 text-left">
-                  <label className="block text-xs sm:text-sm font-semibold text-slate-700">
-                    Email
+              <div className="space-y-1.5 text-left">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-bold text-slate-700">
+                    Password
                   </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode('FORGOT_PASSWORD');
+                      setErrorMsg(null);
+                      setSuccessMsg(null);
+                    }}
+                    className="text-[11px] sm:text-xs text-[#1E3A8A] hover:underline font-bold transition-colors cursor-pointer"
+                  >
+                    Lupa password?
+                  </button>
+                </div>
+                <div className="relative">
                   <input
-                    type="text"
+                    type={showLoginPassword ? 'text' : 'password'}
                     required
-                    value={loginIdentifier}
-                    onChange={(e) => setLoginIdentifier(e.target.value)}
-                    placeholder="email@contoh.com"
-                    autoComplete="username"
-                    className="w-full bg-transparent border-0 border-b-2 border-slate-300 focus:border-[#1E3A8A] focus:outline-hidden rounded-none px-0.5 py-2 text-sm text-slate-900 font-medium placeholder:text-slate-400 transition-colors"
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    onFocus={() => setIsPasswordFocused(true)}
+                    onBlur={() => setIsPasswordFocused(false)}
+                    placeholder="••••••••••••"
+                    autoComplete="current-password"
+                    className={`${modernInputClass} pr-11`}
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowLoginPassword(!showLoginPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#1E3A8A] p-1 cursor-pointer transition-colors"
+                    title={showLoginPassword ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
+                  >
+                    {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
                 </div>
+              </div>
 
-                {/* Password Field */}
-                <div className="space-y-1 text-left">
-                  <div className="flex items-center justify-between">
-                    <label className="block text-xs sm:text-sm font-semibold text-slate-700">
-                      Password
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthMode('FORGOT_PASSWORD');
-                        setErrorMsg(null);
-                        setSuccessMsg(null);
-                      }}
-                      className="text-xs sm:text-sm text-[#1E3A8A] hover:underline font-semibold transition-colors cursor-pointer"
-                    >
-                      Lupa password?
-                    </button>
-                  </div>
-                  <div className="relative">
-                    <input
-                      type={showLoginPassword ? 'text' : 'password'}
-                      required
-                      value={loginPassword}
-                      onChange={(e) => setLoginPassword(e.target.value)}
-                      placeholder="••••••••••••"
-                      autoComplete="current-password"
-                      className="w-full bg-transparent border-0 border-b-2 border-slate-300 focus:border-[#1E3A8A] focus:outline-hidden rounded-none px-0.5 py-2 pr-8 text-sm text-slate-900 font-medium placeholder:text-slate-400 transition-colors"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowLoginPassword(!showLoginPassword)}
-                      className="absolute right-0 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#1E3A8A] p-1 cursor-pointer transition-colors"
-                      title={showLoginPassword ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
-                    >
-                      {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Primary Pill Button (#1E3A8A Navy Blue) */}
+              <div className="pt-1.5">
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full py-3 sm:py-3.5 px-6 bg-[#1E3A8A] hover:bg-[#152a65] active:scale-[0.99] disabled:opacity-50 text-white font-bold rounded-full text-sm shadow-md shadow-blue-950/15 transition-all duration-200 cursor-pointer mt-3.5 sm:mt-4"
+                  className="w-full h-11 px-6 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.98] disabled:opacity-50 text-white font-bold rounded-full text-sm shadow-md shadow-blue-950/15 transition-all duration-200 cursor-pointer"
                 >
                   {isLoading ? 'Memverifikasi...' : 'Masuk'}
                 </button>
+              </div>
 
-                {/* Centered Sign Up Link */}
-                <div className="flex justify-center pt-2 pb-2">
+              <div className="flex justify-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode('REGISTER');
+                    setErrorMsg(null);
+                    setSuccessMsg(null);
+                  }}
+                  className="text-xs text-slate-500 font-normal hover:text-[#1E3A8A] transition-colors cursor-pointer"
+                >
+                  Belum punya akun?{' '}
+                  <span className="font-bold text-[#1E3A8A] hover:underline">
+                    Daftar
+                  </span>
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* 2. FORM REGISTER */}
+          {authMode === 'REGISTER' && (
+            <form onSubmit={handleRegisterSubmit} className="space-y-3.5 animate-in fade-in duration-200">
+              <div className="space-y-1.5 text-left">
+                <label className="block text-xs font-bold text-slate-700">
+                  Nama Lengkap
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={regName}
+                  onChange={(e) => setRegName(e.target.value)}
+                  placeholder="Contoh: Pratama Arhan"
+                  className={modernInputClass}
+                />
+              </div>
+
+              <div className="space-y-1.5 text-left">
+                <label className="block text-xs font-bold text-slate-700">
+                  Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={regEmail}
+                  onChange={(e) => setRegEmail(e.target.value)}
+                  placeholder="email@contoh.com"
+                  className={modernInputClass}
+                />
+              </div>
+
+              <div className="space-y-1.5 text-left">
+                <label className="block text-xs font-bold text-slate-700">
+                  Password
+                </label>
+                <div className="relative">
+                  <input
+                    type={showRegPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    value={regPassword}
+                    onChange={(e) => setRegPassword(e.target.value)}
+                    onFocus={() => setIsPasswordFocused(true)}
+                    onBlur={() => setIsPasswordFocused(false)}
+                    placeholder="Minimal 6 karakter"
+                    className={`${modernInputClass} pr-11`}
+                  />
                   <button
                     type="button"
-                    onClick={() => {
-                      setAuthMode('REGISTER');
-                      setErrorMsg(null);
-                      setSuccessMsg(null);
-                    }}
-                    className="text-xs sm:text-[13px] text-slate-500 font-normal hover:text-[#1E3A8A] transition-colors cursor-pointer"
+                    onClick={() => setShowRegPassword(!showRegPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#1E3A8A] p-1 cursor-pointer transition-colors"
                   >
-                    Belum punya akun?{' '}
-                    <span className="font-semibold text-slate-800 underline underline-offset-2 hover:text-[#1E3A8A]">
-                      Daftar
-                    </span>
+                    {showRegPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
-              </form>
-            )}
+              </div>
 
-            {/* 2. FORM REGISTER (Sign Up) */}
-            {authMode === 'REGISTER' && (
-              <form onSubmit={handleRegisterSubmit} className="space-y-3.5 sm:space-y-4">
-                <div className="space-y-1 text-left">
-                  <label className="block text-xs sm:text-sm font-semibold text-slate-700">
-                    Nama Lengkap
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={regName}
-                    onChange={(e) => setRegName(e.target.value)}
-                    placeholder="Contoh: Pratama Arhan"
-                    className="w-full bg-transparent border-0 border-b-2 border-slate-300 focus:border-[#1E3A8A] focus:outline-hidden rounded-none px-0.5 py-2 text-sm text-slate-900 font-medium placeholder:text-slate-400 transition-colors"
-                  />
-                </div>
-
-                <div className="space-y-1 text-left">
-                  <label className="block text-xs sm:text-sm font-semibold text-slate-700">
-                    Email
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    value={regEmail}
-                    onChange={(e) => setRegEmail(e.target.value)}
-                    placeholder="email@contoh.com"
-                    className="w-full bg-transparent border-0 border-b-2 border-slate-300 focus:border-[#1E3A8A] focus:outline-hidden rounded-none px-0.5 py-2 text-sm text-slate-900 font-medium placeholder:text-slate-400 transition-colors"
-                  />
-                </div>
-
-                <div className="space-y-1 text-left">
-                  <label className="block text-xs sm:text-sm font-semibold text-slate-700">
-                    Password
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showRegPassword ? 'text' : 'password'}
-                      required
-                      minLength={6}
-                      value={regPassword}
-                      onChange={(e) => setRegPassword(e.target.value)}
-                      placeholder="Minimal 6 karakter"
-                      className="w-full bg-transparent border-0 border-b-2 border-slate-300 focus:border-[#1E3A8A] focus:outline-hidden rounded-none px-0.5 py-2 pr-8 text-sm text-slate-900 font-medium placeholder:text-slate-400 transition-colors"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowRegPassword(!showRegPassword)}
-                      className="absolute right-0 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#1E3A8A] p-1 cursor-pointer transition-colors"
-                    >
-                      {showRegPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-
+              <div className="pt-1.5">
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full py-3 sm:py-3.5 px-6 bg-[#1E3A8A] hover:bg-[#152a65] active:scale-[0.99] disabled:opacity-50 text-white font-bold rounded-full text-sm shadow-md shadow-blue-950/15 transition-all duration-200 cursor-pointer mt-3.5 sm:mt-4"
+                  className="w-full h-11 px-6 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.98] disabled:opacity-50 text-white font-bold rounded-full text-sm shadow-md shadow-blue-950/15 transition-all duration-200 cursor-pointer"
                 >
                   {isLoading ? 'Mendaftarkan...' : 'Daftar Akun Baru'}
                 </button>
+              </div>
 
-                {/* Centered Login Link Below with Safe Bottom Spacing */}
-                <div className="flex justify-center pt-2 pb-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAuthMode('LOGIN');
-                      setErrorMsg(null);
-                      setSuccessMsg(null);
-                    }}
-                    className="text-xs sm:text-[13px] text-slate-500 font-normal hover:text-[#1E3A8A] transition-colors cursor-pointer"
-                  >
-                    Sudah punya akun?{' '}
-                    <span className="font-semibold text-slate-800 underline underline-offset-2 hover:text-[#1E3A8A]">
-                      Masuk
-                    </span>
-                  </button>
-                </div>
-              </form>
-            )}
+              <div className="flex justify-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode('LOGIN');
+                    setErrorMsg(null);
+                    setSuccessMsg(null);
+                  }}
+                  className="text-xs text-slate-500 font-normal hover:text-[#1E3A8A] transition-colors cursor-pointer"
+                >
+                  Sudah punya akun?{' '}
+                  <span className="font-bold text-[#1E3A8A] hover:underline">
+                    Masuk
+                  </span>
+                </button>
+              </div>
+            </form>
+          )}
 
-            {/* 3. FORM LUPA PASSWORD (MANDIRI DENGAN VERIFIKASI EMAIL & NAMA PANJANG) */}
-            {authMode === 'FORGOT_PASSWORD' && (
-              <form onSubmit={handleForgotPasswordSubmit} className="space-y-3.5 sm:space-y-4">
-                {/* Email Terdaftar */}
-                <div className="space-y-1 text-left">
-                  <label className="block text-xs sm:text-sm font-semibold text-slate-700">
-                    Email Terdaftar
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    value={forgotEmail}
-                    onChange={(e) => setForgotEmail(e.target.value)}
-                    placeholder="nama@email.com"
-                    autoComplete="email"
-                    className="w-full bg-transparent border-0 border-b-2 border-slate-300 focus:border-[#1E3A8A] focus:outline-hidden rounded-none px-0.5 py-2 text-sm text-slate-900 font-medium placeholder:text-slate-400 transition-colors"
-                  />
-                </div>
+          {/* 3. FORM LUPA PASSWORD */}
+          {authMode === 'FORGOT_PASSWORD' && (
+            <form onSubmit={handleForgotPasswordSubmit} className="space-y-3.5 animate-in fade-in duration-200">
+              <div className="space-y-1.5 text-left">
+                <label className="block text-xs font-bold text-slate-700">
+                  Email Terdaftar
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  readOnly={isForgotCodeSent}
+                  placeholder="nama@email.com"
+                  autoComplete="email"
+                  className={modernInputClass}
+                />
+              </div>
 
-                {/* Nama Panjang / Lengkap Sesuai Akun */}
-                <div className="space-y-1 text-left">
-                  <label className="block text-xs sm:text-sm font-semibold text-slate-700">
-                    Nama Panjang / Nama Lengkap
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={forgotFullName}
-                    onChange={(e) => setForgotFullName(e.target.value)}
-                    placeholder="Contoh: Alissa Anastasia"
-                    autoComplete="name"
-                    className="w-full bg-transparent border-0 border-b-2 border-slate-300 focus:border-[#1E3A8A] focus:outline-hidden rounded-none px-0.5 py-2 text-sm text-slate-900 font-medium placeholder:text-slate-400 transition-colors"
-                  />
-                  <p className="text-[11px] text-slate-400">
-                    Wajib sama dengan nama yang terdaftar di akun Anda
-                  </p>
-                </div>
-
-                {/* Kata Sandi Baru */}
-                <div className="space-y-1 text-left">
-                  <label className="block text-xs sm:text-sm font-semibold text-slate-700">
-                    Kata Sandi Baru
-                  </label>
-                  <div className="relative">
+              {isForgotCodeSent && (
+                <>
+                  <div className="space-y-1.5 text-left">
+                    <label className="block text-xs font-bold text-slate-700">
+                      Kode Verifikasi
+                    </label>
                     <input
-                      type={showForgotNewPassword ? 'text' : 'password'}
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]{6}"
+                      maxLength={6}
                       required
-                      value={forgotNewPassword}
-                      onChange={(e) => setForgotNewPassword(e.target.value)}
-                      placeholder="Minimal 6 karakter"
-                      autoComplete="new-password"
-                      className="w-full bg-transparent border-0 border-b-2 border-slate-300 focus:border-[#1E3A8A] focus:outline-hidden rounded-none px-0.5 py-2 text-sm text-slate-900 font-medium placeholder:text-slate-400 transition-colors pr-8"
+                      value={forgotCode}
+                      onChange={(e) => setForgotCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="6 digit dari email"
+                      autoComplete="one-time-code"
+                      className={`${modernInputClass} tracking-[0.25em] placeholder:tracking-normal`}
                     />
-                    <button
-                      type="button"
-                      onClick={() => setShowForgotNewPassword(!showForgotNewPassword)}
-                      className="absolute right-0 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#1E3A8A] p-1 cursor-pointer transition-colors"
-                      title={showForgotNewPassword ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
-                    >
-                      {showForgotNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
+                    <p className="text-[11px] text-slate-400">
+                      Kode berlaku 15 menit.{' '}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsForgotCodeSent(false);
+                          setForgotCode('');
+                          setErrorMsg(null);
+                          setSuccessMsg(null);
+                        }}
+                        className="font-bold text-[#1E3A8A] hover:underline cursor-pointer"
+                      >
+                        Ganti email / kirim ulang kode
+                      </button>
+                    </p>
                   </div>
-                </div>
 
-                {/* Konfirmasi Kata Sandi Baru */}
-                <div className="space-y-1 text-left">
-                  <label className="block text-xs sm:text-sm font-semibold text-slate-700">
-                    Konfirmasi Kata Sandi Baru
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showForgotConfirmPassword ? 'text' : 'password'}
-                      required
-                      value={forgotConfirmPassword}
-                      onChange={(e) => setForgotConfirmPassword(e.target.value)}
-                      placeholder="Ulangi kata sandi baru"
-                      autoComplete="new-password"
-                      className="w-full bg-transparent border-0 border-b-2 border-slate-300 focus:border-[#1E3A8A] focus:outline-hidden rounded-none px-0.5 py-2 text-sm text-slate-900 font-medium placeholder:text-slate-400 transition-colors pr-8"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowForgotConfirmPassword(!showForgotConfirmPassword)}
-                      className="absolute right-0 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#1E3A8A] p-1 cursor-pointer transition-colors"
-                      title={showForgotConfirmPassword ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
-                    >
-                      {showForgotConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
+                  <div className="space-y-1.5 text-left">
+                    <label className="block text-xs font-bold text-slate-700">
+                      Kata Sandi Baru
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showForgotNewPassword ? 'text' : 'password'}
+                        required
+                        value={forgotNewPassword}
+                        onChange={(e) => setForgotNewPassword(e.target.value)}
+                        placeholder="Minimal 6 karakter"
+                        autoComplete="new-password"
+                        className={`${modernInputClass} pr-11`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowForgotNewPassword(!showForgotNewPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#1E3A8A] p-1 cursor-pointer transition-colors"
+                        title={showForgotNewPassword ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
+                      >
+                        {showForgotNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
                   </div>
-                </div>
 
-                {/* Tombol Simpan Kata Sandi */}
+                  <div className="space-y-1.5 text-left">
+                    <label className="block text-xs font-bold text-slate-700">
+                      Konfirmasi Kata Sandi Baru
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showForgotConfirmPassword ? 'text' : 'password'}
+                        required
+                        value={forgotConfirmPassword}
+                        onChange={(e) => setForgotConfirmPassword(e.target.value)}
+                        placeholder="Ulangi kata sandi baru"
+                        autoComplete="new-password"
+                        className={`${modernInputClass} pr-11`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowForgotConfirmPassword(!showForgotConfirmPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#1E3A8A] p-1 cursor-pointer transition-colors"
+                        title={showForgotConfirmPassword ? 'Sembunyikan sandi' : 'Tampilkan sandi'}
+                      >
+                        {showForgotConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              <div className="pt-1.5">
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full py-3.5 px-4 bg-[#1E3A8A] hover:bg-[#1E3A8A]/90 text-white font-bold rounded-2xl shadow-lg transition-all duration-300 hover:shadow-xl active:scale-[0.99] disabled:opacity-50 text-sm tracking-wide cursor-pointer mt-2"
+                  className="w-full h-11 px-6 bg-[#1E3A8A] hover:bg-[#172554] active:scale-[0.98] disabled:opacity-50 text-white font-bold rounded-full text-sm shadow-md shadow-blue-950/15 transition-all duration-200 cursor-pointer"
                 >
-                  {isLoading ? 'Memverifikasi Data...' : 'Simpan Kata Sandi Baru'}
+                  {isLoading
+                    ? 'Memproses...'
+                    : isForgotCodeSent
+                      ? 'Simpan Kata Sandi Baru'
+                      : 'Kirim Kode Verifikasi'}
                 </button>
+              </div>
 
-                {/* Tombol Kembali ke Login */}
-                <div className="flex justify-center pt-2 pb-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAuthMode('LOGIN');
-                      setErrorMsg(null);
-                      setSuccessMsg(null);
-                    }}
-                    className="inline-flex items-center gap-1.5 text-xs sm:text-[13px] text-slate-500 font-normal hover:text-[#1E3A8A] transition-colors cursor-pointer"
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                    <span>Kembali ke Halaman Masuk</span>
-                  </button>
-                </div>
-              </form>
-            )}
-
+              <div className="flex justify-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode('LOGIN');
+                    setErrorMsg(null);
+                    setSuccessMsg(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs text-slate-500 font-medium hover:text-[#1E3A8A] transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Kembali ke Halaman Masuk</span>
+                </button>
+              </div>
+            </form>
+          )}
+            </div>
           </div>
-
         </div>
-
       </div>
-
     </div>
   );
 }

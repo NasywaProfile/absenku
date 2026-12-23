@@ -334,7 +334,7 @@ export function CompleteProfileModal({ currentUser, onComplete, onLogout }: Comp
         </div>
 
         {/* MIDDLE & BOTTOM SECTION: Kolom Form dengan Card */}
-        <div className="w-full bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl shadow-sm sm:shadow-md p-5 sm:p-7 md:p-8">
+        <div className="w-full bg-white rounded-3xl sm:rounded-3xl sm:shadow-md p-5 sm:p-7 md:p-8">
           {/* Error Alert di dalam Card */}
           {errorMsg && (
             <div className="mb-5 p-3.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs sm:text-sm flex items-center gap-2 animate-in fade-in">
@@ -406,7 +406,7 @@ export function CompleteProfileModal({ currentUser, onComplete, onLogout }: Comp
                           type="button"
                           disabled={isUploading}
                           onClick={() => fileInputRef.current?.click()}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#1E3A8A] hover:bg-[#172554] disabled:opacity-60 text-white font-bold rounded-xl text-xs shadow-2xs transition-all cursor-pointer active:scale-95"
+                          className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#1E3A8A] hover:bg-[#172554] disabled:opacity-60 text-white font-bold rounded-full text-xs shadow-2xs transition-all cursor-pointer active:scale-95"
                         >
                           <Camera className="w-3.5 h-3.5" />
                           <span>{avatar ? 'Ganti Foto' : 'Pilih Foto'}</span>
@@ -633,7 +633,7 @@ export function CompleteProfileModal({ currentUser, onComplete, onLogout }: Comp
                             className="fixed inset-0 z-30"
                             onClick={() => setIsPaymentDropdownOpen(false)}
                           />
-                          <div className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl p-2 z-40 max-h-60 overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
+                          <div className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-2xl  p-2 z-40 max-h-60 overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
                             {/* Bagian: Dompet Digital (E-Wallet) */}
                             <div className="px-2.5 py-1 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
                               Dompet Digital (E-Wallet)

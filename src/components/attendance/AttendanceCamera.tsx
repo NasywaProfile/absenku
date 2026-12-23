@@ -213,7 +213,7 @@ export function AttendanceCamera({ onCapture, capturedPhoto, onRetake }: Attenda
                     Coba Buka Kamera Lagi
                   </button>
 
-                  <label className="cursor-pointer px-3.5 py-2 bg-[#1E3A8A] hover:bg-[#172554] text-white text-xs rounded-xl font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-xs">
+                  <label className="cursor-pointer px-3.5 py-2 bg-[#1E3A8A] hover:bg-[#172554] text-white text-xs rounded-full font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-xs">
                     <Upload className="w-3.5 h-3.5" />
                     Upload Foto dari Perangkat
                     <input
@@ -246,7 +246,7 @@ export function AttendanceCamera({ onCapture, capturedPhoto, onRetake }: Attenda
                 type="button"
                 onClick={handleCapture}
                 disabled={!cameraActive}
-                className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white text-xs font-bold rounded-xl shadow-xs transition-all duration-300 hover:-translate-y-0.5 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#1E3A8A] hover:bg-[#172554] text-white text-xs font-bold rounded-full shadow-xs transition-all duration-300 hover:-translate-y-0.5 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <Camera className="w-3.5 h-3.5" />
                 Ambil Foto Selfie

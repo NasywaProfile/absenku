@@ -109,7 +109,7 @@ export function AdminDashboard({
     return (
       <div className="space-y-6 font-sans antialiased">
         {/* Top Banner */}
-        <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 rounded-3xl p-6 text-white shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="bg-[#1E3A8A] rounded-3xl p-6 text-white  flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div>
             <span className="text-xs font-semibold tracking-wider text-cyan-400 uppercase flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5" />
@@ -293,7 +293,7 @@ export function AdminDashboard({
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 rounded-3xl p-6 text-white shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="bg-[#1E3A8A] rounded-3xl p-6 text-white  flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
           <span className="text-xs font-semibold tracking-wider text-cyan-400 uppercase flex items-center gap-1.5">
             <TrendingUp className="w-3.5 h-3.5" />
@@ -320,7 +320,7 @@ export function AdminDashboard({
       {/* KPI Cards Row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {/* 1. Kehadiran Hari Ini */}
-        <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-xs space-y-2">
+        <div className="bg-white rounded-3xl p-5 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-500">Tingkat Kehadiran</span>
             <div className="p-2 bg-blue-50 text-blue-600 rounded-xl">
@@ -342,7 +342,7 @@ export function AdminDashboard({
         </div>
 
         {/* 2. Ketepatan Waktu */}
-        <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-xs space-y-2">
+        <div className="bg-white rounded-3xl p-5 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-500">Ketepatan Waktu</span>
             <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
@@ -405,7 +405,7 @@ export function AdminDashboard({
       {/* Grid: Live Check-ins + Geofence & Task Breakdown */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Kolom 1 & 2: Presensi Terkini Hari Ini */}
-        <div className="lg:col-span-2 bg-white rounded-3xl p-6 border border-slate-100 shadow-sm space-y-4">
+        <div className="lg:col-span-2 bg-white rounded-3xl p-6 space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div>
               <h3 className="font-bold text-base text-slate-900">
@@ -493,7 +493,7 @@ export function AdminDashboard({
         {/* Kolom 3: Status Radius & Cuti Pending Widget */}
         <div className="space-y-6">
           {/* Geofence Compliance Summary */}
-          <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-sm space-y-3">
+          <div className="bg-white rounded-3xl p-5 space-y-3">
             <h4 className="font-bold text-xs text-slate-900 uppercase tracking-wide">
               Kepatuhan Radius Kantor ({officeConfig.geofenceRadiusMeter}m)
             </h4>
@@ -520,7 +520,7 @@ export function AdminDashboard({
           </div>
 
           {/* Pending Leaves Box */}
-          <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-sm space-y-3">
+          <div className="bg-white rounded-3xl p-5 space-y-3">
             <div className="flex items-center justify-between">
               <h4 className="font-bold text-xs text-slate-900 uppercase tracking-wide">
                 Permohonan Cuti Masuk
