@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Crown, X } from 'lucide-react';
 import { ApiClient } from '../../lib/api-client.ts';
+import {
+  getCelebrationPeriod,
+  hasSeenCelebration,
+  markCelebrationSeen,
+} from '../../lib/winner-celebration.ts';
 import { User } from '../../types/index.ts';
-
-// Jendela perayaan: ubah CELEBRATION_START_DAY ke 1 setelah selesai uji coba dummy
-// (saat ini disetel ke 23 agar langsung tampil di tanggal 23 untuk demo).
-const CELEBRATION_START_DAY = 23;
-const CELEBRATION_WINDOW_DAYS = 7;
 
 interface PodiumEntry {
   rank: number;
@@ -70,11 +70,6 @@ function getShortName(name: string): string {
   const parts = (name || '').trim().split(/\s+/);
   if (parts.length <= 1) return name;
   return `${parts[0]} ${parts[1][0]}.`;
-}
-
-function isWithinCelebrationWindow(): boolean {
-  const day = new Date().getDate();
-  return day >= CELEBRATION_START_DAY && day < CELEBRATION_START_DAY + CELEBRATION_WINDOW_DAYS;
 }
 
 export function WinnerCelebrationModal({
@@ -169,7 +164,8 @@ export function WinnerCelebrationModal({
 
   useEffect(() => {
     if (!currentUser?.id) return;
-    if (!isWithinCelebrationWindow()) return;
+    const period = getCelebrationPeriod();
+    if (!period || hasSeenCelebration(currentUser.id, period)) return;
 
     let cancelled = false;
 
@@ -178,35 +174,33 @@ export function WinnerCelebrationModal({
         const groups = await ApiClient.getLeaderboardWinners();
         let resolved: CelebrationData | null = null;
 
-        if (Array.isArray(groups) && groups.length > 0) {
-          for (const group of groups) {
-            const valid = (group.pemenang || [])
-              .filter((w) => w.total_poin > 0)
-              .sort((a, b) => a.peringkat - b.peringkat)
-              .slice(0, 3);
-            if (valid.length > 0) {
-              resolved = {
-                periode: group.periode || valid[0].periode,
-                top3: valid.map((w) => ({
-                  rank: w.peringkat,
-                  userId: w.pengguna_id,
-                  name: w.nama_karyawan,
-                  avatar: w.foto_karyawan,
-                  department: w.divisi,
-                  totalPoints: w.total_poin,
-                })),
-              };
-              break;
-            }
-          }
-        }
+        // Hanya pemenang bulan lalu yang dirayakan, bukan periode yang lebih lama
+        const winners = (Array.isArray(groups) ? groups : [])
+          .filter((group) => group.periode === period)
+          .flatMap((group) => group.pemenang || [])
+          .filter((w) => w.total_poin > 0)
+          .sort((a, b) => a.peringkat - b.peringkat)
+          .slice(0, 3);
 
-        if (!resolved) {
-          const currentBoard = await ApiClient.getLeaderboard().catch(() => null);
-          const rows = (currentBoard?.peringkat || []).filter((r) => r.total_poin > 0).slice(0, 3);
-          if (rows.length > 0 && currentBoard) {
+        if (winners.length > 0) {
+          resolved = {
+            periode: period,
+            top3: winners.map((w) => ({
+              rank: w.peringkat,
+              userId: w.pengguna_id,
+              name: w.nama_karyawan,
+              avatar: w.foto_karyawan,
+              department: w.divisi,
+              totalPoints: w.total_poin,
+            })),
+          };
+        } else {
+          // Pemenang belum dikunci server: pakai peringkat akhir bulan lalu
+          const board = await ApiClient.getLeaderboard(period).catch(() => null);
+          const rows = (board?.peringkat || []).filter((r) => r.total_poin > 0).slice(0, 3);
+          if (rows.length > 0) {
             resolved = {
-              periode: currentBoard.periode,
+              periode: period,
               top3: rows.map((r) => ({
                 rank: r.rank,
                 userId: r.user_id,
@@ -221,8 +215,8 @@ export function WinnerCelebrationModal({
 
         if (cancelled || !resolved || resolved.top3.length === 0) return;
 
-        const seenKey = `winner_celebration_v3_seen_${currentUser.id}_${resolved.periode}`;
-        if (localStorage.getItem(seenKey) === '1') return;
+        // Ditandai begitu tampil, jadi tidak muncul lagi walau halaman dimuat ulang tanpa menekan tutup
+        markCelebrationSeen(currentUser.id, period);
 
         setData(resolved);
         setIsOpen(true);
@@ -255,14 +249,7 @@ export function WinnerCelebrationModal({
     };
   }, [fireConfetti, isOpen, stopConfetti]);
 
-  const markAsSeenAndClose = () => {
-    if (data) {
-      try {
-        localStorage.setItem(`winner_celebration_v3_seen_${currentUser.id}_${data.periode}`, '1');
-      } catch {
-        // ignore storage quota errors
-      }
-    }
+  const closeCelebration = () => {
     stopConfetti();
     setIsOpen(false);
   };
@@ -288,7 +275,7 @@ export function WinnerCelebrationModal({
       <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 animate-in fade-in duration-200 font-sans">
         <div
           className="fixed inset-0 bg-slate-950/45 backdrop-blur-xs cursor-pointer"
-          onClick={markAsSeenAndClose}
+          onClick={closeCelebration}
         />
 
         {/* CLEAN WHITE PODIUM CARD WITH SOFT SHADOW */}
@@ -301,7 +288,7 @@ export function WinnerCelebrationModal({
         >
           <button
             type="button"
-            onClick={markAsSeenAndClose}
+            onClick={closeCelebration}
             className="absolute top-4 right-4 w-8 h-8 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer"
             title="Tutup"
             aria-label="Tutup perayaan"
@@ -424,7 +411,7 @@ export function WinnerCelebrationModal({
             <button
               type="button"
               onClick={() => {
-                markAsSeenAndClose();
+                closeCelebration();
                 onOpenLeaderboard();
               }}
               className="w-full h-11 rounded-full bg-[#1E3A8A] hover:bg-[#172554] text-white text-xs font-bold transition-colors cursor-pointer shadow-xs active:scale-[0.98]"
